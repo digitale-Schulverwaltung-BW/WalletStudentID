@@ -59,7 +59,7 @@ Platform operators create and manage isolated school tenants with API keys and e
 <deferred>
 ## Deferred Ideas
 
-None — discussion stayed within phase scope
+- **CLI for tenant management and credential ingestion** — CONTEXT decisions mention "Both API and CLI" for tenant management and credential ingestion. Phase 1 plans deliver the API endpoints. CLI tooling (wrapping the API) is deferred to a follow-up phase or post-Phase 1 improvement. The API is the primary interface; CLI is an operational convenience that can be added once the API is stable and proven. This avoids doubling the implementation surface of Phase 1 for a non-blocking feature.
 
 </deferred>
 
