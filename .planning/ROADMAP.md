@@ -64,12 +64,14 @@ Plans:
   3. All student fields appear correctly on both passes: first name, last name, validity dates, QR code with external verification URL, school name, school URL, student shortcode, birthdate, and both configurable images
   4. Download links are time-limited -- expired links return a clear error instead of serving the pass
   5. Pass creation is idempotent -- sending the same external_id twice returns the existing pass instead of creating a duplicate
-**Plans**: TBD
+**Plans**: 5 plans
 
 Plans:
-- [ ] 03-01: TBD
-- [ ] 03-02: TBD
-- [ ] 03-03: TBD
+- [ ] 03-01-PLAN.md — Packages (passkit-generator, googleapis, jsonwebtoken), WWDR G4 cert asset, passes DB schema + migration, HMAC link-tokens module
+- [ ] 03-02-PLAN.md — Apple .pkpass signer (p12 PEM extraction, image validation + fetch, PKPass field assembly)
+- [ ] 03-03-PLAN.md — Google Wallet signer (GenericClass ensure-exists, GenericObject creation, RS256 JWT save link)
+- [ ] 03-04-PLAN.md — Pass service (Promise.allSettled orchestration, idempotency, partial failure) + POST /v1/passes + GET /v1/passes/:id routes
+- [ ] 03-05-PLAN.md — Apple .pkpass on-demand download endpoint (HMAC token verification, regeneration from stored snapshot)
 
 ### Phase 4: Apple Callback Web Service
 **Goal**: Apple Wallet devices can register, receive push-triggered updates, and fetch the latest pass version through Apple's required web service protocol
@@ -112,6 +114,6 @@ Phases execute in numeric order: 1 -> 2 -> 3 -> 4 -> 5
 |-------|----------------|--------|-----------|
 | 1. Multi-Tenant API Foundation | 4/4 | Complete   | 2026-03-03 |
 | 2. Theme System | 4/4 | Complete    | 2026-03-03 |
-| 3. Dual-Platform Pass Generation | 0/3 | Not started | - |
+| 3. Dual-Platform Pass Generation | 0/5 | Not started | - |
 | 4. Apple Callback Web Service | 0/3 | Not started | - |
 | 5. Pass Lifecycle + Google Callbacks | 0/3 | Not started | - |
