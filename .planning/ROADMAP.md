@@ -47,11 +47,12 @@ Plans:
   2. Each tenant can have multiple themes (student passes, teacher passes, different branches) and theme validation catches configuration errors at creation time, not at pass generation time
   3. Theme produces correct Apple-specific styling (backgroundColor, foregroundColor, labelColor in rgb() format) and correct Google-specific styling (hexBackgroundColor, image references) from a single theme definition
   4. Both Apple and Google renderers exist and produce correctly structured output for the same theme input -- neither platform's format biases the abstraction
-**Plans**: TBD
+**Plans**: 3 plans
 
 Plans:
-- [ ] 02-01: TBD
-- [ ] 02-02: TBD
+- [ ] 02-01-PLAN.md — Canonical type definitions and dual-platform renderer functions (Apple + Google)
+- [ ] 02-02-PLAN.md — Themes database table, Drizzle schema, SQL migration with RLS
+- [ ] 02-03-PLAN.md — Theme service (validation + CRUD) and REST routes
 
 ### Phase 3: Dual-Platform Pass Generation
 **Goal**: A single API call with student data and a theme reference produces both an Apple .pkpass download link and a Google "Add to Wallet" save link
@@ -110,7 +111,7 @@ Phases execute in numeric order: 1 -> 2 -> 3 -> 4 -> 5
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 1. Multi-Tenant API Foundation | 4/4 | Complete   | 2026-03-03 |
-| 2. Theme System | 0/2 | Not started | - |
+| 2. Theme System | 0/3 | Not started | - |
 | 3. Dual-Platform Pass Generation | 0/3 | Not started | - |
 | 4. Apple Callback Web Service | 0/3 | Not started | - |
 | 5. Pass Lifecycle + Google Callbacks | 0/3 | Not started | - |
