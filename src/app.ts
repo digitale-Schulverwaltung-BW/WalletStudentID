@@ -7,6 +7,7 @@ import { databasePlugin } from './plugins/database.js';
 import { adminAuthPlugin } from './plugins/admin-auth.js';
 import { tenantRoutesPlugin } from './routes/v1/tenants.js';
 import { credentialRoutesPlugin } from './routes/v1/credentials.js';
+import { apiKeyRoutesPlugin } from './routes/v1/api-keys.js';
 import { healthPlugin } from './routes/health.js';
 
 export async function buildApp() {
@@ -81,6 +82,9 @@ export async function buildApp() {
 
   // Register credential routes under /v1 prefix
   await fastify.register(credentialRoutesPlugin, { prefix: '/v1' });
+
+  // Register API key management routes under /v1 prefix
+  await fastify.register(apiKeyRoutesPlugin, { prefix: '/v1' });
 
   return fastify;
 }
