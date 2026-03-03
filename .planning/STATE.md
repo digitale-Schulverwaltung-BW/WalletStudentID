@@ -10,17 +10,17 @@ See: .planning/PROJECT.md (updated 2026-03-03)
 ## Current Position
 
 Phase: 1 of 5 (Multi-Tenant API Foundation)
-Plan: 1 of 3 in current phase
+Plan: 2 of 3 in current phase
 Status: Executing
-Last activity: 2026-03-03 -- Completed plan 01 (project bootstrap)
+Last activity: 2026-03-03 -- Completed plan 02 (tenant CRUD, admin auth, health check)
 
-Progress: [##░░░░░░░░] 7%
+Progress: [###░░░░░░░] 13%
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 1
-- Average duration: 6 min
+- Total plans completed: 2
+- Average duration: 3.5 min
 - Total execution time: 0.1 hours
 
 **By Phase:**
@@ -28,10 +28,11 @@ Progress: [##░░░░░░░░] 7%
 | Phase | Plans | Total | Avg/Plan |
 |-------|-------|-------|----------|
 | Phase 1 (01-01) | 1 | 6 min | 6 min |
+| Phase 1 (01-02) | 1 | 1 min | 1 min |
 
 **Recent Trend:**
-- Last 5 plans: 6 min
-- Trend: -
+- Last 5 plans: 6 min, 1 min
+- Trend: Stable
 
 *Updated after each plan completion*
 
@@ -50,6 +51,9 @@ Recent decisions affecting current work:
 - [Phase 01-01]: Drizzle ORM 0.45.1 stable (not beta) with raw SQL RLS policies in migration files
 - [Phase 01-01]: Encrypted credentials stored as base64 TEXT columns (not BYTEA) for Drizzle/postgres.js compatibility
 - [Phase 01-01]: withTenant() helper uses set_config('app.tenant_id', id, TRUE) in transactions for RLS enforcement
+- [Phase 01-02]: timingSafeEqual length guard required before comparison (throws on mismatch, not returns false)
+- [Phase 01-02]: postgres error code 23505 caught in service layer and re-thrown as ConflictError for duplicate slug detection
+- [Phase 01-02]: Health check uses raw postgres.js (fastify.sql) not Drizzle to test actual connection pool independently of ORM
 
 ### Pending Todos
 
@@ -65,5 +69,5 @@ None yet.
 ## Session Continuity
 
 Last session: 2026-03-03
-Stopped at: Completed 01-01-PLAN.md (project bootstrap)
-Resume file: .planning/phases/01-multi-tenant-api-foundation/01-01-SUMMARY.md
+Stopped at: Completed 01-02-PLAN.md (tenant CRUD, admin auth, health check)
+Resume file: .planning/phases/01-multi-tenant-api-foundation/01-02-SUMMARY.md

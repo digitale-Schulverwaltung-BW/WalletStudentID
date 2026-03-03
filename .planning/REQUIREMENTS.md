@@ -12,7 +12,7 @@
 - [ ] **TENANT-03**: Per-tenant Apple signing credentials stored encrypted at rest (.p12 certificate + passphrase + WWDR G4 intermediate cert)
 - [ ] **TENANT-04**: Per-tenant Google service account credentials stored encrypted at rest (JSON key file)
 - [ ] **TENANT-05**: Credential lookup is strictly tenant-scoped — derived from authenticated API key, never from request body
-- [ ] **TENANT-06**: Tenants can be created and configured via platform admin API (not self-service)
+- [x] **TENANT-06**: Tenants can be created and configured via platform admin API (not self-service)
 - [x] **TENANT-07**: PostgreSQL Row-Level Security enforces tenant isolation at the database level
 
 ### Pass Generation
@@ -72,8 +72,8 @@
 - [x] **API-02**: Request validation via JSON Schema (Ajv/Fastify built-in) — rejects malformed requests with field-level error details
 - [x] **API-03**: Consistent error response format: `{ error: { code, message, details[] } }` with correct HTTP status codes
 - [x] **API-04**: API versioning via URL path (/v1/) from day one
-- [ ] **API-05**: Health check endpoint: GET /health returning system status with database connectivity check
-- [ ] **API-06**: All endpoints require valid API key in Authorization header (except Apple/Google callback endpoints which use their own auth)
+- [x] **API-05**: Health check endpoint: GET /health returning system status with database connectivity check
+- [x] **API-06**: All endpoints require valid API key in Authorization header (except Apple/Google callback endpoints which use their own auth)
 
 ## v2 Requirements
 
@@ -126,13 +126,13 @@
 | TENANT-03 | Phase 1 | Pending |
 | TENANT-04 | Phase 1 | Pending |
 | TENANT-05 | Phase 1 | Pending |
-| TENANT-06 | Phase 1 | Pending |
+| TENANT-06 | Phase 1 | Complete |
 | TENANT-07 | Phase 1 | Complete |
 | API-02 | Phase 1 | Complete |
 | API-03 | Phase 1 | Complete |
 | API-04 | Phase 1 | Complete |
-| API-05 | Phase 1 | Pending |
-| API-06 | Phase 1 | Pending |
+| API-05 | Phase 1 | Complete |
+| API-06 | Phase 1 | Complete |
 | THEME-01 | Phase 2 | Pending |
 | THEME-02 | Phase 2 | Pending |
 | THEME-03 | Phase 2 | Pending |
