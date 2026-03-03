@@ -119,17 +119,63 @@
 
 ## Traceability
 
-Updated during roadmap creation.
-
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| — | — | — |
+| TENANT-01 | Phase 1 | Pending |
+| TENANT-02 | Phase 1 | Pending |
+| TENANT-03 | Phase 1 | Pending |
+| TENANT-04 | Phase 1 | Pending |
+| TENANT-05 | Phase 1 | Pending |
+| TENANT-06 | Phase 1 | Pending |
+| TENANT-07 | Phase 1 | Pending |
+| API-02 | Phase 1 | Pending |
+| API-03 | Phase 1 | Pending |
+| API-04 | Phase 1 | Pending |
+| API-05 | Phase 1 | Pending |
+| API-06 | Phase 1 | Pending |
+| THEME-01 | Phase 2 | Pending |
+| THEME-02 | Phase 2 | Pending |
+| THEME-03 | Phase 2 | Pending |
+| THEME-04 | Phase 2 | Pending |
+| THEME-05 | Phase 2 | Pending |
+| THEME-06 | Phase 2 | Pending |
+| THEME-07 | Phase 2 | Pending |
+| THEME-08 | Phase 2 | Pending |
+| PASS-01 | Phase 3 | Pending |
+| PASS-02 | Phase 3 | Pending |
+| PASS-03 | Phase 3 | Pending |
+| PASS-04 | Phase 3 | Pending |
+| PASS-05 | Phase 3 | Pending |
+| PASS-06 | Phase 3 | Pending |
+| PASS-07 | Phase 3 | Pending |
+| PASS-08 | Phase 3 | Pending |
+| PASS-09 | Phase 3 | Pending |
+| PASS-10 | Phase 3 | Pending |
+| PASS-11 | Phase 3 | Pending |
+| API-01 | Phase 3 | Pending |
+| LIFE-01 | Phase 3 | Pending |
+| ACALL-01 | Phase 4 | Pending |
+| ACALL-02 | Phase 4 | Pending |
+| ACALL-03 | Phase 4 | Pending |
+| ACALL-04 | Phase 4 | Pending |
+| ACALL-05 | Phase 4 | Pending |
+| ACALL-06 | Phase 4 | Pending |
+| ACALL-07 | Phase 4 | Pending |
+| ACALL-08 | Phase 4 | Pending |
+| LIFE-02 | Phase 5 | Pending |
+| LIFE-03 | Phase 5 | Pending |
+| LIFE-04 | Phase 5 | Pending |
+| LIFE-05 | Phase 5 | Pending |
+| LIFE-06 | Phase 5 | Pending |
+| LIFE-07 | Phase 5 | Pending |
+| GCALL-01 | Phase 5 | Pending |
+| GCALL-02 | Phase 5 | Pending |
 
 **Coverage:**
-- v1 requirements: 42 total
-- Mapped to phases: 0
-- Unmapped: 42
+- v1 requirements: 49 total
+- Mapped to phases: 49
+- Unmapped: 0
 
 ---
 *Requirements defined: 2026-03-03*
-*Last updated: 2026-03-03 after initial definition*
+*Last updated: 2026-03-03 after roadmap creation*
