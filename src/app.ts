@@ -4,6 +4,8 @@ import rateLimit from '@fastify/rate-limit';
 import { registerConfig } from './config.js';
 import { errorHandlerPlugin } from './plugins/error-handler.js';
 import { databasePlugin } from './plugins/database.js';
+import { adminAuthPlugin } from './plugins/admin-auth.js';
+import { tenantRoutesPlugin } from './routes/v1/tenants.js';
 
 export async function buildApp() {
   // We need to read config before creating the logger, so we do a two-pass:
@@ -65,6 +67,12 @@ export async function buildApp() {
 
   // Register database plugin
   await fastify.register(databasePlugin);
+
+  // Register platform admin auth (protects /v1/ routes)
+  await fastify.register(adminAuthPlugin);
+
+  // Register tenant routes under /v1 prefix
+  await fastify.register(tenantRoutesPlugin, { prefix: '/v1' });
 
   return fastify;
 }
