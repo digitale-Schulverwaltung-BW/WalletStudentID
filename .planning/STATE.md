@@ -10,18 +10,18 @@ See: .planning/PROJECT.md (updated 2026-03-03)
 ## Current Position
 
 Phase: 1 of 5 (Multi-Tenant API Foundation)
-Plan: 2 of 3 in current phase
+Plan: 4 of 4 in current phase
 Status: Executing
-Last activity: 2026-03-03 -- Completed plan 02 (tenant CRUD, admin auth, health check)
+Last activity: 2026-03-03 -- Completed plan 04 (credential upload, validation, encryption, rotation)
 
-Progress: [###░░░░░░░] 13%
+Progress: [####░░░░░░] 26%
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 2
-- Average duration: 3.5 min
-- Total execution time: 0.1 hours
+- Total plans completed: 4
+- Average duration: 3.25 min
+- Total execution time: 0.2 hours
 
 **By Phase:**
 
@@ -29,9 +29,11 @@ Progress: [###░░░░░░░] 13%
 |-------|-------|-------|----------|
 | Phase 1 (01-01) | 1 | 6 min | 6 min |
 | Phase 1 (01-02) | 1 | 1 min | 1 min |
+| Phase 1 (01-03) | 1 | ~2 min | 2 min |
+| Phase 1 (01-04) | 1 | 3 min | 3 min |
 
 **Recent Trend:**
-- Last 5 plans: 6 min, 1 min
+- Last 5 plans: 6 min, 1 min, 2 min, 3 min
 - Trend: Stable
 
 *Updated after each plan completion*
@@ -54,6 +56,9 @@ Recent decisions affecting current work:
 - [Phase 01-02]: timingSafeEqual length guard required before comparison (throws on mismatch, not returns false)
 - [Phase 01-02]: postgres error code 23505 caught in service layer and re-thrown as ConflictError for duplicate slug detection
 - [Phase 01-02]: Health check uses raw postgres.js (fastify.sql) not Drizzle to test actual connection pool independently of ORM
+- [Phase 01-04]: Combined payload encryption -- p12 bytes and passphrase encrypted together as JSON blob for single-decrypt retrieval in signing pipeline
+- [Phase 01-04]: Dry-run Google auth at upload time catches revoked service accounts before 3 AM pass generation failures
+- [Phase 01-04]: Explicit activation flow -- new credential upload creates pending status; operator calls /activate to go live without disrupting active signing
 
 ### Pending Todos
 
@@ -69,5 +74,5 @@ None yet.
 ## Session Continuity
 
 Last session: 2026-03-03
-Stopped at: Completed 01-02-PLAN.md (tenant CRUD, admin auth, health check)
-Resume file: .planning/phases/01-multi-tenant-api-foundation/01-02-SUMMARY.md
+Stopped at: Completed 01-04-PLAN.md (credential upload, validation, encryption, rotation)
+Resume file: .planning/phases/01-multi-tenant-api-foundation/01-04-SUMMARY.md
