@@ -10,18 +10,18 @@ See: .planning/PROJECT.md (updated 2026-03-03)
 ## Current Position
 
 Phase: 2 of 5 (Theme System)
-Plan: 1 of 4 in current phase
+Plan: 2 of 4 in current phase
 Status: Executing
-Last activity: 2026-03-03 -- Completed phase 1 fully; started phase 2, completed plan 01 (renderer type definitions + dual-platform renderers)
+Last activity: 2026-03-03 -- Completed 02-02 (themes Drizzle schema + SQL migration with RLS and partial unique index)
 
-Progress: [######░░░░] 38%
+Progress: [######░░░░] 42%
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 5
-- Average duration: 2.8 min
-- Total execution time: 0.23 hours
+- Total plans completed: 6
+- Average duration: 2.5 min
+- Total execution time: 0.25 hours
 
 **By Phase:**
 
@@ -32,9 +32,10 @@ Progress: [######░░░░] 38%
 | Phase 1 (01-03) | 1 | ~2 min | 2 min |
 | Phase 1 (01-04) | 1 | 3 min | 3 min |
 | Phase 2 (02-01) | 1 | 2 min | 2 min |
+| Phase 2 (02-02) | 1 | 1 min | 1 min |
 
 **Recent Trend:**
-- Last 5 plans: 6 min, 1 min, 2 min, 3 min, 2 min
+- Last 5 plans: 1 min, 2 min, 3 min, 2 min, 1 min
 - Trend: Stable
 
 *Updated after each plan completion*
@@ -68,6 +69,9 @@ Recent decisions affecting current work:
 - [Phase 02-01]: Google textModulesData built with explicit loops (secondary, auxiliary, back) -- never Object.entries() to guarantee canonical order
 - [Phase 02-01]: Apple apple_overrides protected field stripping: barcode/passTypeIdentifier/serialNumber removed before Object.assign merge
 - [Phase 02-01]: Google cardTitle hardcoded as 'Student ID' system constant -- NOT from positions.header (per RESEARCH.md Pitfall 6)
+- [Phase 02-02]: Partial unique index idx_themes_tenant_default on (tenant_id) WHERE is_default=true AND status='active' enforces one-default-per-tenant at the DB level, eliminating race condition
+- [Phase 02-02]: config column uses .$type<ThemeConfig>() for compile-time safety while storing as jsonb for schema evolution flexibility
+- [Phase 02-02]: Themes use same RLS pattern (NULLIF(current_setting('app.tenant_id', TRUE), '')::uuid) as existing tables
 
 ### Pending Todos
 
@@ -83,5 +87,5 @@ None yet.
 ## Session Continuity
 
 Last session: 2026-03-03
-Stopped at: Completed 02-01-PLAN.md (renderer type definitions + dual-platform renderers)
-Resume file: .planning/phases/02-theme-system/02-01-SUMMARY.md
+Stopped at: Completed 02-02-PLAN.md (themes Drizzle schema + SQL migration with RLS and partial unique index)
+Resume file: .planning/phases/02-theme-system/02-02-SUMMARY.md
