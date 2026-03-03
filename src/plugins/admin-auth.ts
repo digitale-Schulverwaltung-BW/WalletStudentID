@@ -5,8 +5,14 @@ import { timingSafeEqual } from 'node:crypto';
 
 async function adminAuth(fastify: FastifyInstance): Promise<void> {
   fastify.addHook('onRequest', async (request, reply) => {
-    // Only protect routes under /v1/
+    // Only protect platform admin routes under /v1/
+    // Tenant-scoped routes (e.g. /v1/themes) use tenantAuth instead
     if (!request.url.startsWith('/v1/')) {
+      return;
+    }
+
+    // Skip routes with their own auth mechanism (tenant-scoped SIS endpoints)
+    if (request.url.startsWith('/v1/themes')) {
       return;
     }
 

@@ -1,0 +1,291 @@
+import type { FastifyInstance } from 'fastify';
+import fp from 'fastify-plugin';
+import { tenantAuth } from '../../plugins/tenant-auth.js';
+import {
+  validateThemeConfig,
+  createTheme,
+  listThemes,
+  getTheme,
+  updateTheme,
+  archiveTheme,
+  setDefaultTheme,
+} from '../../services/theme.service.js';
+import { ValidationError } from '../../lib/errors.js';
+
+// ---------------------------------------------------------------------------
+// JSON Schema constants
+// ---------------------------------------------------------------------------
+
+const HEX_COLOR_PATTERN = '^#[0-9A-Fa-f]{6}$';
+
+const FIELD_NAMES = [
+  'first_name',
+  'last_name',
+  'student_shortcode',
+  'birthdate',
+  'valid_from',
+  'valid_until',
+  'school_name',
+  'school_url',
+] as const;
+
+const canonicalFieldSchema = {
+  type: 'object',
+  required: ['field'],
+  additionalProperties: false,
+  properties: {
+    field: { type: 'string', enum: FIELD_NAMES },
+    label: { type: 'string', minLength: 1, maxLength: 50 },
+  },
+} as const;
+
+const configSchema = {
+  type: 'object',
+  required: ['positions', 'colors'],
+  additionalProperties: false,
+  properties: {
+    positions: {
+      type: 'object',
+      additionalProperties: false,
+      properties: {
+        header:    { type: 'array', items: canonicalFieldSchema, maxItems: 1 },
+        primary:   { type: 'array', items: canonicalFieldSchema, maxItems: 1 },
+        secondary: { type: 'array', items: canonicalFieldSchema, maxItems: 4 },
+        auxiliary: { type: 'array', items: canonicalFieldSchema, maxItems: 4 },
+        back:      { type: 'array', items: canonicalFieldSchema },
+      },
+    },
+    colors: {
+      type: 'object',
+      required: ['background', 'foreground', 'label'],
+      additionalProperties: false,
+      properties: {
+        background: { type: 'string', pattern: HEX_COLOR_PATTERN },
+        foreground: { type: 'string', pattern: HEX_COLOR_PATTERN },
+        label:      { type: 'string', pattern: HEX_COLOR_PATTERN },
+      },
+    },
+    images: {
+      type: 'object',
+      additionalProperties: false,
+      properties: {
+        logo:      { type: 'string', format: 'uri' },
+        hero:      { type: 'string', format: 'uri' },
+        thumbnail: { type: 'string', format: 'uri' },
+        icon:      { type: 'string', format: 'uri' },
+      },
+    },
+    apple_overrides:  { type: 'object' },
+    google_overrides: { type: 'object' },
+  },
+} as const;
+
+const createThemeBodySchema = {
+  type: 'object',
+  required: ['name', 'config'],
+  additionalProperties: false,
+  properties: {
+    name:        { type: 'string', minLength: 1, maxLength: 200 },
+    description: { type: 'string', maxLength: 500 },
+    config:      configSchema,
+    isDefault:   { type: 'boolean' },
+  },
+} as const;
+
+const updateThemeBodySchema = {
+  type: 'object',
+  additionalProperties: false,
+  properties: {
+    name:        { type: 'string', minLength: 1, maxLength: 200 },
+    description: { type: 'string', maxLength: 500 },
+    config:      configSchema,
+  },
+} as const;
+
+const themeIdParamsSchema = {
+  type: 'object',
+  required: ['themeId'],
+  properties: {
+    themeId: { type: 'string', format: 'uuid' },
+  },
+} as const;
+
+// ---------------------------------------------------------------------------
+// Route plugin
+// ---------------------------------------------------------------------------
+
+async function themeRoutes(fastify: FastifyInstance): Promise<void> {
+  // Register tenantAuth scoped to this plugin — all theme routes require a valid tenant API key
+  await fastify.register(tenantAuth);
+
+  // -------------------------------------------------------------------------
+  // POST / — validate theme config (dry-run, no persistence)
+  // -------------------------------------------------------------------------
+  fastify.post(
+    '/validate',
+    {
+      schema: {
+        body: {
+          type: 'object',
+          required: ['config'],
+          additionalProperties: false,
+          properties: {
+            config: configSchema,
+          },
+        },
+      },
+    },
+    async (request, reply) => {
+      const body = request.body as { config: Parameters<typeof validateThemeConfig>[0] };
+
+      try {
+        const preview = validateThemeConfig(body.config);
+        return reply.code(200).send({ valid: true, preview });
+      } catch (error) {
+        if (error instanceof ValidationError) {
+          return reply.code(422).send({
+            error: {
+              code: error.code,
+              message: error.message,
+              details: error.details,
+            },
+          });
+        }
+        throw error;
+      }
+    },
+  );
+
+  // -------------------------------------------------------------------------
+  // POST / — create theme
+  // -------------------------------------------------------------------------
+  fastify.post(
+    '/',
+    {
+      schema: {
+        body: createThemeBodySchema,
+      },
+    },
+    async (request, reply) => {
+      const body = request.body as {
+        name: string;
+        description?: string;
+        config: Parameters<typeof createTheme>[2]['config'];
+        isDefault?: boolean;
+      };
+
+      const tenantId = request.tenantId!;
+
+      const result = await createTheme(fastify.db, tenantId, body);
+
+      return reply.code(201).send(result);
+    },
+  );
+
+  // -------------------------------------------------------------------------
+  // GET / — list themes
+  // -------------------------------------------------------------------------
+  fastify.get(
+    '/',
+    {},
+    async (request, reply) => {
+      const tenantId = request.tenantId!;
+
+      const themeList = await listThemes(fastify.db, tenantId);
+
+      return reply.code(200).send({ themes: themeList });
+    },
+  );
+
+  // -------------------------------------------------------------------------
+  // GET /:themeId — get single theme
+  // -------------------------------------------------------------------------
+  fastify.get(
+    '/:themeId',
+    {
+      schema: {
+        params: themeIdParamsSchema,
+      },
+    },
+    async (request, reply) => {
+      const { themeId } = request.params as { themeId: string };
+      const tenantId = request.tenantId!;
+
+      const result = await getTheme(fastify.db, tenantId, themeId);
+
+      return reply.code(200).send(result);
+    },
+  );
+
+  // -------------------------------------------------------------------------
+  // PATCH /:themeId — update theme
+  // -------------------------------------------------------------------------
+  fastify.patch(
+    '/:themeId',
+    {
+      schema: {
+        params: themeIdParamsSchema,
+        body: updateThemeBodySchema,
+      },
+    },
+    async (request, reply) => {
+      const { themeId } = request.params as { themeId: string };
+      const tenantId = request.tenantId!;
+
+      const body = request.body as {
+        name?: string;
+        description?: string;
+        config?: Parameters<typeof updateTheme>[3]['config'];
+      };
+
+      const result = await updateTheme(fastify.db, tenantId, themeId, body);
+
+      return reply.code(200).send(result);
+    },
+  );
+
+  // -------------------------------------------------------------------------
+  // DELETE /:themeId — soft archive theme
+  // -------------------------------------------------------------------------
+  fastify.delete(
+    '/:themeId',
+    {
+      schema: {
+        params: themeIdParamsSchema,
+      },
+    },
+    async (request, reply) => {
+      const { themeId } = request.params as { themeId: string };
+      const tenantId = request.tenantId!;
+
+      await archiveTheme(fastify.db, tenantId, themeId);
+
+      return reply.code(204).send();
+    },
+  );
+
+  // -------------------------------------------------------------------------
+  // POST /:themeId/default — set theme as tenant default
+  // -------------------------------------------------------------------------
+  fastify.post(
+    '/:themeId/default',
+    {
+      schema: {
+        params: themeIdParamsSchema,
+      },
+    },
+    async (request, reply) => {
+      const { themeId } = request.params as { themeId: string };
+      const tenantId = request.tenantId!;
+
+      const result = await setDefaultTheme(fastify.db, tenantId, themeId);
+
+      return reply.code(200).send(result);
+    },
+  );
+}
+
+export const themeRoutesPlugin = fp(themeRoutes, {
+  name: 'theme-routes',
+  dependencies: ['database'],
+});
