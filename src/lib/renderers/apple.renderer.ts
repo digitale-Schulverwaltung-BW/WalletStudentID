@@ -1,0 +1,99 @@
+import type { ThemeConfig, ApplePassPreview, ApplePassField, CanonicalField, StudentFieldName } from './types.js';
+
+// ---------------------------------------------------------------------------
+// Internal helpers
+// ---------------------------------------------------------------------------
+
+/** Convert hex "#rrggbb" to Apple rgb() color format */
+function hexToRgb(hex: string): string {
+  const r = parseInt(hex.slice(1, 3), 16);
+  const g = parseInt(hex.slice(3, 5), 16);
+  const b = parseInt(hex.slice(5, 7), 16);
+  return `rgb(${r}, ${g}, ${b})`;
+}
+
+/** Convert snake_case field name to Title Case label (e.g. "first_name" → "First Name") */
+function humanize(field: StudentFieldName): string {
+  return field
+    .split('_')
+    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+    .join(' ');
+}
+
+/** Realistic placeholder values for preview output */
+const PLACEHOLDER: Record<StudentFieldName, string> = {
+  first_name:        'Jane',
+  last_name:         'Smith',
+  student_shortcode: 'JS2024',
+  birthdate:         '2000-01-15',
+  valid_from:        '2024-09-01',
+  valid_until:       '2025-08-31',
+  school_name:       'Example University',
+  school_url:        'https://example.edu',
+};
+
+// ---------------------------------------------------------------------------
+// Renderer
+// ---------------------------------------------------------------------------
+
+/**
+ * Produce an Apple pass.json preview structure from a ThemeConfig.
+ *
+ * - Hex colors are converted to rgb() format required by Apple PassKit.
+ * - Each canonical position maps to the corresponding Apple field array.
+ * - apple_overrides are shallow-merged onto result.generic at the end.
+ *   Protected fields (barcode, passTypeIdentifier, serialNumber) are stripped
+ *   from overrides before merging — these are system fields and must not be
+ *   overridden via theme config.
+ */
+export function renderApplePreview(config: ThemeConfig): ApplePassPreview {
+  /** Map a canonical field list to Apple field objects, omitting undefined arrays */
+  function toFields(fields: CanonicalField[] | undefined): ApplePassField[] | undefined {
+    if (!fields || fields.length === 0) return undefined;
+    return fields.map((f) => ({
+      key:   f.field,
+      label: f.label ?? humanize(f.field),
+      value: PLACEHOLDER[f.field],
+    }));
+  }
+
+  // Build generic object — only include keys that have values (no undefined keys)
+  const generic: ApplePassPreview['generic'] = {};
+  const headerFields    = toFields(config.positions.header);
+  const primaryFields   = toFields(config.positions.primary);
+  const secondaryFields = toFields(config.positions.secondary);
+  const auxiliaryFields = toFields(config.positions.auxiliary);
+  const backFields      = toFields(config.positions.back);
+
+  if (headerFields)    generic.headerFields    = headerFields;
+  if (primaryFields)   generic.primaryFields   = primaryFields;
+  if (secondaryFields) generic.secondaryFields = secondaryFields;
+  if (auxiliaryFields) generic.auxiliaryFields = auxiliaryFields;
+  if (backFields)      generic.backFields      = backFields;
+
+  const result: ApplePassPreview = {
+    generic,
+    backgroundColor:    hexToRgb(config.colors.background),
+    foregroundColor:    hexToRgb(config.colors.foreground),
+    labelColor:         hexToRgb(config.colors.label),
+    passTypeIdentifier: '{{TENANT_PASS_TYPE_IDENTIFIER}}',
+    serialNumber:       '00000000-0000-0000-0000-000000000000',
+    barcode: {
+      format:          'PKBarcodeFormatQR',
+      message:         'https://example.edu/verify/{{SERIAL}}',
+      messageEncoding: 'iso-8859-1',
+    },
+  };
+
+  // Shallow-merge apple_overrides onto result.generic
+  // Strip protected system fields before merging to prevent override of barcode/passTypeIdentifier/serialNumber
+  if (config.apple_overrides) {
+    const safeOverrides = { ...config.apple_overrides };
+    delete safeOverrides['barcode'];
+    delete safeOverrides['passTypeIdentifier'];
+    delete safeOverrides['serialNumber'];
+    Object.assign(result.generic, safeOverrides);
+  }
+
+  return result;
+}
