@@ -25,6 +25,14 @@ Initial pass crud.
 administration of schools for multi-tenant operation.
 Google private pass needed for a student ID? Contacted Google support on this.
 
+  All automated checks passed. 4 items need testing with a running server + database:                                                                                                        
+                                                                                                                                                                                             
+  1. End-to-end validate endpoint — POST /v1/themes/validate returns Apple colors in rgb() format and Google in #hex                                                                         
+  2. Apple field limit — Sending 2 fields to header position returns 422 with APPLE_FIELD_LIMIT_EXCEEDED                                                                                     
+  3. Combined constraint — secondary + auxiliary fields > 4 total returns 422 with APPLE_COMBINED_FIELD_LIMIT_EXCEEDED                                                                       
+  4. Archive atomicity — DELETE /v1/themes/:id on the default theme sets both status='archived' and is_default=false in one DB write                                                         
+ 
+
 ### v1.5
 Web UI for pass administration.
 

@@ -59,7 +59,7 @@ Each task was committed atomically:
 
 1. **Task 1: Add per-platform image dimension specs to ThemeConfig.images TSDoc** - `caa3e01` (docs)
 
-**Plan metadata:** (to follow)
+**Plan metadata:** `18b216b` (docs: complete image dimension specs plan)
 
 ## Files Created/Modified
 - `src/lib/renderers/types.ts` - ThemeConfig.images TSDoc updated with Apple and Google dimension requirements
