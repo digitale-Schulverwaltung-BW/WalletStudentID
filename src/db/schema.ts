@@ -4,10 +4,12 @@ import {
   text,
   timestamp,
   jsonb,
+  boolean,
   index,
   uniqueIndex,
 } from 'drizzle-orm/pg-core';
 import { sql } from 'drizzle-orm';
+import type { ThemeConfig } from '../lib/renderers/types.js';
 
 // ---------------------------------------------------------------------------
 // tenants
@@ -107,9 +109,37 @@ export const tenantCredentials = pgTable(
   ],
 );
 
+// ---------------------------------------------------------------------------
+// themes  (RLS applied via migration SQL)
+// ---------------------------------------------------------------------------
+export const themes = pgTable(
+  'themes',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    tenantId: uuid('tenant_id')
+      .notNull()
+      .references(() => tenants.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    description: text('description'),
+    config: jsonb('config').notNull().$type<ThemeConfig>(),
+    isDefault: boolean('is_default').notNull().default(false),
+    status: text('status').notNull().default('active').$type<'active' | 'archived'>(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index('idx_themes_tenant').on(table.tenantId).where(sql`status = 'active'`),
+    uniqueIndex('idx_themes_tenant_default')
+      .on(table.tenantId)
+      .where(sql`is_default = true AND status = 'active'`),
+  ],
+);
+
 export type Tenant = typeof tenants.$inferSelect;
 export type NewTenant = typeof tenants.$inferInsert;
 export type ApiKey = typeof apiKeys.$inferSelect;
 export type NewApiKey = typeof apiKeys.$inferInsert;
 export type TenantCredential = typeof tenantCredentials.$inferSelect;
 export type NewTenantCredential = typeof tenantCredentials.$inferInsert;
+export type Theme = typeof themes.$inferSelect;
+export type NewTheme = typeof themes.$inferInsert;
