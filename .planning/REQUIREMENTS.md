@@ -34,7 +34,7 @@
 - [x] **THEME-01**: Themes are defined as JSON files specifying field-to-pass-position mapping, image placement, fonts, and colors
 - [x] **THEME-02**: Each tenant can have multiple themes (e.g., student passes, teacher passes, different school branches)
 - [x] **THEME-03**: Theme field mapping uses an abstract canonical position model (header, primary, secondary, auxiliary, back) that translates to both Apple and Google formats
-- [ ] **THEME-04**: Theme JSON is validated against a schema on creation/update — catches configuration errors before runtime
+- [x] **THEME-04**: Theme JSON is validated against a schema on creation/update — catches configuration errors before runtime
 - [x] **THEME-05**: Images are provided by the caller in correct per-platform dimensions (no server-side image processing) — required dimensions are documented per platform
 - [x] **THEME-06**: Theme controls Apple-specific styling: backgroundColor, foregroundColor, labelColor in rgb() format
 - [x] **THEME-07**: Theme controls Google-specific styling: hexBackgroundColor, image references
@@ -136,7 +136,7 @@
 | THEME-01 | Phase 2 | Complete |
 | THEME-02 | Phase 2 | Complete |
 | THEME-03 | Phase 2 | Complete |
-| THEME-04 | Phase 2 | Pending |
+| THEME-04 | Phase 2 | Complete |
 | THEME-05 | Phase 2 | Complete |
 | THEME-06 | Phase 2 | Complete |
 | THEME-07 | Phase 2 | Complete |
