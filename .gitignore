@@ -1,1 +1,7 @@
 .firecrawl/
+node_modules/
+dist/
+.env
+*.p12
+*.pem
+drizzle/meta/
