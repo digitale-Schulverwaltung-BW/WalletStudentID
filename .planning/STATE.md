@@ -10,16 +10,16 @@ See: .planning/PROJECT.md (updated 2026-03-03)
 ## Current Position
 
 Phase: 2 of 5 (Theme System)
-Plan: 3 of 4 in current phase
-Status: Executing
-Last activity: 2026-03-03 -- Completed 02-03 (theme service + REST routes with platform constraint validation)
+Plan: 4 of 4 in current phase
+Status: Phase complete
+Last activity: 2026-03-03 -- Completed 02-04 (per-platform image dimension specs in ThemeConfig.images TSDoc)
 
-Progress: [#######░░░] 49%
+Progress: [########░░] 56%
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 7
+- Total plans completed: 8
 - Average duration: 2.6 min
 - Total execution time: ~0.3 hours
 
@@ -34,6 +34,7 @@ Progress: [#######░░░] 49%
 | Phase 2 (02-01) | 1 | 2 min | 2 min |
 | Phase 2 (02-02) | 1 | 1 min | 1 min |
 | Phase 2 (02-03) | 1 | 3 min | 3 min |
+| Phase 2 (02-04) | 1 | 1 min | 1 min |
 
 **Recent Trend:**
 - Last 5 plans: 2 min, 3 min, 2 min, 1 min, 3 min
@@ -76,6 +77,7 @@ Recent decisions affecting current work:
 - [Phase 02-03]: validateThemeConstraints uses APPLE_LIMITS auxiliary:3 per plan spec, combined sec+aux max 4
 - [Phase 02-03]: tenantAuth registered as scoped plugin inside theme route function (onRequest hook for all theme routes)
 - [Phase 02-03]: admin-auth exclusion added for /v1/themes -- first SIS-facing routes use tenant key not admin key
+- [Phase 02-04]: THEME-05: TSDoc comments on types.ts are the authoritative source for image dimension requirements -- operators find exact upload specs without consulting external documentation
 
 ### Pending Todos
 
@@ -91,5 +93,5 @@ None yet.
 ## Session Continuity
 
 Last session: 2026-03-03
-Stopped at: Completed 02-03-PLAN.md (theme service + REST routes with platform constraint validation)
-Resume file: .planning/phases/02-theme-system/02-03-SUMMARY.md
+Stopped at: Completed 02-04-PLAN.md (per-platform image dimension specs in ThemeConfig.images TSDoc)
+Resume file: .planning/phases/02-theme-system/02-04-SUMMARY.md
