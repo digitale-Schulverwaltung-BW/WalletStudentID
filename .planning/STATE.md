@@ -12,7 +12,7 @@ See: .planning/PROJECT.md (updated 2026-03-03)
 Phase: 1 of 5 (Multi-Tenant API Foundation)
 Plan: 4 of 4 in current phase
 Status: Executing
-Last activity: 2026-03-03 -- Completed plan 04 (credential upload, validation, encryption, rotation)
+Last activity: 2026-03-03 -- Completed plan 03 (API key service, dual-hash storage, tenant auth hook) and plan 04 (credential upload, validation, encryption, rotation)
 
 Progress: [####░░░░░░] 26%
 
@@ -56,6 +56,10 @@ Recent decisions affecting current work:
 - [Phase 01-02]: timingSafeEqual length guard required before comparison (throws on mismatch, not returns false)
 - [Phase 01-02]: postgres error code 23505 caught in service layer and re-thrown as ConflictError for duplicate slug detection
 - [Phase 01-02]: Health check uses raw postgres.js (fastify.sql) not Drizzle to test actual connection pool independently of ORM
+- [Phase 01-03]: verifyApiKey owns the LRU cache -- tenant-auth plugin delegates fully rather than duplicating SHA-256 + cache check
+- [Phase 01-03]: LRU cache stores tenantId/tenantName/tenantSlug only -- keyHash never enters cache
+- [Phase 01-03]: revokeApiKey fetches lookupHash in returning() for targeted cache invalidation without extra query
+- [Phase 01-03]: lastUsedAt updated fire-and-forget (void + .catch()) -- non-critical, does not block response
 - [Phase 01-04]: Combined payload encryption -- p12 bytes and passphrase encrypted together as JSON blob for single-decrypt retrieval in signing pipeline
 - [Phase 01-04]: Dry-run Google auth at upload time catches revoked service accounts before 3 AM pass generation failures
 - [Phase 01-04]: Explicit activation flow -- new credential upload creates pending status; operator calls /activate to go live without disrupting active signing
@@ -74,5 +78,5 @@ None yet.
 ## Session Continuity
 
 Last session: 2026-03-03
-Stopped at: Completed 01-04-PLAN.md (credential upload, validation, encryption, rotation)
-Resume file: .planning/phases/01-multi-tenant-api-foundation/01-04-SUMMARY.md
+Stopped at: Completed 01-03-PLAN.md (API key service, management routes, tenant auth hook)
+Resume file: .planning/phases/01-multi-tenant-api-foundation/01-03-SUMMARY.md
