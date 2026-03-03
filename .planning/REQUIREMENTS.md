@@ -8,10 +8,10 @@
 ### Multi-Tenancy
 
 - [x] **TENANT-01**: System supports multiple schools (tenants), each isolated from one another
-- [ ] **TENANT-02**: Each tenant authenticates via API key (hashed with Argon2, rotatable, multiple active keys per tenant)
-- [ ] **TENANT-03**: Per-tenant Apple signing credentials stored encrypted at rest (.p12 certificate + passphrase + WWDR G4 intermediate cert)
-- [ ] **TENANT-04**: Per-tenant Google service account credentials stored encrypted at rest (JSON key file)
-- [ ] **TENANT-05**: Credential lookup is strictly tenant-scoped — derived from authenticated API key, never from request body
+- [x] **TENANT-02**: Each tenant authenticates via API key (hashed with Argon2, rotatable, multiple active keys per tenant)
+- [x] **TENANT-03**: Per-tenant Apple signing credentials stored encrypted at rest (.p12 certificate + passphrase + WWDR G4 intermediate cert)
+- [x] **TENANT-04**: Per-tenant Google service account credentials stored encrypted at rest (JSON key file)
+- [x] **TENANT-05**: Credential lookup is strictly tenant-scoped — derived from authenticated API key, never from request body
 - [x] **TENANT-06**: Tenants can be created and configured via platform admin API (not self-service)
 - [x] **TENANT-07**: PostgreSQL Row-Level Security enforces tenant isolation at the database level
 
@@ -122,10 +122,10 @@
 | Requirement | Phase | Status |
 |-------------|-------|--------|
 | TENANT-01 | Phase 1 | Complete |
-| TENANT-02 | Phase 1 | Pending |
-| TENANT-03 | Phase 1 | Pending |
-| TENANT-04 | Phase 1 | Pending |
-| TENANT-05 | Phase 1 | Pending |
+| TENANT-02 | Phase 1 | Complete |
+| TENANT-03 | Phase 1 | Complete |
+| TENANT-04 | Phase 1 | Complete |
+| TENANT-05 | Phase 1 | Complete |
 | TENANT-06 | Phase 1 | Complete |
 | TENANT-07 | Phase 1 | Complete |
 | API-02 | Phase 1 | Complete |
