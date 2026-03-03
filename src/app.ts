@@ -1,0 +1,70 @@
+import Fastify from 'fastify';
+import helmet from '@fastify/helmet';
+import rateLimit from '@fastify/rate-limit';
+import { registerConfig } from './config.js';
+import { errorHandlerPlugin } from './plugins/error-handler.js';
+import { databasePlugin } from './plugins/database.js';
+
+export async function buildApp() {
+  // We need to read config before creating the logger, so we do a two-pass:
+  // first create a temporary app to load env, then create the real app.
+  // Alternative: read NODE_ENV and LOG_LEVEL directly from process.env for logger setup.
+  const nodeEnv = process.env['NODE_ENV'] ?? 'development';
+  const logLevel = process.env['LOG_LEVEL'] ?? 'info';
+
+  const fastify = Fastify({
+    logger: {
+      level: logLevel,
+      ...(nodeEnv === 'development'
+        ? {
+            transport: {
+              target: 'pino-pretty',
+              options: {
+                colorize: true,
+                translateTime: 'HH:MM:ss Z',
+                ignore: 'pid,hostname',
+              },
+            },
+          }
+        : {}),
+    },
+    ajv: {
+      customOptions: {
+        allErrors: true,
+        removeAdditional: true,
+        coerceTypes: false,
+      },
+    },
+  });
+
+  // Register config first (makes fastify.config available)
+  await registerConfig(fastify);
+
+  // Register error handler (must be before routes)
+  await fastify.register(errorHandlerPlugin);
+
+  // Register security headers
+  await fastify.register(helmet);
+
+  // Register rate limiting
+  await fastify.register(rateLimit, {
+    max: 100,
+    timeWindow: '1 minute',
+    keyGenerator: (request) => {
+      // Use tenant ID if available, fall back to IP
+      const tenant = (request as unknown as { tenant?: { id: string } }).tenant;
+      return tenant?.id ?? request.ip;
+    },
+    addHeaders: {
+      'x-ratelimit-limit': true,
+      'x-ratelimit-remaining': true,
+      'x-ratelimit-reset': true,
+      'retry-after': true,
+    },
+  });
+
+  // Register database plugin
+  await fastify.register(databasePlugin);
+
+  return fastify;
+}
