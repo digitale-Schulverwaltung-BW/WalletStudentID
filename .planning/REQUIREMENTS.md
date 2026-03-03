@@ -31,14 +31,14 @@
 
 ### Theme System
 
-- [ ] **THEME-01**: Themes are defined as JSON files specifying field-to-pass-position mapping, image placement, fonts, and colors
+- [x] **THEME-01**: Themes are defined as JSON files specifying field-to-pass-position mapping, image placement, fonts, and colors
 - [ ] **THEME-02**: Each tenant can have multiple themes (e.g., student passes, teacher passes, different school branches)
-- [ ] **THEME-03**: Theme field mapping uses an abstract canonical position model (header, primary, secondary, auxiliary, back) that translates to both Apple and Google formats
+- [x] **THEME-03**: Theme field mapping uses an abstract canonical position model (header, primary, secondary, auxiliary, back) that translates to both Apple and Google formats
 - [ ] **THEME-04**: Theme JSON is validated against a schema on creation/update — catches configuration errors before runtime
-- [ ] **THEME-05**: Images are provided by the caller in correct per-platform dimensions (no server-side image processing) — required dimensions are documented per platform
-- [ ] **THEME-06**: Theme controls Apple-specific styling: backgroundColor, foregroundColor, labelColor in rgb() format
-- [ ] **THEME-07**: Theme controls Google-specific styling: hexBackgroundColor, image references
-- [ ] **THEME-08**: Both Apple and Google renderers are built in parallel to avoid single-platform bias in the abstraction
+- [x] **THEME-05**: Images are provided by the caller in correct per-platform dimensions (no server-side image processing) — required dimensions are documented per platform
+- [x] **THEME-06**: Theme controls Apple-specific styling: backgroundColor, foregroundColor, labelColor in rgb() format
+- [x] **THEME-07**: Theme controls Google-specific styling: hexBackgroundColor, image references
+- [x] **THEME-08**: Both Apple and Google renderers are built in parallel to avoid single-platform bias in the abstraction
 
 ### Pass Lifecycle
 
@@ -133,14 +133,14 @@
 | API-04 | Phase 1 | Complete |
 | API-05 | Phase 1 | Complete |
 | API-06 | Phase 1 | Complete |
-| THEME-01 | Phase 2 | Pending |
+| THEME-01 | Phase 2 | Complete |
 | THEME-02 | Phase 2 | Pending |
-| THEME-03 | Phase 2 | Pending |
+| THEME-03 | Phase 2 | Complete |
 | THEME-04 | Phase 2 | Pending |
-| THEME-05 | Phase 2 | Pending |
-| THEME-06 | Phase 2 | Pending |
-| THEME-07 | Phase 2 | Pending |
-| THEME-08 | Phase 2 | Pending |
+| THEME-05 | Phase 2 | Complete |
+| THEME-06 | Phase 2 | Complete |
+| THEME-07 | Phase 2 | Complete |
+| THEME-08 | Phase 2 | Complete |
 | PASS-01 | Phase 3 | Pending |
 | PASS-02 | Phase 3 | Pending |
 | PASS-03 | Phase 3 | Pending |
