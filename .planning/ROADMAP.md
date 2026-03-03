@@ -30,12 +30,13 @@ Decimal phases appear between their surrounding integers in numeric order.
   3. PostgreSQL Row-Level Security enforces tenant isolation at the database level -- a raw query without tenant context returns zero rows
   4. API returns structured error responses with field-level validation details and correct HTTP status codes for malformed requests
   5. Health check endpoint confirms database connectivity and system status
-**Plans**: TBD
+**Plans**: 4 plans
 
 Plans:
-- [ ] 01-01: TBD
-- [ ] 01-02: TBD
-- [ ] 01-03: TBD
+- [ ] 01-01-PLAN.md — Project bootstrap, database schema with RLS, core utilities (encryption, errors)
+- [ ] 01-02-PLAN.md — Tenant CRUD, platform admin auth, health check endpoint
+- [ ] 01-03-PLAN.md — API key management, dual-hash auth, tenant auth hook
+- [ ] 01-04-PLAN.md — Credential upload, validation, encryption, rotation workflow
 
 ### Phase 2: Theme System
 **Goal**: Platform operators can define and validate theme configurations that map student data fields to both Apple and Google pass layouts
@@ -108,7 +109,7 @@ Phases execute in numeric order: 1 -> 2 -> 3 -> 4 -> 5
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 1. Multi-Tenant API Foundation | 0/3 | Not started | - |
+| 1. Multi-Tenant API Foundation | 0/4 | Planned | - |
 | 2. Theme System | 0/2 | Not started | - |
 | 3. Dual-Platform Pass Generation | 0/3 | Not started | - |
 | 4. Apple Callback Web Service | 0/3 | Not started | - |
