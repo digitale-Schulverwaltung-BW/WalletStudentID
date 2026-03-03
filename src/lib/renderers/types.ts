@@ -68,11 +68,23 @@ export interface ThemeConfig {
    * Images referenced as URLs or asset keys.
    * No server-side image processing — callers must provide correctly dimensioned assets.
    *
-   * Platform notes:
-   *   icon: Apple required; Google: logo (upper left)
-   *   hero: Google: heroImage (banner); Apple: not a standard generic pass field
-   *   logo: General logo; platform renderers map as appropriate
-   *   thumbnail: Apple: thumbnail field; Google: logo fallback
+   * Required dimensions per platform:
+   *
+   * Apple Wallet (supply all three resolutions: @1x, @2x, @3x):
+   *   logo:      160×50 px @1x  (320×100 @2x, 480×150 @3x)  — top-left logo strip
+   *   icon:       58×58 px @1x  (116×116 @2x, 174×174 @3x)  — app icon / notification icon (required)
+   *   thumbnail:  90×90 px @1x  (180×180 @2x, 270×270 @3x)  — square thumbnail on the pass
+   *   hero:       not used on Apple generic passes — omit or will be stripped by renderer
+   *
+   * Google Wallet:
+   *   logo:      max 660×660 px  — displayed in the upper-left of the pass (square)
+   *   hero:      1032×336 px     — wide banner image displayed below the card header
+   *   icon:      same as logo URL — Google renderer maps images.icon → logo field
+   *   thumbnail: not used on Google Wallet passes — ignored by renderer
+   *
+   * Tip: upload @1x for Apple logo/thumbnail/icon; the passkit-generator build step
+   * will reference the same URL for all resolutions unless separate URLs are supplied
+   * via apple_overrides.
    */
   images?: {
     logo?:      string;  // URL or asset key
