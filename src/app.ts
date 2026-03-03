@@ -6,6 +6,7 @@ import { errorHandlerPlugin } from './plugins/error-handler.js';
 import { databasePlugin } from './plugins/database.js';
 import { adminAuthPlugin } from './plugins/admin-auth.js';
 import { tenantRoutesPlugin } from './routes/v1/tenants.js';
+import { credentialRoutesPlugin } from './routes/v1/credentials.js';
 import { healthPlugin } from './routes/health.js';
 
 export async function buildApp() {
@@ -77,6 +78,9 @@ export async function buildApp() {
 
   // Register tenant routes under /v1 prefix
   await fastify.register(tenantRoutesPlugin, { prefix: '/v1' });
+
+  // Register credential routes under /v1 prefix
+  await fastify.register(credentialRoutesPlugin, { prefix: '/v1' });
 
   return fastify;
 }
