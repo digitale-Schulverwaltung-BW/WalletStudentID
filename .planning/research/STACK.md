@@ -2,7 +2,7 @@
 
 **Project:** WalletStudentID
 **Researched:** 2026-03-03
-**Overall Confidence:** MEDIUM (web verification tools unavailable; recommendations based on training data through early 2025 -- versions should be verified before `npm init`)
+**Overall Confidence:** HIGH (web-verified 2026-03-03)
 
 ## Recommended Stack
 
@@ -23,7 +23,7 @@
 
 | Technology | Version | Purpose | Why | Confidence |
 |------------|---------|---------|-----|------------|
-| Fastify | ~5.x | HTTP framework | Faster than Express, built-in schema validation (Ajv), first-class TypeScript, plugin architecture maps cleanly to multi-tenant middleware. Excellent for APIs that never serve HTML. | HIGH |
+| Fastify | 5.7.x | HTTP framework | Faster than Express, built-in schema validation (Ajv), first-class TypeScript, plugin architecture maps cleanly to multi-tenant middleware. Excellent for APIs that never serve HTML. | HIGH (verified: 5.7.4 on npm) |
 
 **Why not Express:** Express 5 has been in beta for years. Fastify is the modern Node.js API framework -- faster, better TypeScript support, built-in validation, structured plugin system. Express is legacy for new projects in 2025/2026.
 
@@ -35,7 +35,7 @@
 
 | Technology | Version | Purpose | Why | Confidence |
 |------------|---------|---------|-----|------------|
-| passkit-generator | ~3.x | .pkpass creation and signing | The dominant Node.js library for Apple Wallet passes. Handles the full .pkpass spec: JSON manifest, SHA hashing, PKCS#7 signing, ZIP bundling. Supports all pass types including generic (needed for student IDs). Actively maintained. | HIGH |
+| passkit-generator | 3.5.x | .pkpass creation and signing | The dominant Node.js library for Apple Wallet passes. Handles the full .pkpass spec: JSON manifest, SHA hashing, PKCS#7 signing, ZIP bundling. Supports all pass types including generic (needed for student IDs). Actively maintained. API: `new PKPass(buffers, certificates, props)` with `.getAsBuffer()` export. | HIGH (verified: 3.5.7 on npm) |
 
 **Critical notes on passkit-generator:**
 - Handles the complex .pkpass signing flow: creates manifest.json with SHA-1 hashes, signs with your Pass Type ID certificate using PKCS#7/CMS, bundles into .pkpass ZIP
@@ -62,6 +62,9 @@
 - No .pkpass-like file generation -- it is all API-driven
 - Pass updates: PATCH/PUT to the same REST API
 - Callbacks: Google sends callback events to your configured endpoint
+- **CRITICAL (verified 2026-03-03):** Student IDs contain PII (name, birthdate). Google requires the "Generic Private Pass" type for PII-containing passes. This requires **pre-approval from Google** via the Google Pay & Wallet Console. The implementation model may differ from standard generic passes (JWT-distributed). Design for this from the start.
+- Class IDs: `ISSUER_ID.CLASS_ID`, Object IDs: `ISSUER_ID.OBJECT_ID` -- objects CANNOT be deleted once created, only de-linked from users
+- Class updates propagate automatically to all linked Objects
 
 **Why not a wrapper library:** There is no well-maintained Google Wallet specific npm wrapper. The official Google samples use direct REST calls with googleapis auth. This is the intended approach.
 
@@ -70,7 +73,7 @@
 | Technology | Version | Purpose | Why | Confidence |
 |------------|---------|---------|-----|------------|
 | PostgreSQL | 16+ | Primary database | Row-level security for multi-tenancy. JSONB for flexible pass field storage and theme data. Excellent TypeScript ORM support. Battle-tested for credential storage. The standard choice for multi-tenant SaaS. | HIGH |
-| Drizzle ORM | ~0.36+ | Database ORM | Type-safe SQL with zero runtime overhead. Schema defined in TypeScript. Excellent migration system. Lighter than Prisma (no query engine binary), more type-safe than Knex. Maps well to explicit SQL which matters for RLS policies. | MEDIUM |
+| Drizzle ORM | 0.45.x (stable) or 1.0.0-beta (beta) | Database ORM | Type-safe SQL with zero runtime overhead. Schema defined in TypeScript. Excellent migration system. Lighter than Prisma (no query engine binary), more type-safe than Knex. Maps well to explicit SQL which matters for RLS policies. | HIGH (verified: 0.45.1 stable on npm, 1.0.0-beta.2 available) |
 
 **Why PostgreSQL over alternatives:**
 - **Over MySQL:** PostgreSQL RLS (Row-Level Security) is purpose-built for multi-tenancy. Set `current_setting('app.tenant_id')` and the database enforces tenant isolation at the query level. MySQL has nothing comparable.
@@ -209,18 +212,17 @@ npm install -D pino-pretty
 npm install -D @testcontainers/postgresql
 ```
 
-## Key Version Verification Needed
+## Version Verification (2026-03-03)
 
-The following versions are from training data (cutoff ~early 2025) and MUST be verified before project initialization:
-
-| Package | Stated Version | Verify At |
-|---------|---------------|-----------|
-| passkit-generator | ~3.x | npmjs.com/package/passkit-generator |
-| drizzle-orm | ~0.36+ | npmjs.com/package/drizzle-orm |
-| fastify | ~5.x | npmjs.com/package/fastify |
-| google-auth-library | ~9.x | npmjs.com/package/google-auth-library |
-| nanoid | ~5.x | npmjs.com/package/nanoid |
-| vitest | ~2.x | npmjs.com/package/vitest |
+| Package | Verified Version | Status |
+|---------|-----------------|--------|
+| passkit-generator | 3.5.7 | VERIFIED on npm |
+| drizzle-orm | 0.45.1 (stable), 1.0.0-beta.2 (beta) | VERIFIED on npm |
+| fastify | 5.7.4 | VERIFIED on npm |
+| google-auth-library | ~9.x | NOT YET VERIFIED — verify before npm init |
+| nanoid | ~5.x | NOT YET VERIFIED |
+| vitest | ~2.x | NOT YET VERIFIED |
+| Apple WWDR G4 cert | Valid through 12/10/2030 | VERIFIED via Apple developer docs |
 
 ## Sources
 
@@ -232,4 +234,4 @@ The following versions are from training data (cutoff ~early 2025) and MUST be v
 - Drizzle ORM documentation: orm.drizzle.team
 - PostgreSQL Row-Level Security: postgresql.org/docs/current/ddl-rowsecurity.html
 
-**NOTE:** All URLs are from training data. WebSearch, WebFetch, and Bash tools were unavailable during this research session. Versions and URLs should be verified before implementation begins.
+**NOTE:** Core packages (passkit-generator, fastify, drizzle-orm) and Apple WWDR G4 certificate verified via web search 2026-03-03. Google Wallet Generic Private Pass requirement for PII-containing student IDs verified via Google developer docs.
