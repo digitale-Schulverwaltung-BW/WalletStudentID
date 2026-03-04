@@ -1,0 +1,363 @@
+import { PKPass } from 'passkit-generator';
+import forge from 'node-forge';
+import { AppError, ValidationError } from '../errors.js';
+import type { ThemeConfig, StudentFieldName, CanonicalField } from '../renderers/types.js';
+
+// ---------------------------------------------------------------------------
+// Input type
+// ---------------------------------------------------------------------------
+
+export interface AppleSignerInput {
+  // Decrypted credentials (from credential.service.ts decryptFromDb output)
+  p12Buffer:   Buffer;     // raw p12 bytes
+  passphrase:  string;     // p12 passphrase
+  wwdrPem:     Buffer;     // content of src/assets/wwdr-g4.pem loaded at startup
+
+  // Pass identity (from tenant credentials + pass UUID)
+  passTypeIdentifier: string;   // e.g. 'pass.com.school.studentid'
+  serialNumber:       string;   // pass UUID (PASS-10: UUID-based)
+  teamIdentifier:     string;   // Apple Team ID from p12
+
+  // Phase 4 callback fields (bake URL now even though endpoint doesn't exist yet)
+  webServiceURL:       string;  // e.g. 'https://api.example.com/wallet/'  — MUST end with /
+  authenticationToken: string;  // random token for Phase 4 callback auth (caller provides)
+
+  // Student data
+  student: {
+    first_name:        string;
+    last_name:         string;
+    student_shortcode: string;
+    birthdate:         string;  // YYYY-MM-DD
+    valid_from:        string;  // ISO 8601 datetime
+    valid_until:       string;  // ISO 8601 datetime
+    school_name:       string;
+    school_url:        string;
+    verification_url:  string;  // QR code content
+  };
+
+  // Theme rendering (Apple preview from Phase 2 renderer)
+  themeConfig: ThemeConfig;
+
+  // Image URL overrides (theme defaults as fallback — caller resolves which to use)
+  images: {
+    logo_url:          string;
+    logo_2x_url?:      string;
+    thumbnail_url?:    string;
+    thumbnail_2x_url?: string;
+    icon_url?:         string;
+    hero_url?:         string;
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Internal helpers
+// ---------------------------------------------------------------------------
+
+/** Convert hex "#rrggbb" to Apple rgb() color format */
+function hexToRgb(hex: string): string {
+  const r = parseInt(hex.slice(1, 3), 16);
+  const g = parseInt(hex.slice(3, 5), 16);
+  const b = parseInt(hex.slice(5, 7), 16);
+  return `rgb(${r}, ${g}, ${b})`;
+}
+
+/** Convert snake_case field name to Title Case label (e.g. "first_name" → "First Name") */
+function humanizeLabel(field: StudentFieldName): string {
+  return field
+    .split('_')
+    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+    .join(' ');
+}
+
+/** Format a date string as MM/YYYY for pass display */
+function formatDateMmYyyy(isoDate: string): string {
+  return new Date(isoDate).toLocaleDateString('en-US', { month: '2-digit', year: 'numeric' });
+}
+
+/** Map a StudentFieldName to the actual student data value */
+function resolveStudentValue(
+  fieldName: StudentFieldName,
+  student: AppleSignerInput['student'],
+): string {
+  switch (fieldName) {
+    case 'first_name':        return student.first_name;
+    case 'last_name':         return student.last_name;
+    case 'student_shortcode': return student.student_shortcode;
+    case 'birthdate':         return student.birthdate;
+    case 'valid_from':        return formatDateMmYyyy(student.valid_from);
+    case 'valid_until':       return formatDateMmYyyy(student.valid_until);
+    case 'school_name':       return student.school_name;
+    case 'school_url':        return student.school_url;
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Step 1: Image validation and download helpers
+// ---------------------------------------------------------------------------
+
+/**
+ * Validate a single image URL via HEAD request (Content-Type must be image/png or image/jpeg).
+ * Throws ValidationError if status is not 200 or Content-Type is not an image.
+ */
+async function validateImageUrl(url: string): Promise<void> {
+  let response: Response;
+  try {
+    response = await fetch(url, {
+      method: 'HEAD',
+      signal: AbortSignal.timeout(5000),
+    });
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    throw new ValidationError(
+      'INVALID_IMAGE_URL',
+      `Image URL returned non-image content: ${url} (fetch error: ${message})`,
+    );
+  }
+
+  if (!response.ok) {
+    throw new ValidationError(
+      'INVALID_IMAGE_URL',
+      `Image URL returned non-image content: ${url} (HTTP ${response.status})`,
+    );
+  }
+
+  const contentType = response.headers.get('content-type') ?? '';
+  if (!contentType.startsWith('image/png') && !contentType.startsWith('image/jpeg')) {
+    throw new ValidationError(
+      'INVALID_IMAGE_URL',
+      `Image URL returned non-image content: ${url} (Content-Type: ${contentType})`,
+    );
+  }
+}
+
+/**
+ * Download a single image URL and return it as a Buffer.
+ * Uses a 5-second timeout.
+ */
+async function downloadImage(url: string): Promise<Buffer> {
+  let response: Response;
+  try {
+    response = await fetch(url, {
+      signal: AbortSignal.timeout(5000),
+    });
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    throw new AppError(
+      'IMAGE_DOWNLOAD_FAILED',
+      `Failed to download image: ${url} (${message})`,
+      502,
+    );
+  }
+
+  if (!response.ok) {
+    throw new AppError(
+      'IMAGE_DOWNLOAD_FAILED',
+      `Failed to download image: ${url} (HTTP ${response.status})`,
+      502,
+    );
+  }
+
+  const arrayBuffer = await response.arrayBuffer();
+  return Buffer.from(arrayBuffer);
+}
+
+// ---------------------------------------------------------------------------
+// Main export
+// ---------------------------------------------------------------------------
+
+/**
+ * Generate an Apple .pkpass file from decrypted tenant credentials, student data,
+ * theme config, and image URLs.
+ *
+ * Pipeline:
+ *   1. Validate all image URLs via HEAD request (Content-Type check)
+ *   2. Extract PEM cert and key from PKCS#12 using node-forge
+ *   3. Build PKPass with passkit-generator
+ *   4. Map student fields to correct Apple field arrays (from themeConfig.positions)
+ *   5. Download and attach images
+ *   6. Return .pkpass as Buffer via getAsBuffer()
+ *
+ * @throws ValidationError with MISSING_REQUIRED_IMAGE if logo_url is absent
+ * @throws ValidationError with INVALID_IMAGE_URL if any image fails Content-Type check
+ * @throws AppError with P12_EXTRACTION_FAILED if node-forge cannot extract PEM data
+ * @throws AppError with APPLE_PKPASS_FAILED if passkit-generator signing fails
+ */
+export async function generateApplePkpass(input: AppleSignerInput): Promise<Buffer> {
+  // ------------------------------------------------------------------
+  // Step 1: Validate presence of required logo image
+  // ------------------------------------------------------------------
+  if (!input.images.logo_url) {
+    throw new ValidationError(
+      'MISSING_REQUIRED_IMAGE',
+      'logo_url is required for Apple pass generation',
+    );
+  }
+
+  // ------------------------------------------------------------------
+  // Step 1 (cont): Validate all provided image URLs via HEAD request
+  // ------------------------------------------------------------------
+  const imageEntries: Array<[string, string]> = [
+    ['logo.png',             input.images.logo_url],
+    ...(input.images.logo_2x_url      ? [['logo@2x.png',       input.images.logo_2x_url]      as [string, string]] : []),
+    ...(input.images.thumbnail_url    ? [['thumbnail.png',     input.images.thumbnail_url]    as [string, string]] : []),
+    ...(input.images.thumbnail_2x_url ? [['thumbnail@2x.png',  input.images.thumbnail_2x_url] as [string, string]] : []),
+    ...(input.images.icon_url         ? [['icon.png',          input.images.icon_url]         as [string, string]] : []),
+    ...(input.images.hero_url         ? [['background.png',    input.images.hero_url]         as [string, string]] : []),
+  ];
+
+  // Validate all URLs (parallel HEAD requests)
+  await Promise.all(imageEntries.map(([, url]) => validateImageUrl(url)));
+
+  // ------------------------------------------------------------------
+  // Step 2: Extract PEM cert and key from p12 using node-forge
+  // ------------------------------------------------------------------
+  let signerCert: string;
+  let signerKey: string;
+
+  try {
+    const p12Asn1 = forge.asn1.fromDer(
+      forge.util.createBuffer(input.p12Buffer.toString('binary')),
+    );
+    const p12 = forge.pkcs12.pkcs12FromAsn1(p12Asn1, input.passphrase);
+
+    const certBags = p12.getBags({ bagType: forge.pki.oids.certBag });
+    const keyBags  = p12.getBags({ bagType: forge.pki.oids.pkcs8ShroudedKeyBag });
+
+    const certBag = certBags[forge.pki.oids.certBag]?.[0];
+    const keyBag  = keyBags[forge.pki.oids.pkcs8ShroudedKeyBag]?.[0];
+
+    if (!certBag?.cert) {
+      throw new Error('No certificate found in p12 container');
+    }
+    if (!keyBag?.key) {
+      throw new Error('No private key found in p12 container');
+    }
+
+    signerCert = forge.pki.certificateToPem(certBag.cert);
+    signerKey  = forge.pki.privateKeyToPem(keyBag.key);
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    throw new AppError(
+      'P12_EXTRACTION_FAILED',
+      `Failed to extract PEM from p12: ${message}`,
+      500,
+    );
+  }
+
+  // ------------------------------------------------------------------
+  // Step 3: Build PKPass with passkit-generator
+  // ------------------------------------------------------------------
+  let pass: PKPass;
+
+  try {
+    pass = new PKPass(
+      {},
+      {
+        wwdr:                input.wwdrPem,
+        signerCert:          Buffer.from(signerCert),
+        signerKey:           Buffer.from(signerKey),
+        signerKeyPassphrase: input.passphrase,
+      },
+      {
+        passTypeIdentifier:  input.passTypeIdentifier,
+        serialNumber:        input.serialNumber,
+        teamIdentifier:      input.teamIdentifier,
+        webServiceURL:       input.webServiceURL,
+        authenticationToken: input.authenticationToken,
+      },
+    );
+
+    pass.type = 'generic';
+    pass.setBarcodes(input.student.verification_url);
+
+    // ------------------------------------------------------------------
+    // Step 4: Map student fields to Apple field arrays from themeConfig
+    // ------------------------------------------------------------------
+    const positions = input.themeConfig.positions;
+
+    function mapFields(fields: CanonicalField[] | undefined): void {
+      // This is a no-op if fields is undefined — caller is responsible for which array to push into
+    }
+    void mapFields; // suppress unused warning — inline below
+
+    /** Push canonical fields to an Apple field array */
+    function applyFields(
+      fields: CanonicalField[] | undefined,
+      target: { push: (field: { key: string; label: string; value: string }) => void },
+    ): void {
+      if (!fields || fields.length === 0) return;
+      for (const canonicalField of fields) {
+        target.push({
+          key:   canonicalField.field,
+          label: canonicalField.label ?? humanizeLabel(canonicalField.field),
+          value: resolveStudentValue(canonicalField.field, input.student),
+        });
+      }
+    }
+
+    applyFields(positions.header,    pass.headerFields);
+    applyFields(positions.primary,   pass.primaryFields);
+    applyFields(positions.secondary, pass.secondaryFields);
+    applyFields(positions.auxiliary, pass.auxiliaryFields);
+    applyFields(positions.back,      pass.backFields);
+
+    // ------------------------------------------------------------------
+    // Apply apple_overrides from themeConfig (strip protected fields first)
+    // ------------------------------------------------------------------
+    if (input.themeConfig.apple_overrides) {
+      const safeOverrides = { ...input.themeConfig.apple_overrides };
+      delete safeOverrides['barcode'];
+      delete safeOverrides['passTypeIdentifier'];
+      delete safeOverrides['serialNumber'];
+      Object.assign(pass.props, safeOverrides);
+    }
+
+    // ------------------------------------------------------------------
+    // Set colors from theme
+    // ------------------------------------------------------------------
+    const colors = input.themeConfig.colors;
+    pass.props.backgroundColor = hexToRgb(colors.background);
+    pass.props.foregroundColor  = hexToRgb(colors.foreground);
+    pass.props.labelColor       = hexToRgb(colors.label);
+  } catch (err) {
+    // Re-throw AppError and ValidationError as-is (from our own code above)
+    if (err instanceof AppError) throw err;
+
+    const message = err instanceof Error ? err.message : String(err);
+    throw new AppError(
+      'APPLE_PKPASS_FAILED',
+      `Failed to build PKPass: ${message}`,
+      500,
+    );
+  }
+
+  // ------------------------------------------------------------------
+  // Step 5: Download images and add to pass
+  // ------------------------------------------------------------------
+  const imageBuffers = await Promise.all(
+    imageEntries.map(async ([filename, url]) => {
+      const buf = await downloadImage(url);
+      return [filename, buf] as [string, Buffer];
+    }),
+  );
+
+  try {
+    for (const [filename, buf] of imageBuffers) {
+      pass.addBuffer(filename, buf);
+    }
+
+    // ------------------------------------------------------------------
+    // Step 6: Generate and return the .pkpass buffer
+    // ------------------------------------------------------------------
+    return pass.getAsBuffer();
+  } catch (err) {
+    if (err instanceof AppError) throw err;
+
+    const message = err instanceof Error ? err.message : String(err);
+    throw new AppError(
+      'APPLE_PKPASS_FAILED',
+      `Failed to generate .pkpass buffer: ${message}`,
+      500,
+    );
+  }
+}

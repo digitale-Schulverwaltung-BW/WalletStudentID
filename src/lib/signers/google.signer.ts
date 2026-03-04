@@ -174,7 +174,7 @@ export async function createGooglePass(input: GoogleSignerInput): Promise<Google
     });
 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const walletClient = google.walletobjects({ version: 'v1', auth: auth as any });
+    const walletClient = google.walletobjects({ version: 'v1', auth: auth } as any);
 
     // Step 3 — Ensure GenericClass exists (GET-before-insert, RESEARCH.md Pitfall 3)
     await ensureGoogleClass(walletClient, classId);
