@@ -5,16 +5,16 @@
 See: .planning/PROJECT.md (updated 2026-03-03)
 
 **Core value:** When a school management system creates a pass, the student receives working download links for both Apple and Google wallets.
-**Current focus:** Phase 2: Theme System
+**Current focus:** Phase 3: Dual-Platform Pass Generation
 
 ## Current Position
 
-Phase: 2 of 5 (Theme System)
-Plan: 4 of 4 in current phase
-Status: Phase complete
-Last activity: 2026-03-03 -- Completed 02-04 (per-platform image dimension specs in ThemeConfig.images TSDoc)
+Phase: 3 of 5 (Dual-Platform Pass Generation)
+Plan: 1 of 5 in current phase
+Status: In Progress
+Last activity: 2026-03-04 -- Completed 03-01 (pass-gen foundation: packages, WWDR cert, passes schema, link-tokens)
 
-Progress: [########░░] 56%
+Progress: [########░░] 60%
 
 ## Performance Metrics
 
@@ -41,6 +41,8 @@ Progress: [########░░] 56%
 - Trend: Stable
 
 *Updated after each plan completion*
+
+| Phase 03-dual-platform-pass-generation P01 | 1 | 3 min | 3 min |
 
 ## Accumulated Context
 
@@ -78,6 +80,8 @@ Recent decisions affecting current work:
 - [Phase 02-03]: tenantAuth registered as scoped plugin inside theme route function (onRequest hook for all theme routes)
 - [Phase 02-03]: admin-auth exclusion added for /v1/themes -- first SIS-facing routes use tenant key not admin key
 - [Phase 02-04]: THEME-05: TSDoc comments on types.ts are the authoritative source for image dimension requirements -- operators find exact upload specs without consulting external documentation
+- [Phase 03-01]: gitignore exception for wwdr-g4.pem: *.pem blanket rule updated with !src/assets/wwdr-g4.pem negation since WWDR cert is public, not a secret
+- [Phase 03-01]: StudentData interface defined in schema.ts co-located with passes table for discoverability
 
 ### Pending Todos
 
@@ -86,12 +90,12 @@ None yet.
 ### Blockers/Concerns
 
 - [Phase 1]: package versions verified at npmjs.com (2026-03-03) -- RESOLVED
-- [Phase 3]: Apple WWDR certificate version must be confirmed (G4 assumed) before building signing pipeline
+- [Phase 3]: Apple WWDR certificate version must be confirmed (G4 assumed) before building signing pipeline -- RESOLVED (confirmed G4, committed to repo)
 - [Phase 3]: Google Wallet Generic pass type schema and field names must be verified against current docs
 - [Phase 4]: APNs p8 auth key setup and push topic format for wallet passes needs verification
 
 ## Session Continuity
 
-Last session: 2026-03-03
-Stopped at: Completed 02-04-PLAN.md (per-platform image dimension specs in ThemeConfig.images TSDoc)
-Resume file: .planning/phases/02-theme-system/02-04-SUMMARY.md
+Last session: 2026-03-04
+Stopped at: Completed 03-01-PLAN.md (pass-gen foundation: packages, WWDR cert, passes schema, link-tokens)
+Resume file: .planning/phases/03-dual-platform-pass-generation/03-01-SUMMARY.md

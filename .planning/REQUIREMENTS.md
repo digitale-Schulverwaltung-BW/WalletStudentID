@@ -23,11 +23,11 @@
 - [ ] **PASS-04**: Partial failure handling — if one platform fails, the other still succeeds and the response indicates which failed
 - [ ] **PASS-05**: QR code on pass encodes the externally-provided verification URL
 - [ ] **PASS-06**: All required student fields are populated on the pass: first name, last name, validity (timestamp + human-readable MM/YYYY), school name, school URL, student shortcode, birthdate, two configurable images
-- [ ] **PASS-07**: .pkpass files are generated on-demand (not cached) to avoid stale PII in storage
+- [x] **PASS-07**: .pkpass files are generated on-demand (not cached) to avoid stale PII in storage
 - [ ] **PASS-08**: Google Wallet Class IDs follow deterministic scheme: `{issuer_id}.{tenant_id}.{theme_id}` — permanent, never deleted
 - [ ] **PASS-09**: Google Wallet Object IDs follow deterministic scheme: `{issuer_id}.{tenant_id}_{pass_uuid}` — permanent, never derived from student identifiers
-- [ ] **PASS-10**: Pass serial numbers are UUID-based, never derived from student shortcodes or external IDs
-- [ ] **PASS-11**: Pass creation is idempotent — SIS can provide an external_id to prevent duplicate pass creation
+- [x] **PASS-10**: Pass serial numbers are UUID-based, never derived from student shortcodes or external IDs
+- [x] **PASS-11**: Pass creation is idempotent — SIS can provide an external_id to prevent duplicate pass creation
 
 ### Theme System
 
@@ -42,7 +42,7 @@
 
 ### Pass Lifecycle
 
-- [ ] **LIFE-01**: On create, time-limited download links are generated — Apple: HMAC-signed URL for .pkpass download; Google: JWT "Add to Google Wallet" save link with expiry
+- [x] **LIFE-01**: On create, time-limited download links are generated — Apple: HMAC-signed URL for .pkpass download; Google: JWT "Add to Google Wallet" save link with expiry
 - [ ] **LIFE-02**: Pass data can be updated via API (personal data changes, yearly validity extension) — single API call updates both platforms
 - [ ] **LIFE-03**: Apple pass updates trigger the APNs push → device query → device fetch flow
 - [ ] **LIFE-04**: Google pass updates use PATCH on the PassObject via REST API, propagating automatically to devices
@@ -147,13 +147,13 @@
 | PASS-04 | Phase 3 | Pending |
 | PASS-05 | Phase 3 | Pending |
 | PASS-06 | Phase 3 | Pending |
-| PASS-07 | Phase 3 | Pending |
+| PASS-07 | Phase 3 | Complete |
 | PASS-08 | Phase 3 | Pending |
 | PASS-09 | Phase 3 | Pending |
-| PASS-10 | Phase 3 | Pending |
-| PASS-11 | Phase 3 | Pending |
+| PASS-10 | Phase 3 | Complete |
+| PASS-11 | Phase 3 | Complete |
 | API-01 | Phase 3 | Pending |
-| LIFE-01 | Phase 3 | Pending |
+| LIFE-01 | Phase 3 | Complete |
 | ACALL-01 | Phase 4 | Pending |
 | ACALL-02 | Phase 4 | Pending |
 | ACALL-03 | Phase 4 | Pending |
