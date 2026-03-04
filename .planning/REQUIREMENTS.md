@@ -19,8 +19,8 @@
 
 - [x] **PASS-01**: Apple Wallet .pkpass files are generated with correct PKCS#7 signing, SHA manifest, and ZIP structure using passkit-generator
 - [x] **PASS-02**: Google Wallet passes are generated via REST API using the Generic Private Pass type (Class/Object model)
-- [ ] **PASS-03**: A single create API call produces both Apple and Google wallet passes and returns download/save links for both
-- [ ] **PASS-04**: Partial failure handling — if one platform fails, the other still succeeds and the response indicates which failed
+- [x] **PASS-03**: A single create API call produces both Apple and Google wallet passes and returns download/save links for both
+- [x] **PASS-04**: Partial failure handling — if one platform fails, the other still succeeds and the response indicates which failed
 - [x] **PASS-05**: QR code on pass encodes the externally-provided verification URL
 - [x] **PASS-06**: All required student fields are populated on the pass: first name, last name, validity (timestamp + human-readable MM/YYYY), school name, school URL, student shortcode, birthdate, two configurable images
 - [x] **PASS-07**: .pkpass files are generated on-demand (not cached) to avoid stale PII in storage
@@ -68,7 +68,7 @@
 
 ### API Design
 
-- [ ] **API-01**: RESTful CRUD endpoints for passes: POST (create), GET (read), PATCH (update), DELETE (void)
+- [x] **API-01**: RESTful CRUD endpoints for passes: POST (create), GET (read), PATCH (update), DELETE (void)
 - [x] **API-02**: Request validation via JSON Schema (Ajv/Fastify built-in) — rejects malformed requests with field-level error details
 - [x] **API-03**: Consistent error response format: `{ error: { code, message, details[] } }` with correct HTTP status codes
 - [x] **API-04**: API versioning via URL path (/v1/) from day one
@@ -143,8 +143,8 @@
 | THEME-08 | Phase 2 | Complete |
 | PASS-01 | Phase 3 | Complete |
 | PASS-02 | Phase 3 | Complete |
-| PASS-03 | Phase 3 | Pending |
-| PASS-04 | Phase 3 | Pending |
+| PASS-03 | Phase 3 | Complete |
+| PASS-04 | Phase 3 | Complete |
 | PASS-05 | Phase 3 | Complete |
 | PASS-06 | Phase 3 | Complete |
 | PASS-07 | Phase 3 | Complete |
@@ -152,7 +152,7 @@
 | PASS-09 | Phase 3 | Complete |
 | PASS-10 | Phase 3 | Complete |
 | PASS-11 | Phase 3 | Complete |
-| API-01 | Phase 3 | Pending |
+| API-01 | Phase 3 | Complete |
 | LIFE-01 | Phase 3 | Complete |
 | ACALL-01 | Phase 4 | Pending |
 | ACALL-02 | Phase 4 | Pending |

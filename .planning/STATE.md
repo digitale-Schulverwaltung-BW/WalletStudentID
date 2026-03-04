@@ -10,11 +10,11 @@ See: .planning/PROJECT.md (updated 2026-03-03)
 ## Current Position
 
 Phase: 3 of 5 (Dual-Platform Pass Generation)
-Plan: 3 of 5 in current phase
+Plan: 4 of 5 in current phase
 Status: In Progress
-Last activity: 2026-03-04 -- Completed 03-03 (Google Wallet signer: walletobjects GenericClass/Object creation, RS256 JWT save link)
+Last activity: 2026-03-04 -- Completed 03-04 (Pass service orchestration, idempotency, POST/GET routes, config env vars)
 
-Progress: [########░░] 62%
+Progress: [#########░] 69%
 
 ## Performance Metrics
 
@@ -45,6 +45,7 @@ Progress: [########░░] 62%
 | Phase 03-dual-platform-pass-generation P01 | 1 | 3 min | 3 min |
 | Phase 03-dual-platform-pass-generation P02 | 1 | 2 min | 2 min |
 | Phase 03-dual-platform-pass-generation P03 | 1 | 3 min | 3 min |
+| Phase 03-dual-platform-pass-generation P04 | 1 | 50 min | 50 min |
 
 ## Accumulated Context
 
@@ -88,6 +89,10 @@ Recent decisions affecting current work:
 - [Phase 03-02]: Image pipeline validates all URLs via parallel HEAD requests (Content-Type check) before downloading — fail fast on bad URLs
 - [Phase 03-02]: apple_overrides merged onto pass.props with protected field stripping — consistent with Phase 2 apple.renderer.ts pattern
 - [Phase 03-03]: as any cast on GoogleAuth for walletobjects client -- googleapis TypeScript types distinguish GoogleAuth<JSONClient> from GoogleAuth<AuthClient> but runtime behavior is identical; cast avoids fragile coupling to googleapis internals
+- [Phase 03-04]: ThemeConfig.images flat structure ({logo, hero, thumbnail, icon}) -- plan spec had hypothetical nested apple/google sub-objects but actual schema is flat
+- [Phase 03-04]: loadGoogleCredentials() internal helper for JWT re-signing -- avoids duplicating decrypt logic in idempotency path and getPass()
+- [Phase 03-04]: authToken? added to StudentData interface -- Plan 05 download endpoint can retrieve without extra query
+- [Phase 03-04]: APPLE_WALLET_WEB_SERVICE_URL startup assertion in registerConfig() -- fails fast at boot if misconfigured
 
 ### Pending Todos
 
@@ -103,5 +108,5 @@ None yet.
 ## Session Continuity
 
 Last session: 2026-03-04
-Stopped at: Completed 03-03-PLAN.md (Google Wallet signer: walletobjects GenericClass/Object creation, RS256 JWT save link)
-Resume file: .planning/phases/03-dual-platform-pass-generation/03-03-SUMMARY.md
+Stopped at: Completed 03-04-PLAN.md (Pass service orchestration, idempotency, partial failure, POST/GET routes, config env vars)
+Resume file: .planning/phases/03-dual-platform-pass-generation/03-04-SUMMARY.md
