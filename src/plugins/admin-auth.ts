@@ -16,6 +16,10 @@ async function adminAuth(fastify: FastifyInstance): Promise<void> {
       return;
     }
 
+    if (request.url.startsWith('/v1/passes')) {
+      return;
+    }
+
     const authHeader = request.headers['authorization'];
 
     if (!authHeader || !authHeader.startsWith('Bearer ')) {

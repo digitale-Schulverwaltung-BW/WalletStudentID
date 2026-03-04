@@ -79,4 +79,9 @@ export async function registerConfig(fastify: FastifyInstance): Promise<void> {
     schema,
     dotenv: false,
   });
+
+  // Startup assertion: APPLE_WALLET_WEB_SERVICE_URL must end with '/' (baked into every pass)
+  if (!fastify.config.APPLE_WALLET_WEB_SERVICE_URL.endsWith('/')) {
+    throw new Error('APPLE_WALLET_WEB_SERVICE_URL must end with /');
+  }
 }

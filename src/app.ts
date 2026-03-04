@@ -9,6 +9,7 @@ import { tenantRoutesPlugin } from './routes/v1/tenants.js';
 import { credentialRoutesPlugin } from './routes/v1/credentials.js';
 import { apiKeyRoutesPlugin } from './routes/v1/api-keys.js';
 import { themeRoutesPlugin } from './routes/v1/themes.js';
+import { passRoutesPlugin } from './routes/v1/passes.js';
 import { healthPlugin } from './routes/health.js';
 
 export async function buildApp() {
@@ -89,6 +90,9 @@ export async function buildApp() {
 
   // Register theme routes under /v1/themes prefix (tenant API key auth)
   await fastify.register(themeRoutesPlugin, { prefix: '/v1/themes' });
+
+  // Register pass routes (tenant API key auth, declares full paths /v1/passes and /v1/passes/:id)
+  await fastify.register(passRoutesPlugin);
 
   return fastify;
 }
