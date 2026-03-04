@@ -12,6 +12,31 @@ import { sql } from 'drizzle-orm';
 import type { ThemeConfig } from '../lib/renderers/types.js';
 
 // ---------------------------------------------------------------------------
+// StudentData — snapshot stored in passes table at creation time
+// ---------------------------------------------------------------------------
+export interface StudentData {
+  first_name: string;
+  last_name: string;
+  student_shortcode: string;
+  /** ISO 8601 date string */
+  birthdate: string;
+  /** ISO 8601 date string */
+  valid_from: string;
+  /** ISO 8601 date string */
+  valid_until: string;
+  school_name: string;
+  school_url: string;
+  verification_url: string;
+  // Optional per-pass image overrides (fall back to theme defaults if absent)
+  logo_url?: string;
+  logo_2x_url?: string;
+  thumbnail_url?: string;
+  thumbnail_2x_url?: string;
+  icon_url?: string;
+  hero_url?: string;
+}
+
+// ---------------------------------------------------------------------------
 // tenants
 // ---------------------------------------------------------------------------
 export const tenants = pgTable(
@@ -135,6 +160,48 @@ export const themes = pgTable(
   ],
 );
 
+// ---------------------------------------------------------------------------
+// passes  (RLS applied via migration SQL)
+// ---------------------------------------------------------------------------
+export const passes = pgTable(
+  'passes',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    tenantId: uuid('tenant_id')
+      .notNull()
+      .references(() => tenants.id, { onDelete: 'cascade' }),
+    themeId: uuid('theme_id')
+      .notNull()
+      .references(() => themes.id),
+    externalId: text('external_id').notNull(),
+    studentData: jsonb('student_data').notNull().$type<StudentData>(),
+    appleStatus: text('apple_status').notNull().default('pending')
+      .$type<'success' | 'failed' | 'pending'>(),
+    googleStatus: text('google_status').notNull().default('pending')
+      .$type<'success' | 'failed' | 'pending'>(),
+    appleError: jsonb('apple_error')
+      .$type<{ code: string; message: string } | null>(),
+    googleError: jsonb('google_error')
+      .$type<{ code: string; message: string } | null>(),
+    googleObjectId: text('google_object_id'),
+    linksExpireAt: timestamp('links_expire_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    // Idempotency: one pass per external_id per tenant
+    uniqueIndex('idx_passes_tenant_external').on(table.tenantId, table.externalId),
+    // Active pass lookup by tenant (for status queries)
+    index('idx_passes_tenant')
+      .on(table.tenantId)
+      .where(sql`apple_status = 'success' OR google_status = 'success'`),
+  ],
+);
+
 export type Tenant = typeof tenants.$inferSelect;
 export type NewTenant = typeof tenants.$inferInsert;
 export type ApiKey = typeof apiKeys.$inferSelect;
@@ -143,3 +210,5 @@ export type TenantCredential = typeof tenantCredentials.$inferSelect;
 export type NewTenantCredential = typeof tenantCredentials.$inferInsert;
 export type Theme = typeof themes.$inferSelect;
 export type NewTheme = typeof themes.$inferInsert;
+export type Pass = typeof passes.$inferSelect;
+export type NewPass = typeof passes.$inferInsert;

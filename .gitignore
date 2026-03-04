@@ -4,4 +4,6 @@ dist/
 .env
 *.p12
 *.pem
+# Exception: public Apple WWDR G4 certificate (not a secret)
+!src/assets/wwdr-g4.pem
 drizzle/meta/
