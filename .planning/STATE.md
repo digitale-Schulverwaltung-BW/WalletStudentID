@@ -10,9 +10,9 @@ See: .planning/PROJECT.md (updated 2026-03-03)
 ## Current Position
 
 Phase: 3 of 5 (Dual-Platform Pass Generation)
-Plan: 1 of 5 in current phase
+Plan: 2 of 5 in current phase
 Status: In Progress
-Last activity: 2026-03-04 -- Completed 03-01 (pass-gen foundation: packages, WWDR cert, passes schema, link-tokens)
+Last activity: 2026-03-04 -- Completed 03-02 (Apple .pkpass signer: node-forge p12 extraction, passkit-generator PKPass, image validation pipeline)
 
 Progress: [########░░] 60%
 
@@ -43,6 +43,7 @@ Progress: [########░░] 60%
 *Updated after each plan completion*
 
 | Phase 03-dual-platform-pass-generation P01 | 1 | 3 min | 3 min |
+| Phase 03-dual-platform-pass-generation P02 | 1 | 2 min | 2 min |
 
 ## Accumulated Context
 
@@ -82,6 +83,9 @@ Recent decisions affecting current work:
 - [Phase 02-04]: THEME-05: TSDoc comments on types.ts are the authoritative source for image dimension requirements -- operators find exact upload specs without consulting external documentation
 - [Phase 03-01]: gitignore exception for wwdr-g4.pem: *.pem blanket rule updated with !src/assets/wwdr-g4.pem negation since WWDR cert is public, not a secret
 - [Phase 03-01]: StudentData interface defined in schema.ts co-located with passes table for discoverability
+- [Phase 03-02]: AppleSignerInput.images.logo_url is the only mandatory image — all others (logo@2x, thumbnail, icon, background) are optional
+- [Phase 03-02]: Image pipeline validates all URLs via parallel HEAD requests (Content-Type check) before downloading — fail fast on bad URLs
+- [Phase 03-02]: apple_overrides merged onto pass.props with protected field stripping — consistent with Phase 2 apple.renderer.ts pattern
 
 ### Pending Todos
 
@@ -97,5 +101,5 @@ None yet.
 ## Session Continuity
 
 Last session: 2026-03-04
-Stopped at: Completed 03-01-PLAN.md (pass-gen foundation: packages, WWDR cert, passes schema, link-tokens)
-Resume file: .planning/phases/03-dual-platform-pass-generation/03-01-SUMMARY.md
+Stopped at: Completed 03-02-PLAN.md (Apple .pkpass signer: node-forge p12 extraction, passkit-generator PKPass, image validation pipeline)
+Resume file: .planning/phases/03-dual-platform-pass-generation/03-02-SUMMARY.md

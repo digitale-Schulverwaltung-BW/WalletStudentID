@@ -17,12 +17,12 @@
 
 ### Pass Generation
 
-- [ ] **PASS-01**: Apple Wallet .pkpass files are generated with correct PKCS#7 signing, SHA manifest, and ZIP structure using passkit-generator
+- [x] **PASS-01**: Apple Wallet .pkpass files are generated with correct PKCS#7 signing, SHA manifest, and ZIP structure using passkit-generator
 - [ ] **PASS-02**: Google Wallet passes are generated via REST API using the Generic Private Pass type (Class/Object model)
 - [ ] **PASS-03**: A single create API call produces both Apple and Google wallet passes and returns download/save links for both
 - [ ] **PASS-04**: Partial failure handling — if one platform fails, the other still succeeds and the response indicates which failed
-- [ ] **PASS-05**: QR code on pass encodes the externally-provided verification URL
-- [ ] **PASS-06**: All required student fields are populated on the pass: first name, last name, validity (timestamp + human-readable MM/YYYY), school name, school URL, student shortcode, birthdate, two configurable images
+- [x] **PASS-05**: QR code on pass encodes the externally-provided verification URL
+- [x] **PASS-06**: All required student fields are populated on the pass: first name, last name, validity (timestamp + human-readable MM/YYYY), school name, school URL, student shortcode, birthdate, two configurable images
 - [x] **PASS-07**: .pkpass files are generated on-demand (not cached) to avoid stale PII in storage
 - [ ] **PASS-08**: Google Wallet Class IDs follow deterministic scheme: `{issuer_id}.{tenant_id}.{theme_id}` — permanent, never deleted
 - [ ] **PASS-09**: Google Wallet Object IDs follow deterministic scheme: `{issuer_id}.{tenant_id}_{pass_uuid}` — permanent, never derived from student identifiers
@@ -141,12 +141,12 @@
 | THEME-06 | Phase 2 | Complete |
 | THEME-07 | Phase 2 | Complete |
 | THEME-08 | Phase 2 | Complete |
-| PASS-01 | Phase 3 | Pending |
+| PASS-01 | Phase 3 | Complete |
 | PASS-02 | Phase 3 | Pending |
 | PASS-03 | Phase 3 | Pending |
 | PASS-04 | Phase 3 | Pending |
-| PASS-05 | Phase 3 | Pending |
-| PASS-06 | Phase 3 | Pending |
+| PASS-05 | Phase 3 | Complete |
+| PASS-06 | Phase 3 | Complete |
 | PASS-07 | Phase 3 | Complete |
 | PASS-08 | Phase 3 | Pending |
 | PASS-09 | Phase 3 | Pending |
