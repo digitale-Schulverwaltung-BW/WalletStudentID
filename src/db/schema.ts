@@ -34,6 +34,8 @@ export interface StudentData {
   thumbnail_2x_url?: string;
   icon_url?: string;
   hero_url?: string;
+  // Authentication token for Apple Phase 4 callbacks (random UUID, stored at pass creation)
+  authToken?: string;
 }
 
 // ---------------------------------------------------------------------------

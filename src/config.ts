@@ -7,6 +7,10 @@ const schema = {
     'DATABASE_URL',
     'CREDENTIAL_ENCRYPTION_KEY',
     'PLATFORM_ADMIN_KEY',
+    'BASE_URL',
+    'LINK_SIGNING_SECRET',
+    'GOOGLE_WALLET_ISSUER_ID',
+    'APPLE_WALLET_WEB_SERVICE_URL',
   ],
   properties: {
     DATABASE_URL: {
@@ -20,6 +24,19 @@ const schema = {
     PLATFORM_ADMIN_KEY: {
       type: 'string',
       minLength: 1,
+    },
+    BASE_URL: {
+      type: 'string',
+    },
+    LINK_SIGNING_SECRET: {
+      type: 'string',
+      minLength: 32,
+    },
+    GOOGLE_WALLET_ISSUER_ID: {
+      type: 'string',
+    },
+    APPLE_WALLET_WEB_SERVICE_URL: {
+      type: 'string',
     },
     PORT: {
       type: 'number',
@@ -42,6 +59,10 @@ export interface AppConfig {
   DATABASE_URL: string;
   CREDENTIAL_ENCRYPTION_KEY: string;
   PLATFORM_ADMIN_KEY: string;
+  BASE_URL: string;
+  LINK_SIGNING_SECRET: string;
+  GOOGLE_WALLET_ISSUER_ID: string;
+  APPLE_WALLET_WEB_SERVICE_URL: string;
   PORT: number;
   NODE_ENV: 'development' | 'production' | 'test';
   LOG_LEVEL: string;
