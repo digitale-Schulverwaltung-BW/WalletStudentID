@@ -10,11 +10,11 @@ See: .planning/PROJECT.md (updated 2026-03-03)
 ## Current Position
 
 Phase: 3 of 5 (Dual-Platform Pass Generation)
-Plan: 2 of 5 in current phase
+Plan: 3 of 5 in current phase
 Status: In Progress
-Last activity: 2026-03-04 -- Completed 03-02 (Apple .pkpass signer: node-forge p12 extraction, passkit-generator PKPass, image validation pipeline)
+Last activity: 2026-03-04 -- Completed 03-03 (Google Wallet signer: walletobjects GenericClass/Object creation, RS256 JWT save link)
 
-Progress: [########░░] 60%
+Progress: [########░░] 62%
 
 ## Performance Metrics
 
@@ -44,6 +44,7 @@ Progress: [########░░] 60%
 
 | Phase 03-dual-platform-pass-generation P01 | 1 | 3 min | 3 min |
 | Phase 03-dual-platform-pass-generation P02 | 1 | 2 min | 2 min |
+| Phase 03-dual-platform-pass-generation P03 | 1 | 3 min | 3 min |
 
 ## Accumulated Context
 
@@ -86,6 +87,7 @@ Recent decisions affecting current work:
 - [Phase 03-02]: AppleSignerInput.images.logo_url is the only mandatory image — all others (logo@2x, thumbnail, icon, background) are optional
 - [Phase 03-02]: Image pipeline validates all URLs via parallel HEAD requests (Content-Type check) before downloading — fail fast on bad URLs
 - [Phase 03-02]: apple_overrides merged onto pass.props with protected field stripping — consistent with Phase 2 apple.renderer.ts pattern
+- [Phase 03-03]: as any cast on GoogleAuth for walletobjects client -- googleapis TypeScript types distinguish GoogleAuth<JSONClient> from GoogleAuth<AuthClient> but runtime behavior is identical; cast avoids fragile coupling to googleapis internals
 
 ### Pending Todos
 
@@ -95,11 +97,11 @@ None yet.
 
 - [Phase 1]: package versions verified at npmjs.com (2026-03-03) -- RESOLVED
 - [Phase 3]: Apple WWDR certificate version must be confirmed (G4 assumed) before building signing pipeline -- RESOLVED (confirmed G4, committed to repo)
-- [Phase 3]: Google Wallet Generic pass type schema and field names must be verified against current docs
+- [Phase 3]: Google Wallet Generic pass type schema and field names must be verified against current docs -- RESOLVED (genericclass/genericobject endpoints confirmed, textModulesData structure verified)
 - [Phase 4]: APNs p8 auth key setup and push topic format for wallet passes needs verification
 
 ## Session Continuity
 
 Last session: 2026-03-04
-Stopped at: Completed 03-02-PLAN.md (Apple .pkpass signer: node-forge p12 extraction, passkit-generator PKPass, image validation pipeline)
-Resume file: .planning/phases/03-dual-platform-pass-generation/03-02-SUMMARY.md
+Stopped at: Completed 03-03-PLAN.md (Google Wallet signer: walletobjects GenericClass/Object creation, RS256 JWT save link)
+Resume file: .planning/phases/03-dual-platform-pass-generation/03-03-SUMMARY.md
