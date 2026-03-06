@@ -98,12 +98,12 @@ Plans:
   2. SIS sends DELETE /v1/passes/{id} and the pass is voided on both platforms -- Apple pass shows as unavailable on the device (server returns 401 on next fetch), Google Object state is set to INACTIVE/EXPIRED
   3. Pass status is tracked through its full lifecycle (created, link-generated, downloaded, installed, expired, voided) and the GET endpoint reflects the current state including device installation events from both Apple registrations and Google callbacks
   4. Pass expiration is handled correctly -- expirationDate (Apple) and validTimeInterval/state (Google) set; expiration != deletion
-**Plans**: TBD
+**Plans**: 3 plans
 
 Plans:
-- [ ] 05-01: TBD
-- [ ] 05-02: TBD
-- [ ] 05-03: TBD
+- [ ] 05-01-PLAN.md — Schema migration (status + lifecycle timestamps), expiration wiring in signers (expirationDate + validTimeInterval), walletPatch helper, Wave 0 test scaffolds
+- [ ] 05-02-PLAN.md — updatePass/voidPass service functions, PATCH + DELETE route handlers, voided guards in latest-pass and download endpoints
+- [ ] 05-03-PLAN.md — Google callback endpoint (POST /google-wallet/v1/callbacks) with ECv2SigningOnly JWT verification, app.ts registration
 
 ## Progress
 
