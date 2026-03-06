@@ -43,10 +43,10 @@
 ### Pass Lifecycle
 
 - [x] **LIFE-01**: On create, time-limited download links are generated — Apple: HMAC-signed URL for .pkpass download; Google: JWT "Add to Google Wallet" save link with expiry
-- [ ] **LIFE-02**: Pass data can be updated via API (personal data changes, yearly validity extension) — single API call updates both platforms
-- [ ] **LIFE-03**: Apple pass updates trigger the APNs push → device query → device fetch flow
-- [ ] **LIFE-04**: Google pass updates use PATCH on the PassObject via REST API, propagating automatically to devices
-- [ ] **LIFE-05**: Passes can be deleted/voided — database record marked, Apple pass invalidated (401 on device fetch), Google Object state set to INACTIVE/EXPIRED
+- [x] **LIFE-02**: Pass data can be updated via API (personal data changes, yearly validity extension) — single API call updates both platforms
+- [x] **LIFE-03**: Apple pass updates trigger the APNs push → device query → device fetch flow
+- [x] **LIFE-04**: Google pass updates use PATCH on the PassObject via REST API, propagating automatically to devices
+- [x] **LIFE-05**: Passes can be deleted/voided — database record marked, Apple pass invalidated (401 on device fetch), Google Object state set to INACTIVE/EXPIRED
 - [x] **LIFE-06**: Pass status is tracked through lifecycle states: created, link-generated, downloaded, installed, expired, voided
 - [x] **LIFE-07**: Pass expiration is handled correctly — expirationDate (Apple) and validTimeInterval/state (Google) set; expiration != deletion
 
@@ -162,10 +162,10 @@
 | ACALL-06 | Phase 4 | Complete |
 | ACALL-07 | Phase 4 | Complete |
 | ACALL-08 | Phase 4 | Pending |
-| LIFE-02 | Phase 5 | Pending |
-| LIFE-03 | Phase 5 | Pending |
-| LIFE-04 | Phase 5 | Pending |
-| LIFE-05 | Phase 5 | Pending |
+| LIFE-02 | Phase 5 | Complete |
+| LIFE-03 | Phase 5 | Complete |
+| LIFE-04 | Phase 5 | Complete |
+| LIFE-05 | Phase 5 | Complete |
 | LIFE-06 | Phase 5 | Complete |
 | LIFE-07 | Phase 5 | Complete |
 | GCALL-01 | Phase 5 | Complete |

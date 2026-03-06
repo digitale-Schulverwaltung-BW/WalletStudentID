@@ -3,14 +3,14 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: verifying
-stopped_at: Completed 05-03 (Google Wallet callback endpoint with ECv2SigningOnly verification)
-last_updated: "2026-03-06T22:20:19.542Z"
+stopped_at: Completed 05-02 (PATCH/DELETE routes, updatePass/voidPass, voided guards)
+last_updated: "2026-03-06T22:30:11.068Z"
 last_activity: 2026-03-06 -- Completed 04-02 (APNs service + apple-apns credential endpoint) and 04-03 (5 Apple callback routes + admin logs + log cleanup cron)
 progress:
   total_phases: 5
-  completed_phases: 4
+  completed_phases: 5
   total_plans: 19
-  completed_plans: 18
+  completed_plans: 19
   percent: 80
 ---
 
@@ -65,6 +65,7 @@ Progress: [##########] 80%
 | Phase 03-dual-platform-pass-generation P05 | 1 | 5 min | 5 min |
 | Phase 05-pass-lifecycle-google-callbacks P01 | 3 min | 3 tasks | 10 files |
 | Phase 05-pass-lifecycle-google-callbacks P03 | 5 | 2 tasks | 3 files |
+| Phase 05-pass-lifecycle-google-callbacks P02 | 13 min | 2 tasks | 9 files |
 
 ## Accumulated Context
 
@@ -122,6 +123,9 @@ Recent decisions affecting current work:
 - [Phase 05-01]: google_removed_at column added for OBJECT_DELETE callback tracking per RESEARCH.md recommendation
 - [Phase 05-03]: Module-level key cache reset exposed as _resetKeyCache() for test isolation between tests with real ECDSA key pair generation
 - [Phase 05-03]: SPKI envelope wrapping in toSpkiDer() handles both 65-byte raw EC points and 91-byte pre-wrapped SPKI keys from Google's key endpoint
+- [Phase 05-02]: buildTextModulesForPatch mirrors buildTextModules in google.signer.ts with explicit canonical order (secondary→auxiliary→back) — no shared import to avoid coupling
+- [Phase 05-02]: JWT imported at module level in pass.service.ts (not dynamic import) to allow vi.mock hoisting in tests
+- [Phase 05-02]: voidPass is idempotent — already-voided passes return early without error (safe for retries)
 
 ### Pending Todos
 
@@ -136,6 +140,6 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-03-06T22:20:19.538Z
-Stopped at: Completed 05-03 (Google Wallet callback endpoint with ECv2SigningOnly verification)
+Last session: 2026-03-06T22:30:11.064Z
+Stopped at: Completed 05-02 (PATCH/DELETE routes, updatePass/voidPass, voided guards)
 Resume file: None
