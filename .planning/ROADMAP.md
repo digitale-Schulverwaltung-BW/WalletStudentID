@@ -101,9 +101,9 @@ Plans:
 **Plans**: 3 plans
 
 Plans:
-- [ ] 05-01-PLAN.md — Schema migration (status + lifecycle timestamps), expiration wiring in signers (expirationDate + validTimeInterval), walletPatch helper, Wave 0 test scaffolds
-- [ ] 05-02-PLAN.md — updatePass/voidPass service functions, PATCH + DELETE route handlers, voided guards in latest-pass and download endpoints
-- [ ] 05-03-PLAN.md — Google callback endpoint (POST /google-wallet/v1/callbacks) with ECv2SigningOnly JWT verification, app.ts registration
+- [x] 05-01-PLAN.md — Schema migration (status + lifecycle timestamps), expiration wiring in signers (expirationDate + validTimeInterval), walletPatch helper, Wave 0 test scaffolds
+- [x] 05-02-PLAN.md — updatePass/voidPass service functions, PATCH + DELETE route handlers, voided guards in latest-pass and download endpoints
+- [x] 05-03-PLAN.md — Google callback endpoint (POST /google-wallet/v1/callbacks) with ECv2SigningOnly JWT verification, app.ts registration
 
 ## Progress
 
@@ -115,5 +115,5 @@ Phases execute in numeric order: 1 -> 2 -> 3 -> 4 -> 5
 | 1. Multi-Tenant API Foundation | 4/4 | Complete   | 2026-03-03 |
 | 2. Theme System | 4/4 | Complete    | 2026-03-03 |
 | 3. Dual-Platform Pass Generation | 5/5 | Complete    | 2026-03-06 |
-| 4. Apple Callback Web Service | 3/3 | In Verification | 2026-03-06 |
+| 4. Apple Callback Web Service | 3/3 | Complete    | 2026-03-06 |
 | 5. Pass Lifecycle + Google Callbacks | 3/3 | Complete    | 2026-03-06 |

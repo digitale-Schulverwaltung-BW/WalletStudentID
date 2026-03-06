@@ -34,7 +34,11 @@ Google private pass needed for a student ID? Contacted Google support on this.
  
 
 ### v1.5
-Web UI for pass administration.
+Web UI for administration.
+
+This should be architecturally a separate web app. Authentication for platform and tenant admins should be available, possibly using the bearer tokens to simplify. A platform admin should be able to CRUD tenants, access tenant statistics like number of active passes, and run basic maintenance tasks. 
+
+A tenant admin has access to a sortable and searchable list of passes which offers per-pass operations like per-pass view, delete and reissue. Additionally, the theme creator of v2.0 is available per tenant.
 
 ### v2.0
 WebUI for theme creation and administration with previews for each pass type (featuring live updates)

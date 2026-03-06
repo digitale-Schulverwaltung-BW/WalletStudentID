@@ -2,16 +2,16 @@
 gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
-status: verifying
-stopped_at: Completed 05-02 (PATCH/DELETE routes, updatePass/voidPass, voided guards)
+status: complete
+stopped_at: Phase 5 complete — all v1.0 phases done
 last_updated: "2026-03-06T22:34:51.256Z"
-last_activity: 2026-03-06 -- Completed 04-02 (APNs service + apple-apns credential endpoint) and 04-03 (5 Apple callback routes + admin logs + log cleanup cron)
+last_activity: 2026-03-06 -- Completed Phase 5 (pass lifecycle, PATCH/DELETE, Google callbacks). All 5 phases complete.
 progress:
   total_phases: 5
   completed_phases: 5
   total_plans: 19
   completed_plans: 19
-  percent: 80
+  percent: 100
 ---
 
 # Project State
@@ -21,14 +21,14 @@ progress:
 See: .planning/PROJECT.md (updated 2026-03-03)
 
 **Core value:** When a school management system creates a pass, the student receives working download links for both Apple and Google wallets.
-**Current focus:** Phase 4: Apple Callback Web Service
+**Current focus:** v1.0 milestone complete — all 5 phases done
 
 ## Current Position
 
-Phase: 4 of 5 (Apple Callback Web Service)
+Phase: 5 of 5 (Pass Lifecycle + Google Callbacks)
 Plan: 3 of 3 in current phase
-Status: All plans complete — awaiting verification
-Last activity: 2026-03-06 -- Completed 04-02 (APNs service + apple-apns credential endpoint) and 04-03 (5 Apple callback routes + admin logs + log cleanup cron)
+Status: All plans complete — verified ✓
+Last activity: 2026-03-06 -- Completed Phase 5 (schema migration, updatePass/voidPass, PATCH/DELETE routes, Google callback ECv2SigningOnly). 258/258 tests green. v1.0 milestone complete.
 
 Progress: [##########] 80%
 
