@@ -57,8 +57,8 @@
 - [ ] **ACALL-03**: Changed passes query: `GET /v1/devices/{deviceLibraryId}/registrations/{passTypeId}?lastTag={tag}` — returns serial numbers changed since tag
 - [ ] **ACALL-04**: Latest pass serving: `GET /v1/passes/{passTypeId}/{serialNumber}` — returns current .pkpass; supports If-Modified-Since for HTTP 304
 - [ ] **ACALL-05**: Error logging: `POST /v1/log` — receives diagnostic logs from Apple devices
-- [ ] **ACALL-06**: APNs push notification integration using p8 auth keys (not yearly-expiring certificates)
-- [ ] **ACALL-07**: Apple callback URL is on a dedicated, version-stable path (no API versioning) — this URL is permanently baked into every .pkpass issued
+- [x] **ACALL-06**: APNs push notification integration using p8 auth keys (not yearly-expiring certificates)
+- [x] **ACALL-07**: Apple callback URL is on a dedicated, version-stable path (no API versioning) — this URL is permanently baked into every .pkpass issued
 - [ ] **ACALL-08**: Authentication token from pass.json is validated on every callback request
 
 ### Google Callbacks
@@ -159,8 +159,8 @@
 | ACALL-03 | Phase 4 | Pending |
 | ACALL-04 | Phase 4 | Pending |
 | ACALL-05 | Phase 4 | Pending |
-| ACALL-06 | Phase 4 | Pending |
-| ACALL-07 | Phase 4 | Pending |
+| ACALL-06 | Phase 4 | Complete |
+| ACALL-07 | Phase 4 | Complete |
 | ACALL-08 | Phase 4 | Pending |
 | LIFE-02 | Phase 5 | Pending |
 | LIFE-03 | Phase 5 | Pending |

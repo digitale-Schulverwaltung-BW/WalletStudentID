@@ -10,9 +10,9 @@ See: .planning/PROJECT.md (updated 2026-03-03)
 ## Current Position
 
 Phase: 4 of 5 (Apple Callback Web Service)
-Plan: 0 of 3 in current phase
+Plan: 1 of 3 in current phase
 Status: In Progress
-Last activity: 2026-03-06 -- Completed 03-05 (Apple .pkpass on-demand download endpoint, Phase 3 complete)
+Last activity: 2026-03-06 -- Completed 04-01 (Database foundation: device_registrations, device_logs tables, @parse/node-apn and node-cron installed)
 
 Progress: [##########] 80%
 
@@ -97,6 +97,8 @@ Recent decisions affecting current work:
 - [Phase 03-05]: HMAC token is the sole auth for the download endpoint -- no tenantAuth required; token encodes passId and expiry, Apple Wallet fetches without Authorization header
 - [Phase 03-05]: Invalid and expired tokens both return 410 EXPIRED_LINK (not 401/403) -- consistent with Apple's expectation that expired links are gone, not unauthorized
 - [Phase 03-05]: admin-auth exclusion added for /apple.pkpass URLs -- Apple Wallet fetches without Authorization header, same pattern as /v1/themes exclusion
+- [Phase 04]: device_registrations.passId uses onDelete cascade — device registrations automatically cleaned up when pass is deleted
+- [Phase 04]: No RLS on device_registrations or device_logs — app-layer auth (pass authToken) enforces device access; device_logs are admin-only
 
 ### Pending Todos
 
@@ -112,5 +114,5 @@ None yet.
 ## Session Continuity
 
 Last session: 2026-03-06
-Stopped at: Completed 03-05-PLAN.md (Apple .pkpass on-demand download endpoint, Phase 3 complete)
-Resume file: .planning/phases/03-dual-platform-pass-generation/03-05-SUMMARY.md
+Stopped at: Completed 04-01-PLAN.md (Database foundation: device_registrations, device_logs tables, @parse/node-apn and node-cron installed)
+Resume file: .planning/phases/04-apple-callback-web-service/04-01-SUMMARY.md
