@@ -1,5 +1,4 @@
 import type { FastifyInstance } from 'fastify';
-import fp from 'fastify-plugin';
 import { tenantAuth } from '../../plugins/tenant-auth.js';
 import { createPass, getPass } from '../../services/pass.service.js';
 import type { CreatePassInput } from '../../services/pass.service.js';
@@ -121,7 +120,4 @@ async function passRoutes(fastify: FastifyInstance): Promise<void> {
   );
 }
 
-export const passRoutesPlugin = fp(passRoutes, {
-  name: 'pass-routes',
-  dependencies: ['database'],
-});
+export const passRoutesPlugin = passRoutes;

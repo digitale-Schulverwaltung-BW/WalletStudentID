@@ -1,5 +1,4 @@
 import type { FastifyInstance } from 'fastify';
-import fp from 'fastify-plugin';
 import { createApiKey, listApiKeys, revokeApiKey } from '../../services/api-key.service.js';
 import { getTenant } from '../../services/tenant.service.js';
 
@@ -100,7 +99,4 @@ async function apiKeyRoutes(fastify: FastifyInstance): Promise<void> {
   );
 }
 
-export const apiKeyRoutesPlugin = fp(apiKeyRoutes, {
-  name: 'api-key-routes',
-  dependencies: ['database'],
-});
+export const apiKeyRoutesPlugin = apiKeyRoutes;

@@ -1,5 +1,4 @@
 import type { FastifyInstance } from 'fastify';
-import fp from 'fastify-plugin';
 import { tenantAuth } from '../../plugins/tenant-auth.js';
 import {
   validateThemeConfig,
@@ -285,7 +284,4 @@ async function themeRoutes(fastify: FastifyInstance): Promise<void> {
   );
 }
 
-export const themeRoutesPlugin = fp(themeRoutes, {
-  name: 'theme-routes',
-  dependencies: ['database'],
-});
+export const themeRoutesPlugin = themeRoutes;

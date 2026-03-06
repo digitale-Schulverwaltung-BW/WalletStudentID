@@ -1,5 +1,4 @@
 import type { FastifyInstance } from 'fastify';
-import fp from 'fastify-plugin';
 import multipart from '@fastify/multipart';
 import {
   uploadAppleCredential,
@@ -194,7 +193,4 @@ async function credentialRoutes(fastify: FastifyInstance): Promise<void> {
   );
 }
 
-export const credentialRoutesPlugin = fp(credentialRoutes, {
-  name: 'credential-routes',
-  dependencies: ['database'],
-});
+export const credentialRoutesPlugin = credentialRoutes;

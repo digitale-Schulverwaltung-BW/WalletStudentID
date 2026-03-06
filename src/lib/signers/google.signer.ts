@@ -1,5 +1,4 @@
-import { google } from 'googleapis';
-import { GoogleAuth } from 'google-auth-library';
+import { JWT } from 'google-auth-library';
 import jwt from 'jsonwebtoken';
 import { AppError } from '../errors.js';
 import type { ThemeConfig, StudentFieldName } from '../renderers/types.js';
@@ -116,29 +115,43 @@ function buildTextModules(
   return modules;
 }
 
+const WALLET_BASE = 'https://walletobjects.googleapis.com/walletobjects/v1';
+
+/** GET a Wallet API resource — returns status, throws with body detail on unexpected errors */
+async function walletGet(path: string, token: string): Promise<number> {
+  const res = await fetch(`${WALLET_BASE}${path}`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  if (!res.ok && res.status !== 404) {
+    const detail = await res.text().catch(() => '');
+    throw new Error(`Wallet API GET ${path} failed ${res.status}: ${detail}`);
+  }
+  return res.status;
+}
+
+/** POST to a Wallet API resource — returns status, throws with body detail on unexpected errors */
+async function walletPost(path: string, token: string, body: unknown): Promise<number> {
+  const res = await fetch(`${WALLET_BASE}${path}`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  if (!res.ok && res.status !== 409) {
+    const detail = await res.text().catch(() => '');
+    throw new Error(`Wallet API POST ${path} failed ${res.status}: ${detail}`);
+  }
+  return res.status;
+}
+
 /**
  * Ensure a GenericClass exists — GET first, insert on 404 (Pitfall 3).
  * Class is permanent once created (never deleted).
  */
-async function ensureGoogleClass(
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  walletClient: any,
-  classId: string,
-): Promise<void> {
-  try {
-    await walletClient.genericclass.get({ resourceId: classId });
-    return; // already exists — skip creation
-  } catch (err: unknown) {
-    const apiErr = err as { response?: { status?: number } };
-    if (apiErr?.response?.status !== 404) throw err; // unexpected error
-  }
+async function ensureGoogleClass(classId: string, token: string): Promise<void> {
+  const status = await walletGet(`/genericClass/${encodeURIComponent(classId)}`, token);
+  if (status === 200) return; // already exists
   // 404 = class does not exist, create it
-  await walletClient.genericclass.insert({
-    requestBody: {
-      id: classId,
-      // Minimal class — all display fields are on the Object for Generic passes
-    },
-  });
+  await walletPost('/genericClass', token, { id: classId });
 }
 
 // ---------------------------------------------------------------------------
@@ -163,21 +176,18 @@ export async function createGooglePass(input: GoogleSignerInput): Promise<Google
   const objectId = `${input.issuerId}.${input.tenantId}_${input.passUuid}`;
 
   try {
-    // Step 2 — Initialize googleapis walletobjects client
+    // Step 2 — Get OAuth2 access token via JWT service account
     // CRITICAL: wallet_object.issuer scope (NOT cloud-platform) — RESEARCH.md Pitfall 7
-    const auth = new GoogleAuth({
-      credentials: {
-        client_email: input.serviceAccountEmail,
-        private_key:  input.serviceAccountPrivateKey,
-      },
+    const jwtClient = new JWT({
+      email:  input.serviceAccountEmail,
+      key:    input.serviceAccountPrivateKey,
       scopes: ['https://www.googleapis.com/auth/wallet_object.issuer'],
     });
-
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const walletClient = google.walletobjects({ version: 'v1', auth: auth } as any);
+    await jwtClient.authorize();
+    const accessToken = jwtClient.credentials.access_token!;
 
     // Step 3 — Ensure GenericClass exists (GET-before-insert, RESEARCH.md Pitfall 3)
-    await ensureGoogleClass(walletClient, classId);
+    await ensureGoogleClass(classId, accessToken);
 
     // Step 4 — Build GenericObject body
     const textModulesData = buildTextModules(input.student, input.themeConfig);
@@ -213,18 +223,13 @@ export async function createGooglePass(input: GoogleSignerInput): Promise<Google
       };
     }
 
-    // Step 5 — Insert GenericObject
-    // Wrap in try/catch: 409 = AlreadyExists (idempotency — object already created from a previous attempt)
-    try {
-      await walletClient.genericobject.insert({ requestBody: genericObject });
-    } catch (err: unknown) {
-      const apiErr = err as { response?: { status?: number } };
-      if (apiErr?.response?.status === 409) {
-        // Object already exists — log warning and continue (idempotency guard)
-        console.warn(`[google.signer] GenericObject ${objectId} already exists (409) — skipping insert`);
-      } else {
-        throw err;
-      }
+    // Step 5 — Insert GenericObject (409 = already exists, safe to continue)
+    const insertStatus = await walletPost('/genericObject', accessToken, genericObject);
+    if (insertStatus !== 200 && insertStatus !== 409) {
+      throw new Error(`GenericObject insert failed with status ${insertStatus}`);
+    }
+    if (insertStatus === 409) {
+      console.warn(`[google.signer] GenericObject ${objectId} already exists (409) — skipping insert`);
     }
 
     // Step 6 — Generate RS256 JWT save link (RESEARCH.md Pitfall 4)
@@ -247,7 +252,9 @@ export async function createGooglePass(input: GoogleSignerInput): Promise<Google
   } catch (err: unknown) {
     // Re-throw as AppError with code GOOGLE_WALLET_FAILED
     // The pass service uses Promise.allSettled so this error stops only the Google branch, not Apple.
-    const message = err instanceof Error ? err.message : String(err);
+    const apiErr = err as { message?: string; response?: { data?: unknown; status?: number } };
+    const detail = apiErr?.response?.data ? JSON.stringify(apiErr.response.data) : null;
+    const message = `status=${apiErr?.response?.status} ${detail ?? apiErr?.message ?? String(err)}`;
     throw new AppError('GOOGLE_WALLET_FAILED', `Google Wallet API failed: ${message}`, 502);
   }
 }

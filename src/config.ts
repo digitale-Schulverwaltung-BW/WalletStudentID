@@ -77,7 +77,7 @@ declare module 'fastify' {
 export async function registerConfig(fastify: FastifyInstance): Promise<void> {
   await fastify.register(fastifyEnv, {
     schema,
-    dotenv: false,
+    dotenv: true,
   });
 
   // Startup assertion: APPLE_WALLET_WEB_SERVICE_URL must end with '/' (baked into every pass)

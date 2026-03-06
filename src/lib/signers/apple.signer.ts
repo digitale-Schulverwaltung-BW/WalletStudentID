@@ -201,7 +201,7 @@ export async function generateApplePkpass(input: AppleSignerInput): Promise<Buff
     ...(input.images.logo_2x_url      ? [['logo@2x.png',       input.images.logo_2x_url]      as [string, string]] : []),
     ...(input.images.thumbnail_url    ? [['thumbnail.png',     input.images.thumbnail_url]    as [string, string]] : []),
     ...(input.images.thumbnail_2x_url ? [['thumbnail@2x.png',  input.images.thumbnail_2x_url] as [string, string]] : []),
-    ...(input.images.icon_url         ? [['icon.png',          input.images.icon_url]         as [string, string]] : []),
+    ['icon.png', input.images.icon_url ?? input.images.logo_url],
     ...(input.images.hero_url         ? [['background.png',    input.images.hero_url]         as [string, string]] : []),
   ];
 
@@ -250,6 +250,16 @@ export async function generateApplePkpass(input: AppleSignerInput): Promise<Buff
   let pass: PKPass;
 
   try {
+    // Build safe apple_overrides (strip protected fields)
+    const safeOverrides = input.themeConfig.apple_overrides
+      ? { ...input.themeConfig.apple_overrides }
+      : {};
+    delete safeOverrides['barcode'];
+    delete safeOverrides['passTypeIdentifier'];
+    delete safeOverrides['serialNumber'];
+
+    const colors = input.themeConfig.colors;
+
     pass = new PKPass(
       {},
       {
@@ -264,6 +274,12 @@ export async function generateApplePkpass(input: AppleSignerInput): Promise<Buff
         teamIdentifier:      input.teamIdentifier,
         webServiceURL:       input.webServiceURL,
         authenticationToken: input.authenticationToken,
+        description:         `${input.student.school_name} Student ID`,
+        organizationName:    input.student.school_name,
+        backgroundColor:     hexToRgb(colors.background),
+        foregroundColor:     hexToRgb(colors.foreground),
+        labelColor:          hexToRgb(colors.label),
+        ...safeOverrides,
       },
     );
 
@@ -274,11 +290,6 @@ export async function generateApplePkpass(input: AppleSignerInput): Promise<Buff
     // Step 4: Map student fields to Apple field arrays from themeConfig
     // ------------------------------------------------------------------
     const positions = input.themeConfig.positions;
-
-    function mapFields(fields: CanonicalField[] | undefined): void {
-      // This is a no-op if fields is undefined — caller is responsible for which array to push into
-    }
-    void mapFields; // suppress unused warning — inline below
 
     /** Push canonical fields to an Apple field array */
     function applyFields(
@@ -300,25 +311,6 @@ export async function generateApplePkpass(input: AppleSignerInput): Promise<Buff
     applyFields(positions.secondary, pass.secondaryFields);
     applyFields(positions.auxiliary, pass.auxiliaryFields);
     applyFields(positions.back,      pass.backFields);
-
-    // ------------------------------------------------------------------
-    // Apply apple_overrides from themeConfig (strip protected fields first)
-    // ------------------------------------------------------------------
-    if (input.themeConfig.apple_overrides) {
-      const safeOverrides = { ...input.themeConfig.apple_overrides };
-      delete safeOverrides['barcode'];
-      delete safeOverrides['passTypeIdentifier'];
-      delete safeOverrides['serialNumber'];
-      Object.assign(pass.props, safeOverrides);
-    }
-
-    // ------------------------------------------------------------------
-    // Set colors from theme
-    // ------------------------------------------------------------------
-    const colors = input.themeConfig.colors;
-    pass.props.backgroundColor = hexToRgb(colors.background);
-    pass.props.foregroundColor  = hexToRgb(colors.foreground);
-    pass.props.labelColor       = hexToRgb(colors.label);
   } catch (err) {
     // Re-throw AppError and ValidationError as-is (from our own code above)
     if (err instanceof AppError) throw err;

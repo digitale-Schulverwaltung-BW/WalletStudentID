@@ -1,5 +1,4 @@
 import type { FastifyInstance } from 'fastify';
-import fp from 'fastify-plugin';
 import {
   createTenant,
   getTenant,
@@ -136,7 +135,4 @@ async function tenantRoutes(fastify: FastifyInstance): Promise<void> {
   );
 }
 
-export const tenantRoutesPlugin = fp(tenantRoutes, {
-  name: 'tenant-routes',
-  dependencies: ['database'],
-});
+export const tenantRoutesPlugin = tenantRoutes;

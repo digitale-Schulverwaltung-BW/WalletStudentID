@@ -38,3 +38,259 @@ Web UI for pass administration.
 
 ### v2.0
 WebUI for theme creation and administration with previews for each pass type (featuring live updates)
+
+## Getting started (for testing)
+
+### Prerequisites
+
+Copy `.env.example` to `.env` and fill in:
+
+```env
+DATABASE_URL=postgresql://user:password@localhost:5432/wallet_student_id
+
+# Generate with: node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
+CREDENTIAL_ENCRYPTION_KEY=<64-char hex>
+
+# Choose any strong secret for the admin key
+PLATFORM_ADMIN_KEY=<your-admin-key>
+
+# Generate with: openssl rand -hex 32
+LINK_SIGNING_SECRET=<32-char hex>
+
+BASE_URL=http://localhost:3000
+APPLE_WALLET_WEB_SERVICE_URL=http://localhost:3000/
+
+# From Google Pay & Wallet Console: pay.google.com/gp/m/issuer/
+GOOGLE_WALLET_ISSUER_ID=<issuer-id>
+```
+
+---
+
+### Step 1 — Start the database and apply migrations
+
+```bash
+docker compose up -d
+npm run db:migrate
+```
+
+> **Note:** `db:migrate` only applies migrations registered in `src/db/migrations/meta/_journal.json`.
+> If you add SQL migration files manually, apply them directly:
+> ```bash
+> docker compose exec -T postgres psql -U user -d wallet_student_id < src/db/migrations/<file>.sql
+> ```
+
+---
+
+### Step 2 — Start the server
+
+```bash
+npm run dev
+```
+
+---
+
+### Step 3 — Create a tenant
+
+Uses the platform admin key.
+
+```bash
+curl -s -X POST http://localhost:3000/v1/tenants \
+  -H "Authorization: Bearer <PLATFORM_ADMIN_KEY>" \
+  -H "Content-Type: application/json" \
+  -d '{"name": "Test University", "slug": "test-university"}'
+```
+
+Save the returned `id` as `<tenantId>`.
+
+---
+
+### Step 4 — Create a tenant API key
+
+```bash
+curl -s -X POST http://localhost:3000/v1/tenants/<tenantId>/api-keys \
+  -H "Authorization: Bearer <PLATFORM_ADMIN_KEY>" \
+  -H "Content-Type: application/json" \
+  -d '{"name": "test-key"}'
+# → returns { "key": "..." } — save this, it's shown only once
+```
+
+Save the returned `key` as `<tenant-api-key>`.
+
+---
+
+### Step 5 — Upload and activate credentials
+
+Credential endpoints use the platform admin key. Credentials start as `pending` and must be explicitly activated before the system uses them for signing.
+
+#### Apple (.p12 certificate)
+
+##### Obtaining the certificate from Apple Developer
+
+1. **Create a Pass Type ID**
+   - Go to [Certificates, Identifiers & Profiles](https://developer.apple.com/account/resources/identifiers/list/passTypeId) → Identifiers → "+"
+   - Select **Pass Type IDs** → Continue
+   - Enter a description and a reverse-domain identifier, e.g. `pass.com.yourschool.studentid` → Continue → Register
+
+2. **Generate a CSR on your Mac**
+   - Open **Keychain Access** → menu: Keychain Access → Certificate Assistant → **Request a Certificate from a Certificate Authority**
+   - Fill in your email and name, select **Saved to disk** → Continue → save the `.certSigningRequest` file
+
+3. **Create the certificate**
+   - Back in the Apple Developer portal: Certificates → "+" → select **Pass Type ID Certificate** → Continue
+   - Choose your Pass Type ID from the dropdown → Continue
+   - Upload the `.certSigningRequest` file → Continue → Download the `.cer` file
+
+4. **Export as .p12**
+   - Double-click the downloaded `.cer` to import it into Keychain Access
+   - In Keychain Access, find it under **My Certificates** (it will appear as `Pass Type ID: pass.com.yourschool.studentid`)
+   - Right-click → **Export** → choose `.p12` format → set a strong passphrase → Save
+   - **Note:** `.p8` files from the Apple Developer portal are API keys for APNs/App Store Connect — they cannot be used for pass signing.
+
+##### Uploading to the API
+
+```bash
+# Upload
+curl -s -X POST http://localhost:3000/v1/tenants/<tenantId>/credentials/apple \
+  -H "Authorization: Bearer <PLATFORM_ADMIN_KEY>" \
+  -F "file=@/path/to/your-cert.p12" \
+  -F "passphrase=your-p12-passphrase"
+# → returns { "id": "...", "status": "pending", ... } — save id as <appleCredentialId>
+
+# Activate
+curl -s -X POST http://localhost:3000/v1/tenants/<tenantId>/credentials/<appleCredentialId>/activate \
+  -H "Authorization: Bearer <PLATFORM_ADMIN_KEY>"
+```
+
+#### Google (service account JSON)
+
+##### Obtaining the service account from Google Cloud
+
+1. **Enable the Google Wallet API**
+   - Go to [Google Cloud Console](https://console.cloud.google.com/) → select or create a project
+   - APIs & Services → Library → search for **Google Wallet API** → Enable
+
+2. **Register as a Wallet issuer**
+   - Go to [Google Pay & Wallet Console](https://pay.google.com/business/console/) → Business console
+   - Complete the issuer registration to get your **Issuer ID** (a long numeric string) — this goes into `GOOGLE_WALLET_ISSUER_ID` in `.env`
+
+3. **Create a service account**
+   - In Google Cloud Console: IAM & Admin → Service Accounts → **Create Service Account**
+   - Give it a name (e.g. `wallet-issuer`) → Create and Continue
+   - **Skip the role assignment** — no IAM role is needed; access is granted via the Wallet Console in the next step → Done
+
+4. **Create and download a key**
+   - Click the service account → Keys tab → **Add Key** → Create new key → **JSON** → Create
+   - A `.json` file is downloaded — this is the service account credential file
+   - Copy the service account email address (shown on the service accounts list page)
+
+5. **Grant the service account access in the Wallet Console**
+   - Go to [Google Pay & Wallet Console](https://pay.google.com/business/console/) → Users (left nav) → **Invite a user**
+   - Enter the service account email address
+   - Set Access level to **Developer** → Invite
+
+##### Uploading to the API
+
+```bash
+# Upload (send the parsed JSON object under the "credentials" key)
+curl -s -X POST http://localhost:3000/v1/tenants/<tenantId>/credentials/google \
+  -H "Authorization: Bearer <PLATFORM_ADMIN_KEY>" \
+  -H "Content-Type: application/json" \
+  -d "{\"credentials\": $(cat /path/to/service-account.json)}"
+# → returns { "id": "...", "status": "pending", ... } — save id as <googleCredentialId>
+
+# Activate (might be unneccesary, when an error occurs check status in next step)
+curl -s -X POST http://localhost:3000/v1/tenants/<tenantId>/credentials/<googleCredentialId>/activate \
+  -H "Authorization: Bearer <PLATFORM_ADMIN_KEY>"
+```
+
+#### Verify credential status
+
+```bash
+curl -s http://localhost:3000/v1/tenants/<tenantId>/credentials \
+  -H "Authorization: Bearer <PLATFORM_ADMIN_KEY>"
+```
+
+Both Apple and Google entries should show `"status": "active"`.
+
+---
+
+### Step 6 — Create a theme
+
+Uses the tenant API key.
+
+```bash
+curl -s -X POST http://localhost:3000/v1/themes \
+  -H "Authorization: Bearer <tenant-api-key>" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "name": "Default Theme",
+    "config": {
+      "positions": {
+        "primary":   [{ "field": "last_name",        "label": "Name" }],
+        "secondary": [{ "field": "student_shortcode", "label": "Student ID" },
+                      { "field": "valid_until",       "label": "Valid until" }],
+        "back":      [{ "field": "school_url",        "label": "School website" },
+                      { "field": "birthdate",         "label": "Date of birth" }]
+      },
+      "colors": {
+        "background": "#1a1a2e",
+        "foreground": "#ffffff",
+        "label":      "#e0e0e0"
+      },
+      "images": {
+        "logo": "https://hhs.karlsruhe.de/ID/templates/AppleLogo-480x150.png"
+      }      
+    },
+    "isDefault": true
+  }'
+```
+
+Save the returned `id` as `<themeId>`.
+
+---
+
+### Step 7 — Create a pass
+
+```bash
+curl -s -X POST http://localhost:3000/v1/passes \
+  -H "Authorization: Bearer <tenant-api-key>" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "theme_id":    "<themeId>",
+    "external_id": "student-test-001",
+    "student": {
+      "first_name":        "Jane",
+      "last_name":         "Smith",
+      "student_shortcode": "JS2024",
+      "birthdate":         "2006-05-15",
+      "valid_from":        "2024-09-01T00:00:00Z",
+      "valid_until":       "2025-06-30T23:59:59Z",
+      "school_name":       "Test University",
+      "school_url":        "https://test.edu",
+      "verification_url":  "https://verify.test.edu/JS2024"
+    }
+  }'
+```
+
+Expected: `200` with `apple_pass_url` and/or `google_save_url`.
+
+---
+
+### Step 8 — Download and verify the Apple pass
+
+```bash
+curl -o /tmp/test.pkpass "<apple_pass_url>"
+file /tmp/test.pkpass   # → Zip archive data
+```
+
+---
+
+### Step 9 — Verify idempotency
+
+Re-run the Step 7 curl with the same `external_id`. The response should return the same `id` as the first call.
+
+---
+
+### Step 10 — Verify expired link handling
+
+Call the download URL with a tampered or expired token. Expected: `HTTP 410` with `EXPIRED_LINK`.
