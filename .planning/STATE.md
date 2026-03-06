@@ -9,12 +9,12 @@ See: .planning/PROJECT.md (updated 2026-03-03)
 
 ## Current Position
 
-Phase: 3 of 5 (Dual-Platform Pass Generation)
-Plan: 4 of 5 in current phase
+Phase: 4 of 5 (Apple Callback Web Service)
+Plan: 0 of 3 in current phase
 Status: In Progress
-Last activity: 2026-03-04 -- Completed 03-04 (Pass service orchestration, idempotency, POST/GET routes, config env vars)
+Last activity: 2026-03-06 -- Completed 03-05 (Apple .pkpass on-demand download endpoint, Phase 3 complete)
 
-Progress: [#########░] 69%
+Progress: [##########] 80%
 
 ## Performance Metrics
 
@@ -46,6 +46,7 @@ Progress: [#########░] 69%
 | Phase 03-dual-platform-pass-generation P02 | 1 | 2 min | 2 min |
 | Phase 03-dual-platform-pass-generation P03 | 1 | 3 min | 3 min |
 | Phase 03-dual-platform-pass-generation P04 | 1 | 50 min | 50 min |
+| Phase 03-dual-platform-pass-generation P05 | 1 | 5 min | 5 min |
 
 ## Accumulated Context
 
@@ -93,6 +94,9 @@ Recent decisions affecting current work:
 - [Phase 03-04]: loadGoogleCredentials() internal helper for JWT re-signing -- avoids duplicating decrypt logic in idempotency path and getPass()
 - [Phase 03-04]: authToken? added to StudentData interface -- Plan 05 download endpoint can retrieve without extra query
 - [Phase 03-04]: APPLE_WALLET_WEB_SERVICE_URL startup assertion in registerConfig() -- fails fast at boot if misconfigured
+- [Phase 03-05]: HMAC token is the sole auth for the download endpoint -- no tenantAuth required; token encodes passId and expiry, Apple Wallet fetches without Authorization header
+- [Phase 03-05]: Invalid and expired tokens both return 410 EXPIRED_LINK (not 401/403) -- consistent with Apple's expectation that expired links are gone, not unauthorized
+- [Phase 03-05]: admin-auth exclusion added for /apple.pkpass URLs -- Apple Wallet fetches without Authorization header, same pattern as /v1/themes exclusion
 
 ### Pending Todos
 
@@ -107,6 +111,6 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-03-04
-Stopped at: Completed 03-04-PLAN.md (Pass service orchestration, idempotency, partial failure, POST/GET routes, config env vars)
-Resume file: .planning/phases/03-dual-platform-pass-generation/03-04-SUMMARY.md
+Last session: 2026-03-06
+Stopped at: Completed 03-05-PLAN.md (Apple .pkpass on-demand download endpoint, Phase 3 complete)
+Resume file: .planning/phases/03-dual-platform-pass-generation/03-05-SUMMARY.md
