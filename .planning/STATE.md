@@ -5,14 +5,14 @@
 See: .planning/PROJECT.md (updated 2026-03-03)
 
 **Core value:** When a school management system creates a pass, the student receives working download links for both Apple and Google wallets.
-**Current focus:** Phase 3: Dual-Platform Pass Generation
+**Current focus:** Phase 4: Apple Callback Web Service
 
 ## Current Position
 
 Phase: 4 of 5 (Apple Callback Web Service)
-Plan: 1 of 3 in current phase
-Status: In Progress
-Last activity: 2026-03-06 -- Completed 04-01 (Database foundation: device_registrations, device_logs tables, @parse/node-apn and node-cron installed)
+Plan: 3 of 3 in current phase
+Status: All plans complete — awaiting verification
+Last activity: 2026-03-06 -- Completed 04-02 (APNs service + apple-apns credential endpoint) and 04-03 (5 Apple callback routes + admin logs + log cleanup cron)
 
 Progress: [##########] 80%
 
@@ -114,5 +114,5 @@ None yet.
 ## Session Continuity
 
 Last session: 2026-03-06
-Stopped at: Completed 04-01-PLAN.md (Database foundation: device_registrations, device_logs tables, @parse/node-apn and node-cron installed)
-Resume file: .planning/phases/04-apple-callback-web-service/04-01-SUMMARY.md
+Stopped at: Completed all 3 plans of Phase 04 (04-01, 04-02, 04-03). Verification pending.
+Resume file: .planning/phases/04-apple-callback-web-service/04-03-SUMMARY.md

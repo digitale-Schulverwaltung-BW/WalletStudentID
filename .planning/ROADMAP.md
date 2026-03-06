@@ -85,9 +85,9 @@ Plans:
 **Plans**: 3 plans
 
 Plans:
-- [ ] 04-01-PLAN.md — DB tables (device_registrations, device_logs), migration SQL, @parse/node-apn + node-cron packages
-- [ ] 04-02-PLAN.md — APNs push service (per-tenant Provider lifecycle, bad-token deregistration) + apple-apns credential upload endpoint
-- [ ] 04-03-PLAN.md — Five Apple callback routes (/apple-wallet/v1/) + admin device-logs viewer + daily log cleanup cron
+- [x] 04-01-PLAN.md — DB tables (device_registrations, device_logs), migration SQL, @parse/node-apn + node-cron packages
+- [x] 04-02-PLAN.md — APNs push service (per-tenant Provider lifecycle, bad-token deregistration) + apple-apns credential upload endpoint
+- [x] 04-03-PLAN.md — Five Apple callback routes (/apple-wallet/v1/) + admin device-logs viewer + daily log cleanup cron
 
 ### Phase 5: Pass Lifecycle + Google Callbacks
 **Goal**: Passes are living documents -- they update on student devices when data changes, expire gracefully, and can be voided when students leave
@@ -115,5 +115,5 @@ Phases execute in numeric order: 1 -> 2 -> 3 -> 4 -> 5
 | 1. Multi-Tenant API Foundation | 4/4 | Complete   | 2026-03-03 |
 | 2. Theme System | 4/4 | Complete    | 2026-03-03 |
 | 3. Dual-Platform Pass Generation | 5/5 | Complete    | 2026-03-06 |
-| 4. Apple Callback Web Service | 0/3 | Not started | - |
+| 4. Apple Callback Web Service | 3/3 | In Verification | 2026-03-06 |
 | 5. Pass Lifecycle + Google Callbacks | 0/3 | Not started | - |
