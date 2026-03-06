@@ -63,8 +63,8 @@
 
 ### Google Callbacks
 
-- [ ] **GCALL-01**: Callback endpoint receives Google Wallet save/delete lifecycle events
-- [ ] **GCALL-02**: Lifecycle events update pass status in database (installed, removed)
+- [x] **GCALL-01**: Callback endpoint receives Google Wallet save/delete lifecycle events
+- [x] **GCALL-02**: Lifecycle events update pass status in database (installed, removed)
 
 ### API Design
 
@@ -168,8 +168,8 @@
 | LIFE-05 | Phase 5 | Pending |
 | LIFE-06 | Phase 5 | Complete |
 | LIFE-07 | Phase 5 | Complete |
-| GCALL-01 | Phase 5 | Pending |
-| GCALL-02 | Phase 5 | Pending |
+| GCALL-01 | Phase 5 | Complete |
+| GCALL-02 | Phase 5 | Complete |
 
 **Coverage:**
 - v1 requirements: 49 total

@@ -3,14 +3,14 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: verifying
-stopped_at: Completed 05-01 (lifecycle columns, signer expiration, Wave 0 scaffolds)
-last_updated: "2026-03-06T22:14:01.620Z"
+stopped_at: Completed 05-03 (Google Wallet callback endpoint with ECv2SigningOnly verification)
+last_updated: "2026-03-06T22:20:19.542Z"
 last_activity: 2026-03-06 -- Completed 04-02 (APNs service + apple-apns credential endpoint) and 04-03 (5 Apple callback routes + admin logs + log cleanup cron)
 progress:
   total_phases: 5
   completed_phases: 4
   total_plans: 19
-  completed_plans: 17
+  completed_plans: 18
   percent: 80
 ---
 
@@ -64,6 +64,7 @@ Progress: [##########] 80%
 | Phase 03-dual-platform-pass-generation P04 | 1 | 50 min | 50 min |
 | Phase 03-dual-platform-pass-generation P05 | 1 | 5 min | 5 min |
 | Phase 05-pass-lifecycle-google-callbacks P01 | 3 min | 3 tasks | 10 files |
+| Phase 05-pass-lifecycle-google-callbacks P03 | 5 | 2 tasks | 3 files |
 
 ## Accumulated Context
 
@@ -119,6 +120,8 @@ Recent decisions affecting current work:
 - [Phase 05-01]: setExpirationDate() method used on PKPass (not constructor prop) — expirationDate is in PassMethodsProps, excluded from OverridablePassProps
 - [Phase 05-01]: walletPatch exported from google.signer.ts for use by pass.service.ts in LIFE-04 Google object state patches
 - [Phase 05-01]: google_removed_at column added for OBJECT_DELETE callback tracking per RESEARCH.md recommendation
+- [Phase 05-03]: Module-level key cache reset exposed as _resetKeyCache() for test isolation between tests with real ECDSA key pair generation
+- [Phase 05-03]: SPKI envelope wrapping in toSpkiDer() handles both 65-byte raw EC points and 91-byte pre-wrapped SPKI keys from Google's key endpoint
 
 ### Pending Todos
 
@@ -133,6 +136,6 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-03-06T22:14:01.617Z
-Stopped at: Completed 05-01 (lifecycle columns, signer expiration, Wave 0 scaffolds)
+Last session: 2026-03-06T22:20:19.538Z
+Stopped at: Completed 05-03 (Google Wallet callback endpoint with ECv2SigningOnly verification)
 Resume file: None
