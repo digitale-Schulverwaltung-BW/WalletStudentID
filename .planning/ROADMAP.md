@@ -82,12 +82,12 @@ Plans:
   2. The Apple callback URL lives on a dedicated, version-stable path (no /api/v1/ prefix) -- this URL is permanently baked into every .pkpass and will never change
   3. All five Apple web service endpoints return the exact HTTP status codes required by the spec (200 with body, 204 without body, 304 not modified, 401 unauthorized) and validate the authenticationToken on every request
   4. The POST /v1/log endpoint receives and stores diagnostic logs from Apple devices, providing a debugging channel for pass issues in production
-**Plans**: TBD
+**Plans**: 3 plans
 
 Plans:
-- [ ] 04-01: TBD
-- [ ] 04-02: TBD
-- [ ] 04-03: TBD
+- [ ] 04-01-PLAN.md — DB tables (device_registrations, device_logs), migration SQL, @parse/node-apn + node-cron packages
+- [ ] 04-02-PLAN.md — APNs push service (per-tenant Provider lifecycle, bad-token deregistration) + apple-apns credential upload endpoint
+- [ ] 04-03-PLAN.md — Five Apple callback routes (/apple-wallet/v1/) + admin device-logs viewer + daily log cleanup cron
 
 ### Phase 5: Pass Lifecycle + Google Callbacks
 **Goal**: Passes are living documents -- they update on student devices when data changes, expire gracefully, and can be voided when students leave
@@ -97,7 +97,7 @@ Plans:
   1. SIS sends a single PATCH /v1/passes/{id} call with updated student data and both Apple and Google passes update on the student's physical devices -- Apple via the APNs push/fetch/serve flow, Google via REST API PATCH with automatic propagation
   2. SIS sends DELETE /v1/passes/{id} and the pass is voided on both platforms -- Apple pass shows as unavailable on the device (server returns 401 on next fetch), Google Object state is set to INACTIVE/EXPIRED
   3. Pass status is tracked through its full lifecycle (created, link-generated, downloaded, installed, expired, voided) and the GET endpoint reflects the current state including device installation events from both Apple registrations and Google callbacks
-  4. Pass expiration is handled correctly -- expirationDate (Apple) and state (Google) are set according to validity dates; expiration does not delete the pass, it shows as expired in the wallet
+  4. Pass expiration is handled correctly -- expirationDate (Apple) and validTimeInterval/state (Google) set; expiration != deletion
 **Plans**: TBD
 
 Plans:
