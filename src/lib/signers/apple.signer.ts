@@ -285,6 +285,7 @@ export async function generateApplePkpass(input: AppleSignerInput): Promise<Buff
 
     pass.type = 'generic';
     pass.setBarcodes(input.student.verification_url);
+    pass.setExpirationDate(new Date(input.student.valid_until));
 
     // ------------------------------------------------------------------
     // Step 4: Map student fields to Apple field arrays from themeConfig

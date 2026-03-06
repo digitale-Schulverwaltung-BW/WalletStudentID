@@ -34,6 +34,9 @@ export interface GoogleSignerInput {
 
   // Theme config (for colors and field layout)
   themeConfig: ThemeConfig;
+
+  // Callback URL for Google Wallet class (RESEARCH.md Pitfall 3 — set at class creation)
+  callbackUrl?: string;
 }
 
 export interface GoogleSignerOutput {
@@ -143,15 +146,33 @@ async function walletPost(path: string, token: string, body: unknown): Promise<n
   return res.status;
 }
 
+/** PATCH a Wallet API resource — returns status, throws with body detail on unexpected errors */
+export async function walletPatch(path: string, token: string, body: unknown): Promise<number> {
+  const res = await fetch(`${WALLET_BASE}${path}`, {
+    method: 'PATCH',
+    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  if (!res.ok) {
+    const detail = await res.text().catch(() => '');
+    throw new Error(`Wallet API PATCH ${path} failed ${res.status}: ${detail}`);
+  }
+  return res.status;
+}
+
 /**
  * Ensure a GenericClass exists — GET first, insert on 404 (Pitfall 3).
  * Class is permanent once created (never deleted).
+ * callbackOptions.url set at creation time so Google can send OBJECT_SAVE/OBJECT_DELETE events.
  */
-async function ensureGoogleClass(classId: string, token: string): Promise<void> {
+async function ensureGoogleClass(classId: string, token: string, callbackUrl: string): Promise<void> {
   const status = await walletGet(`/genericClass/${encodeURIComponent(classId)}`, token);
   if (status === 200) return; // already exists
   // 404 = class does not exist, create it
-  await walletPost('/genericClass', token, { id: classId });
+  await walletPost('/genericClass', token, {
+    id: classId,
+    callbackOptions: { url: callbackUrl },
+  });
 }
 
 // ---------------------------------------------------------------------------
@@ -187,7 +208,7 @@ export async function createGooglePass(input: GoogleSignerInput): Promise<Google
     const accessToken = jwtClient.credentials.access_token!;
 
     // Step 3 — Ensure GenericClass exists (GET-before-insert, RESEARCH.md Pitfall 3)
-    await ensureGoogleClass(classId, accessToken);
+    await ensureGoogleClass(classId, accessToken, input.callbackUrl ?? '');
 
     // Step 4 — Build GenericObject body
     const textModulesData = buildTextModules(input.student, input.themeConfig);
@@ -203,6 +224,9 @@ export async function createGooglePass(input: GoogleSignerInput): Promise<Google
       barcode: {
         type:  'QR_CODE',
         value: input.student.verification_url,  // PASS-05
+      },
+      validTimeInterval: {
+        end: { date: input.student.valid_until },
       },
       hexBackgroundColor: input.themeConfig.colors.background,  // hex string, passed directly
     };
