@@ -23,11 +23,16 @@ interface GoogleCredentialMeta {
   projectId: string;
 }
 
+interface ApnsCredentialMeta {
+  keyId: string;
+  teamId: string;
+}
+
 export interface CredentialResponse {
   id: string;
-  platform: 'apple' | 'google';
+  platform: 'apple' | 'google' | 'apple-apns';
   status: 'active' | 'pending' | 'previous';
-  metadata: AppleCredentialMeta | GoogleCredentialMeta;
+  metadata: AppleCredentialMeta | GoogleCredentialMeta | ApnsCredentialMeta;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -308,6 +313,59 @@ export async function activatePendingCredential(
     metadata: pending.metadata as AppleCredentialMeta | GoogleCredentialMeta,
     createdAt: pending.createdAt,
     updatedAt: now,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Upload APNs credential (p8 push key)
+// ---------------------------------------------------------------------------
+
+/**
+ * Encrypt an APNs p8 push key and store it for a tenant.
+ *
+ * The p8 key is stored encrypted (base64 payload). keyId and teamId are stored
+ * unencrypted in the metadata JSONB column for display purposes.
+ *
+ * Follows the same pending→activate flow as apple and google credentials:
+ * the new credential is always stored as 'pending'. The operator must call
+ * POST /v1/tenants/:tenantId/credentials/:credentialId/activate to go live.
+ */
+export async function uploadApnsCredential(
+  db: Database,
+  tenantId: string,
+  p8Buffer: Buffer,
+  keyId: string,
+  teamId: string,
+): Promise<CredentialResponse> {
+  // Encrypt the raw p8 bytes as base64 string (same pattern as apple p12)
+  const payload = p8Buffer.toString('base64');
+  const encrypted = encryptToDb(Buffer.from(payload, 'utf8'));
+
+  // New apple-apns credential is always pending (operator activates explicitly)
+  const metadata: ApnsCredentialMeta = { keyId, teamId };
+
+  const [credential] = await db
+    .insert(tenantCredentials)
+    .values({
+      tenantId,
+      platform: 'apple-apns',
+      status: 'pending',
+      encryptedData: encrypted.encryptedData,
+      iv: encrypted.iv,
+      authTag: encrypted.authTag,
+      keyId: encrypted.keyId,
+      metadata,
+    })
+    .returning();
+
+  // Return metadata only -- never encrypted data or raw key bytes
+  return {
+    id: credential.id,
+    platform: 'apple-apns',
+    status: 'pending',
+    metadata,
+    createdAt: credential.createdAt,
+    updatedAt: credential.updatedAt,
   };
 }
 

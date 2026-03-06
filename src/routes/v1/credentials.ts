@@ -3,6 +3,7 @@ import multipart from '@fastify/multipart';
 import {
   uploadAppleCredential,
   uploadGoogleCredential,
+  uploadApnsCredential,
   getCredentialStatus,
   activatePendingCredential,
 } from '../../services/credential.service.js';
@@ -189,6 +190,73 @@ async function credentialRoutes(fastify: FastifyInstance): Promise<void> {
       );
 
       return reply.code(200).send(credential);
+    },
+  );
+
+  // ---------------------------------------------------------------------------
+  // POST /v1/tenants/:tenantId/credentials/apple-apns
+  // Upload APNs p8 push key for Apple Wallet pass update notifications
+  // ---------------------------------------------------------------------------
+  fastify.post<{
+    Params: { tenantId: string };
+  }>(
+    '/tenants/:tenantId/credentials/apple-apns',
+    {
+      schema: {
+        params: {
+          type: 'object',
+          required: ['tenantId'],
+          properties: {
+            tenantId: { type: 'string', format: 'uuid' },
+          },
+        },
+      },
+    },
+    async (request, reply) => {
+      const { tenantId } = request.params;
+
+      let p8Buffer: Buffer | null = null;
+      let keyId: string | null = null;
+      let teamId: string | null = null;
+
+      const parts = request.parts();
+      for await (const part of parts) {
+        if (part.type === 'file' && part.fieldname === 'file') {
+          const chunks: Buffer[] = [];
+          for await (const chunk of part.file) chunks.push(chunk);
+          p8Buffer = Buffer.concat(chunks);
+        } else if (part.type === 'field' && part.fieldname === 'keyId') {
+          keyId = part.value as string;
+        } else if (part.type === 'field' && part.fieldname === 'teamId') {
+          teamId = part.value as string;
+        }
+      }
+
+      if (!p8Buffer || p8Buffer.length === 0) {
+        return reply.code(400).send({
+          error: { code: 'MISSING_FILE', message: 'A .p8 key file is required (multipart field: "file")' },
+        });
+      }
+      if (!keyId || keyId.length !== 10) {
+        return reply.code(400).send({
+          error: { code: 'MISSING_KEY_ID', message: 'keyId is required and must be 10 characters (from Apple Developer Portal)' },
+        });
+      }
+      if (!teamId || teamId.length !== 10) {
+        return reply.code(400).send({
+          error: { code: 'MISSING_TEAM_ID', message: 'teamId is required and must be 10 characters (from Apple Developer Portal)' },
+        });
+      }
+
+      const credential = await uploadApnsCredential(
+        fastify.db,
+        tenantId,
+        p8Buffer,
+        keyId,
+        teamId,
+      );
+
+      return reply.code(201).send(credential);
     },
   );
 }
