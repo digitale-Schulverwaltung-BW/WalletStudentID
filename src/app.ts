@@ -11,6 +11,12 @@ import { apiKeyRoutesPlugin } from './routes/v1/api-keys.js';
 import { themeRoutesPlugin } from './routes/v1/themes.js';
 import { passRoutesPlugin } from './routes/v1/passes.js';
 import passDownloadRoutesPlugin from './routes/v1/passes-download.js';
+import { deviceRegistrationRoutesPlugin } from './routes/apple-wallet/v1/device-registration.js';
+import { changedPassesRoutesPlugin } from './routes/apple-wallet/v1/changed-passes.js';
+import { latestPassRoutesPlugin } from './routes/apple-wallet/v1/latest-pass.js';
+import { deviceLogRoutesPlugin } from './routes/apple-wallet/v1/device-log.js';
+import { adminDeviceLogsRoutesPlugin } from './routes/admin/device-logs.js';
+import { logCleanupPlugin } from './plugins/log-cleanup.js';
 import { healthPlugin } from './routes/health.js';
 
 export async function buildApp() {
@@ -98,6 +104,19 @@ export async function buildApp() {
 
   // Register pass routes (tenant API key auth, declares full paths /v1/passes and /v1/passes/:id)
   await fastify.register(passRoutesPlugin);
+
+  // Apple Wallet callback routes (no prefix — full paths declared in each route)
+  // These are excluded from adminAuthPlugin (paths don't start with /v1/)
+  await fastify.register(deviceRegistrationRoutesPlugin);
+  await fastify.register(changedPassesRoutesPlugin);
+  await fastify.register(latestPassRoutesPlugin);
+  await fastify.register(deviceLogRoutesPlugin);
+
+  // Admin device logs viewer (has its own admin key auth hook)
+  await fastify.register(adminDeviceLogsRoutesPlugin);
+
+  // Log cleanup cron (30-day retention for device_logs)
+  await fastify.register(logCleanupPlugin);
 
   return fastify;
 }
