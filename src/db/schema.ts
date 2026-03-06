@@ -187,6 +187,12 @@ export const passes = pgTable(
       .$type<{ code: string; message: string } | null>(),
     googleObjectId: text('google_object_id'),
     linksExpireAt: timestamp('links_expire_at', { withTimezone: true }),
+    status: text('status').notNull().default('active')
+      .$type<'active' | 'voided' | 'expired'>(),
+    voidedAt:          timestamp('voided_at',           { withTimezone: true }),
+    googleInstalledAt: timestamp('google_installed_at', { withTimezone: true }),
+    appleDownloadedAt: timestamp('apple_downloaded_at', { withTimezone: true }),
+    googleRemovedAt:   timestamp('google_removed_at',   { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true })
       .notNull()
       .defaultNow(),
