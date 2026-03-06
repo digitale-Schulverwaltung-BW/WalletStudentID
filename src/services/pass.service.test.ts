@@ -40,18 +40,33 @@ vi.mock('../lib/link-tokens.js', () => ({
   LINK_TTL_SECONDS: 86400,
 }));
 
+vi.mock('../services/theme.service.js', () => ({
+  getTheme: vi.fn().mockResolvedValue({
+    id: 'theme-uuid',
+    config: {
+      positions: {
+        secondary: [{ field: 'first_name' }],
+        auxiliary: [{ field: 'last_name' }],
+        back: [],
+      },
+      colors: { background: '#ffffff', foreground: '#000000', label: '#aaaaaa' },
+    },
+  }),
+}));
+
 vi.mock('jsonwebtoken', () => ({
   default: {
     sign: vi.fn().mockReturnValue('fake.jwt.token'),
   },
 }));
 
-vi.mock('google-auth-library', () => ({
-  JWT: vi.fn().mockImplementation(() => ({
-    authorize: vi.fn().mockResolvedValue(undefined),
-    credentials: { access_token: 'fake-access-token' },
-  })),
-}));
+vi.mock('google-auth-library', () => {
+  class MockJWT {
+    credentials = { access_token: 'fake-access-token' };
+    authorize = vi.fn().mockResolvedValue(undefined);
+  }
+  return { JWT: MockJWT };
+});
 
 // Import mocked modules
 import { walletPatch } from '../lib/signers/google.signer.js';

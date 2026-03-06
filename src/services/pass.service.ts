@@ -5,15 +5,19 @@ import { dirname, join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
 import { passes, tenantCredentials } from '../db/schema.js';
+import type { StudentData } from '../db/schema.js';
 import { withTenant } from '../plugins/database.js';
 import { decryptFromDb } from '../lib/encryption.js';
 import { getTheme } from './theme.service.js';
 import { generateApplePkpass } from '../lib/signers/apple.signer.js';
-import { createGooglePass } from '../lib/signers/google.signer.js';
+import { createGooglePass, walletPatch } from '../lib/signers/google.signer.js';
 import type { GoogleSignerOutput } from '../lib/signers/google.signer.js';
 import { buildAppleDownloadUrl, LINK_TTL_SECONDS } from '../lib/link-tokens.js';
 import { AppError, NotFoundError } from '../lib/errors.js';
 import type { Database } from '../plugins/database.js';
+import { apnsService } from './apns.service.js';
+import type { ThemeConfig, StudentFieldName } from '../lib/renderers/types.js';
+import { JWT } from 'google-auth-library';
 
 // ---------------------------------------------------------------------------
 // Module-level WWDR PEM cache (loaded once at module startup)
@@ -66,6 +70,7 @@ export interface PassResponse {
   google_error?:   { code: string; message: string };
   warnings?:       string[];
   expires_at:      string;  // ISO 8601 — when links expire
+  status:          'active' | 'voided' | 'expired';
 }
 
 // ---------------------------------------------------------------------------
@@ -166,6 +171,7 @@ export async function createPass(
       apple_pass_url:  applePassUrl,
       google_save_url: googleSaveUrl,
       expires_at:      newExpiry.toISOString(),
+      status:          (existing.status as 'active' | 'voided' | 'expired') ?? 'active',
     };
 
     const storedAppleError = existing.appleError as { code: string; message: string } | null;
@@ -366,6 +372,7 @@ export async function createPass(
     apple_pass_url:  applePassUrl,
     google_save_url: googleSaveUrl,
     expires_at:      linksExpireAt.toISOString(),
+    status:          'active',
   };
 
   if (appleError)  response.apple_error  = appleError;
@@ -439,6 +446,7 @@ export async function getPass(
     apple_pass_url:  applePassUrl,
     google_save_url: googleSaveUrl,
     expires_at:      newExpiry.toISOString(),
+    status:          (existing.status as 'active' | 'voided' | 'expired') ?? 'active',
   };
 
   if (storedAppleError)  response.apple_error  = storedAppleError;
@@ -455,6 +463,273 @@ type LoadedGoogleCredentials = {
   serviceAccountEmail: string;
   serviceAccountPrivateKey: string;
 } | null;
+
+// ---------------------------------------------------------------------------
+// Internal: rebuild textModulesData for Google PATCH (mirrors google.signer.ts)
+// Must send COMPLETE array — partial arrays overwrite and lose existing modules.
+// ---------------------------------------------------------------------------
+
+function humanizeField(field: StudentFieldName): string {
+  return field
+    .split('_')
+    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+    .join(' ');
+}
+
+function resolveStudentValue(field: StudentFieldName, student: CreatePassInput['student']): string {
+  switch (field) {
+    case 'first_name':        return student.first_name;
+    case 'last_name':         return student.last_name;
+    case 'student_shortcode': return student.student_shortcode;
+    case 'birthdate':         return student.birthdate;
+    case 'valid_from':        return student.valid_from;
+    case 'valid_until':       return student.valid_until;
+    case 'school_name':       return student.school_name;
+    case 'school_url':        return student.school_url;
+    default:
+      return '';
+  }
+}
+
+function buildTextModulesForPatch(
+  student: CreatePassInput['student'],
+  themeConfig: ThemeConfig,
+): Array<{ id: string; header: string; body: string }> {
+  const modules: Array<{ id: string; header: string; body: string }> = [];
+
+  for (const f of themeConfig.positions.secondary ?? []) {
+    modules.push({ id: f.field, header: f.label ?? humanizeField(f.field), body: resolveStudentValue(f.field, student) });
+  }
+  for (const f of themeConfig.positions.auxiliary ?? []) {
+    modules.push({ id: f.field, header: f.label ?? humanizeField(f.field), body: resolveStudentValue(f.field, student) });
+  }
+  for (const f of themeConfig.positions.back ?? []) {
+    modules.push({ id: `back_${f.field}`, header: f.label ?? humanizeField(f.field), body: resolveStudentValue(f.field, student) });
+  }
+  return modules;
+}
+
+// ---------------------------------------------------------------------------
+// updatePass — update student data, push to both platforms
+// ---------------------------------------------------------------------------
+
+export async function updatePass(
+  db: FastifyInstance['db'],
+  passId: string,
+  tenantId: string,
+  config: FastifyInstance['config'],
+  student: CreatePassInput['student'],
+): Promise<PassResponse> {
+  // 1. Load pass
+  const rows = await withTenant(db, tenantId, async (tx) => {
+    return (tx as Parameters<typeof withTenant>[2] extends (tx: infer T) => unknown ? T : never & { select: () => unknown })
+      .select().from(passes)
+      .where(and(eq(passes.id, passId), eq(passes.tenantId, tenantId)))
+      .limit(1) as Promise<Array<typeof passes.$inferSelect>>;
+  }) as Array<typeof passes.$inferSelect>;
+
+  if (rows.length === 0) {
+    throw new NotFoundError('PASS_NOT_FOUND', 'Pass not found');
+  }
+
+  const pass = rows[0];
+
+  // 2. Guard: voided passes cannot be updated
+  if (pass.status === 'voided') {
+    throw new AppError('PASS_VOIDED', 'Pass is voided and cannot be updated', 409);
+  }
+
+  // 3. Update studentData + updatedAt in DB
+  const updatedStudentData = {
+    ...(pass.studentData as StudentData),
+    ...student,
+  };
+
+  await withTenant(db, tenantId, async (tx) => {
+    return (tx as { update: (t: unknown) => { set: (v: unknown) => { where: (c: unknown) => Promise<unknown> } } })
+      .update(passes)
+      .set({ studentData: updatedStudentData, updatedAt: new Date() })
+      .where(eq(passes.id, passId));
+  });
+
+  // 4. Fire-and-forget: Google walletPatch with rebuilt textModulesData
+  if (pass.googleStatus === 'success' && pass.googleObjectId) {
+    const googleObjectId = pass.googleObjectId;
+    void (async () => {
+      try {
+        const googleCreds = await loadGoogleCredentials(db as Database, tenantId);
+        if (googleCreds) {
+          const jwtClient = new JWT({
+            email: googleCreds.serviceAccountEmail,
+            key: googleCreds.serviceAccountPrivateKey,
+            scopes: ['https://www.googleapis.com/auth/wallet_object.issuer'],
+          });
+          await jwtClient.authorize();
+          const accessToken = jwtClient.credentials.access_token!;
+
+          // Fetch theme to rebuild textModulesData
+          const theme = await getTheme(db, tenantId, pass.themeId);
+          const textModulesData = buildTextModulesForPatch(student, theme.config);
+
+          await walletPatch(
+            `/genericObject/${encodeURIComponent(googleObjectId)}`,
+            accessToken,
+            { textModulesData: textModulesData.length > 0 ? textModulesData : undefined },
+          );
+        }
+      } catch (err) {
+        console.error('[pass.service] updatePass Google walletPatch failed:', err);
+      }
+    })();
+  }
+
+  // 5. Fire-and-forget: APNs push for apple-success passes
+  if (pass.appleStatus === 'success') {
+    const passIdCopy = pass.id;
+    const tenantIdCopy = pass.tenantId;
+    void (async () => {
+      try {
+        // Load APNs credential (apple-apns platform)
+        const [apnsCred] = await (db as Database)
+          .select()
+          .from(tenantCredentials)
+          .where(and(
+            eq(tenantCredentials.tenantId, tenantIdCopy),
+            eq(tenantCredentials.platform, 'apple-apns'),
+            eq(tenantCredentials.status, 'active'),
+          ))
+          .limit(1);
+
+        if (apnsCred) {
+          const decryptedBuf = decryptFromDb(apnsCred);
+          const p8KeyBase64 = decryptedBuf.toString('utf8');
+          const p8Key = Buffer.from(p8KeyBase64, 'base64');
+          const apnsMeta = apnsCred.metadata as { keyId: string; teamId: string };
+
+          await apnsService.sendPassUpdatesToAllDevices(
+            db as Database,
+            passIdCopy,
+            tenantIdCopy,
+            p8Key,
+            apnsMeta.keyId,
+            apnsMeta.teamId,
+          );
+        }
+      } catch (err) {
+        console.error('[pass.service] updatePass APNs push failed:', err);
+      }
+    })();
+  }
+
+  // 6. Build and return PassResponse with fresh links
+  const newExpiry = new Date(Date.now() + LINK_TTL_SECONDS * 1000);
+
+  const applePassUrl = pass.appleStatus === 'success'
+    ? buildAppleDownloadUrl(pass.id, config.BASE_URL, config.LINK_SIGNING_SECRET)
+    : null;
+
+  let googleSaveUrl: string | null = null;
+  if (pass.googleStatus === 'success' && pass.googleObjectId) {
+    const googleCreds = await loadGoogleCredentials(db as Database, tenantId);
+    if (googleCreds) {
+      const jwt = await import('jsonwebtoken');
+      const claims = {
+        iss: googleCreds.serviceAccountEmail,
+        aud: 'google',
+        typ: 'savetowallet',
+        iat: Math.floor(Date.now() / 1000),
+        origins: [] as string[],
+        payload: { genericObjects: [{ id: pass.googleObjectId }] },
+      };
+      const token = jwt.default.sign(claims, googleCreds.serviceAccountPrivateKey, { algorithm: 'RS256' });
+      googleSaveUrl = `https://pay.google.com/gp/v/save/${token}`;
+    }
+  }
+
+  const storedAppleError = pass.appleError as { code: string; message: string } | null;
+  const storedGoogleError = pass.googleError as { code: string; message: string } | null;
+
+  const response: PassResponse = {
+    id:              pass.id,
+    external_id:     pass.externalId,
+    apple_pass_url:  applePassUrl,
+    google_save_url: googleSaveUrl,
+    expires_at:      newExpiry.toISOString(),
+    status:          'active',
+  };
+
+  if (storedAppleError)  response.apple_error  = storedAppleError;
+  if (storedGoogleError) response.google_error = storedGoogleError;
+
+  return response;
+}
+
+// ---------------------------------------------------------------------------
+// voidPass — set status=voided, call Google INACTIVE fire-and-forget
+// ---------------------------------------------------------------------------
+
+export async function voidPass(
+  db: FastifyInstance['db'],
+  passId: string,
+  tenantId: string,
+  config: FastifyInstance['config'],
+): Promise<void> {
+  // 1. Load pass
+  const rows = await withTenant(db, tenantId, async (tx) => {
+    return (tx as { select: () => { from: (t: unknown) => { where: (c: unknown) => { limit: (n: number) => Promise<unknown[]> } } } })
+      .select().from(passes)
+      .where(and(eq(passes.id, passId), eq(passes.tenantId, tenantId)))
+      .limit(1) as Promise<Array<typeof passes.$inferSelect>>;
+  }) as Array<typeof passes.$inferSelect>;
+
+  if (rows.length === 0) {
+    throw new NotFoundError('PASS_NOT_FOUND', 'Pass not found');
+  }
+
+  const pass = rows[0];
+
+  // 2. Idempotent: already voided → return early
+  if (pass.status === 'voided') {
+    return;
+  }
+
+  // 3. Set status=voided + voidedAt in DB
+  await withTenant(db, tenantId, async (tx) => {
+    return (tx as { update: (t: unknown) => { set: (v: unknown) => { where: (c: unknown) => Promise<unknown> } } })
+      .update(passes)
+      .set({ status: 'voided', voidedAt: new Date() })
+      .where(eq(passes.id, passId));
+  });
+
+  // 4. Fire-and-forget: Google walletPatch state=INACTIVE
+  if (pass.googleStatus === 'success' && pass.googleObjectId) {
+    const googleObjectId = pass.googleObjectId;
+    void (async () => {
+      try {
+        const googleCreds = await loadGoogleCredentials(db as Database, tenantId);
+        if (googleCreds) {
+          const jwtClient = new JWT({
+            email: googleCreds.serviceAccountEmail,
+            key: googleCreds.serviceAccountPrivateKey,
+            scopes: ['https://www.googleapis.com/auth/wallet_object.issuer'],
+          });
+          await jwtClient.authorize();
+          const accessToken = jwtClient.credentials.access_token!;
+
+          await walletPatch(
+            `/genericObject/${encodeURIComponent(googleObjectId)}`,
+            accessToken,
+            { state: 'INACTIVE' },
+          );
+        }
+      } catch (err) {
+        console.error('[pass.service] voidPass Google walletPatch failed:', err);
+      }
+    })();
+  }
+
+  void config; // suppress unused warning — config may be used in future extensions
+}
 
 async function loadGoogleCredentials(
   db: Database,
