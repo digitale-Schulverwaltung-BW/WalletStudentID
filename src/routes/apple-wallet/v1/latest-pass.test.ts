@@ -264,4 +264,8 @@ describe('GET /apple-wallet/v1/passes/:passTypeId/:serialNumber — ACALL-04', (
     // Should parse to the same moment as UPDATED_AT
     expect(new Date(lastModified).getTime()).toBe(UPDATED_AT.getTime());
   });
+
+  it('LIFE-05: returns 401 when pass status is voided', () => {
+    expect.fail('not implemented');
+  });
 });
