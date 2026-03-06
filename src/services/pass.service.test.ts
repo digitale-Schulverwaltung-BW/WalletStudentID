@@ -1,25 +1,477 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+
+// ---------------------------------------------------------------------------
+// Module mocks — hoisted before any imports
+// ---------------------------------------------------------------------------
+
+vi.mock('../lib/signers/google.signer.js', () => ({
+  walletPatch: vi.fn().mockResolvedValue(200),
+  createGooglePass: vi.fn(),
+}));
+
+vi.mock('../services/apns.service.js', () => ({
+  apnsService: {
+    sendPassUpdatesToAllDevices: vi.fn().mockResolvedValue(undefined),
+  },
+}));
+
+vi.mock('../plugins/database.js', () => ({
+  withTenant: vi.fn(),
+}));
+
+vi.mock('../lib/encryption.js', () => ({
+  decryptFromDb: vi.fn().mockReturnValue(
+    Buffer.from(
+      JSON.stringify({
+        client_email: 'svc@project.iam.gserviceaccount.com',
+        private_key: '-----BEGIN RSA PRIVATE KEY-----\nfake\n-----END RSA PRIVATE KEY-----',
+      }),
+    ),
+  ),
+}));
+
+vi.mock('../db/schema.js', () => ({
+  passes: { id: 'id', tenantId: 'tenantId', status: 'status', voidedAt: 'voidedAt', studentData: 'studentData', updatedAt: 'updatedAt' },
+  tenantCredentials: { tenantId: 'tenantId', platform: 'platform', status: 'status' },
+}));
+
+vi.mock('../lib/link-tokens.js', () => ({
+  buildAppleDownloadUrl: vi.fn().mockReturnValue('https://example.com/apple.pkpass?token=xxx'),
+  LINK_TTL_SECONDS: 86400,
+}));
+
+vi.mock('jsonwebtoken', () => ({
+  default: {
+    sign: vi.fn().mockReturnValue('fake.jwt.token'),
+  },
+}));
+
+vi.mock('google-auth-library', () => ({
+  JWT: vi.fn().mockImplementation(() => ({
+    authorize: vi.fn().mockResolvedValue(undefined),
+    credentials: { access_token: 'fake-access-token' },
+  })),
+}));
+
+// Import mocked modules
+import { walletPatch } from '../lib/signers/google.signer.js';
+import { apnsService } from '../services/apns.service.js';
+import { withTenant } from '../plugins/database.js';
+
+// Import under test (after mocks)
+import { updatePass, voidPass } from './pass.service.js';
+
+// ---------------------------------------------------------------------------
+// Shared fixtures
+// ---------------------------------------------------------------------------
+
+const PASS_ID = '11111111-1111-1111-1111-111111111111';
+const TENANT_ID = '22222222-2222-2222-2222-222222222222';
+const GOOGLE_OBJECT_ID = '3388000000023079735.22222222-2222-2222-2222-222222222222_11111111-1111-1111-1111-111111111111';
+
+const STUDENT_DATA = {
+  first_name: 'Jane',
+  last_name: 'Doe',
+  student_shortcode: 'jdoe',
+  birthdate: '2000-01-01',
+  valid_from: '2024-01-01T00:00:00Z',
+  valid_until: '2025-01-01T00:00:00Z',
+  school_name: 'Test School',
+  school_url: 'https://school.example.com',
+  verification_url: 'https://verify.example.com',
+};
+
+const ACTIVE_PASS = {
+  id: PASS_ID,
+  tenantId: TENANT_ID,
+  externalId: 'ext-123',
+  themeId: 'theme-uuid',
+  status: 'active',
+  appleStatus: 'success',
+  googleStatus: 'success',
+  googleObjectId: GOOGLE_OBJECT_ID,
+  linksExpireAt: new Date(Date.now() + 86400 * 1000),
+  updatedAt: new Date(),
+  voidedAt: null,
+  studentData: {
+    ...STUDENT_DATA,
+    authToken: 'auth-token-123',
+    logo_url: 'https://cdn.example.com/logo.png',
+  },
+  appleError: null,
+  googleError: null,
+};
+
+const VOIDED_PASS = { ...ACTIVE_PASS, status: 'voided', voidedAt: new Date() };
+
+const APPLE_APNS_CRED = {
+  id: 'cred-apns',
+  platform: 'apple-apns',
+  status: 'active',
+  encryptedData: 'enc',
+  iv: 'iv',
+  authTag: 'tag',
+  keyId: 'v1',
+  metadata: { keyId: 'APNSKEYID1', teamId: 'TEAMID0001' },
+};
+
+const GOOGLE_CRED = {
+  id: 'cred-google',
+  platform: 'google',
+  status: 'active',
+  encryptedData: 'enc',
+  iv: 'iv',
+  authTag: 'tag',
+  keyId: 'v1',
+  metadata: {},
+};
+
+function buildMockDb(passRow: object | null, additionalCredRows: object[] = []) {
+  const withTenantMock = withTenant as ReturnType<typeof vi.fn>;
+
+  withTenantMock.mockImplementation(async (_db: unknown, _tenantId: unknown, fn: (tx: unknown) => Promise<unknown>) => {
+    // Build a chainable mock that returns appropriate rows
+    const makeTx = (rows: unknown[]) => ({
+      select: vi.fn().mockReturnValue({
+        from: vi.fn().mockReturnValue({
+          where: vi.fn().mockReturnValue({
+            limit: vi.fn().mockResolvedValue(rows),
+          }),
+        }),
+      }),
+      update: vi.fn().mockReturnValue({
+        set: vi.fn().mockReturnValue({
+          where: vi.fn().mockResolvedValue([]),
+        }),
+      }),
+    });
+
+    // Return the pass row for the first call, then cred rows
+    const tx = makeTx(passRow ? [passRow] : []);
+    return fn(tx);
+  });
+
+  // The actual db passed to updatePass/voidPass — withTenant intercepts all calls
+  const mockDb = {
+    select: vi.fn().mockReturnValue({
+      from: vi.fn().mockReturnValue({
+        where: vi.fn().mockReturnValue({
+          limit: vi.fn().mockResolvedValue(additionalCredRows),
+        }),
+      }),
+    }),
+  };
+
+  return mockDb;
+}
+
+const MOCK_CONFIG = {
+  BASE_URL: 'https://api.example.com',
+  LINK_SIGNING_SECRET: 'secret',
+  GOOGLE_WALLET_ISSUER_ID: '3388000000023079735',
+  CREDENTIAL_ENCRYPTION_KEY: 'test-key',
+} as never;
+
+// ---------------------------------------------------------------------------
+// updatePass tests
+// ---------------------------------------------------------------------------
 
 describe('updatePass', () => {
-  it('LIFE-02: returns fresh links with updated student data', () => {
-    expect.fail('not implemented');
+  beforeEach(() => {
+    vi.clearAllMocks();
   });
-  it('LIFE-03: calls sendPassUpdatesToAllDevices for apple-success passes', () => {
-    expect.fail('not implemented');
+
+  it('LIFE-02: returns fresh links with updated student data', async () => {
+    const withTenantMock = withTenant as ReturnType<typeof vi.fn>;
+    let callCount = 0;
+    withTenantMock.mockImplementation(async (_db: unknown, _tenantId: unknown, fn: (tx: unknown) => Promise<unknown>) => {
+      callCount++;
+      if (callCount === 1) {
+        // Pass lookup
+        const tx = {
+          select: vi.fn().mockReturnValue({
+            from: vi.fn().mockReturnValue({
+              where: vi.fn().mockReturnValue({
+                limit: vi.fn().mockResolvedValue([ACTIVE_PASS]),
+              }),
+            }),
+          }),
+        };
+        return fn(tx);
+      }
+      if (callCount === 2) {
+        // DB update
+        const tx = {
+          update: vi.fn().mockReturnValue({
+            set: vi.fn().mockReturnValue({
+              where: vi.fn().mockResolvedValue([]),
+            }),
+          }),
+        };
+        return fn(tx);
+      }
+      // loadGoogleCredentials withTenant call
+      const tx = {
+        select: vi.fn().mockReturnValue({
+          from: vi.fn().mockReturnValue({
+            where: vi.fn().mockReturnValue({
+              limit: vi.fn().mockResolvedValue([GOOGLE_CRED]),
+            }),
+          }),
+        }),
+      };
+      return fn(tx);
+    });
+
+    const db = {} as never;
+    const result = await updatePass(db, PASS_ID, TENANT_ID, MOCK_CONFIG, STUDENT_DATA);
+
+    expect(result).toMatchObject({
+      id: PASS_ID,
+      external_id: 'ext-123',
+      status: 'active',
+    });
+    expect(result.apple_pass_url).toBeTruthy();
   });
-  it('LIFE-04: calls walletPatch with rebuilt textModulesData for google-success passes', () => {
-    expect.fail('not implemented');
+
+  it('LIFE-05: returns 409 PASS_VOIDED when patch called on voided pass', async () => {
+    const withTenantMock = withTenant as ReturnType<typeof vi.fn>;
+    withTenantMock.mockImplementation(async (_db: unknown, _tenantId: unknown, fn: (tx: unknown) => Promise<unknown>) => {
+      const tx = {
+        select: vi.fn().mockReturnValue({
+          from: vi.fn().mockReturnValue({
+            where: vi.fn().mockReturnValue({
+              limit: vi.fn().mockResolvedValue([VOIDED_PASS]),
+            }),
+          }),
+        }),
+      };
+      return fn(tx);
+    });
+
+    const db = {} as never;
+    await expect(updatePass(db, PASS_ID, TENANT_ID, MOCK_CONFIG, STUDENT_DATA))
+      .rejects.toMatchObject({ code: 'PASS_VOIDED', statusCode: 409 });
   });
-  it('LIFE-05: returns 409 PASS_VOIDED when patch called on voided pass', () => {
-    expect.fail('not implemented');
+
+  it('LIFE-03: calls sendPassUpdatesToAllDevices for apple-success passes (fire-and-forget)', async () => {
+    const withTenantMock = withTenant as ReturnType<typeof vi.fn>;
+    let callCount = 0;
+    withTenantMock.mockImplementation(async (_db: unknown, _tenantId: unknown, fn: (tx: unknown) => Promise<unknown>) => {
+      callCount++;
+      if (callCount === 1) {
+        const tx = {
+          select: vi.fn().mockReturnValue({
+            from: vi.fn().mockReturnValue({
+              where: vi.fn().mockReturnValue({
+                limit: vi.fn().mockResolvedValue([ACTIVE_PASS]),
+              }),
+            }),
+          }),
+        };
+        return fn(tx);
+      }
+      if (callCount === 2) {
+        const tx = {
+          update: vi.fn().mockReturnValue({
+            set: vi.fn().mockReturnValue({
+              where: vi.fn().mockResolvedValue([]),
+            }),
+          }),
+        };
+        return fn(tx);
+      }
+      // loadGoogleCredentials
+      const tx = {
+        select: vi.fn().mockReturnValue({
+          from: vi.fn().mockReturnValue({
+            where: vi.fn().mockReturnValue({
+              limit: vi.fn().mockResolvedValue([GOOGLE_CRED]),
+            }),
+          }),
+        }),
+      };
+      return fn(tx);
+    });
+
+    // APNs cred loaded via direct db.select
+    const mockDb = {
+      select: vi.fn().mockReturnValue({
+        from: vi.fn().mockReturnValue({
+          where: vi.fn().mockReturnValue({
+            limit: vi.fn().mockResolvedValue([APPLE_APNS_CRED]),
+          }),
+        }),
+      }),
+    } as never;
+
+    await updatePass(mockDb, PASS_ID, TENANT_ID, MOCK_CONFIG, STUDENT_DATA);
+
+    // Wait for any pending microtasks (fire-and-forget)
+    await new Promise((r) => setTimeout(r, 10));
+
+    expect(apnsService.sendPassUpdatesToAllDevices).toHaveBeenCalled();
+  });
+
+  it('LIFE-04: calls walletPatch with rebuilt textModulesData for google-success passes (fire-and-forget)', async () => {
+    const withTenantMock = withTenant as ReturnType<typeof vi.fn>;
+    let callCount = 0;
+    withTenantMock.mockImplementation(async (_db: unknown, _tenantId: unknown, fn: (tx: unknown) => Promise<unknown>) => {
+      callCount++;
+      if (callCount === 1) {
+        const tx = {
+          select: vi.fn().mockReturnValue({
+            from: vi.fn().mockReturnValue({
+              where: vi.fn().mockReturnValue({
+                limit: vi.fn().mockResolvedValue([ACTIVE_PASS]),
+              }),
+            }),
+          }),
+        };
+        return fn(tx);
+      }
+      if (callCount === 2) {
+        const tx = {
+          update: vi.fn().mockReturnValue({
+            set: vi.fn().mockReturnValue({
+              where: vi.fn().mockResolvedValue([]),
+            }),
+          }),
+        };
+        return fn(tx);
+      }
+      // loadGoogleCredentials
+      const tx = {
+        select: vi.fn().mockReturnValue({
+          from: vi.fn().mockReturnValue({
+            where: vi.fn().mockReturnValue({
+              limit: vi.fn().mockResolvedValue([GOOGLE_CRED]),
+            }),
+          }),
+        }),
+      };
+      return fn(tx);
+    });
+
+    const mockDb = {
+      select: vi.fn().mockReturnValue({
+        from: vi.fn().mockReturnValue({
+          where: vi.fn().mockReturnValue({
+            limit: vi.fn().mockResolvedValue([APPLE_APNS_CRED]),
+          }),
+        }),
+      }),
+    } as never;
+
+    await updatePass(mockDb, PASS_ID, TENANT_ID, MOCK_CONFIG, STUDENT_DATA);
+
+    // Wait for fire-and-forget
+    await new Promise((r) => setTimeout(r, 10));
+
+    expect(walletPatch).toHaveBeenCalledWith(
+      expect.stringContaining('/genericObject/'),
+      expect.any(String),
+      expect.objectContaining({ textModulesData: expect.any(Array) }),
+    );
   });
 });
 
+// ---------------------------------------------------------------------------
+// voidPass tests
+// ---------------------------------------------------------------------------
+
 describe('voidPass', () => {
-  it('LIFE-05: marks pass status=voided with voided_at timestamp', () => {
-    expect.fail('not implemented');
+  beforeEach(() => {
+    vi.clearAllMocks();
   });
-  it('LIFE-05: calls walletPatch state=INACTIVE for google-success passes (fire-and-forget)', () => {
-    expect.fail('not implemented');
+
+  it('LIFE-05: marks pass status=voided with voided_at timestamp', async () => {
+    const withTenantMock = withTenant as ReturnType<typeof vi.fn>;
+    const updateSetMock = vi.fn().mockReturnValue({
+      where: vi.fn().mockResolvedValue([]),
+    });
+    let callCount = 0;
+    withTenantMock.mockImplementation(async (_db: unknown, _tenantId: unknown, fn: (tx: unknown) => Promise<unknown>) => {
+      callCount++;
+      if (callCount === 1) {
+        const tx = {
+          select: vi.fn().mockReturnValue({
+            from: vi.fn().mockReturnValue({
+              where: vi.fn().mockReturnValue({
+                limit: vi.fn().mockResolvedValue([ACTIVE_PASS]),
+              }),
+            }),
+          }),
+        };
+        return fn(tx);
+      }
+      // DB update call
+      const tx = {
+        update: vi.fn().mockReturnValue({
+          set: updateSetMock,
+        }),
+      };
+      return fn(tx);
+    });
+
+    const db = {} as never;
+    await voidPass(db, PASS_ID, TENANT_ID, MOCK_CONFIG);
+
+    expect(updateSetMock).toHaveBeenCalledWith(
+      expect.objectContaining({ status: 'voided', voidedAt: expect.any(Date) }),
+    );
+  });
+
+  it('LIFE-05: calls walletPatch state=INACTIVE for google-success passes (fire-and-forget)', async () => {
+    const withTenantMock = withTenant as ReturnType<typeof vi.fn>;
+    let callCount = 0;
+    withTenantMock.mockImplementation(async (_db: unknown, _tenantId: unknown, fn: (tx: unknown) => Promise<unknown>) => {
+      callCount++;
+      if (callCount === 1) {
+        const tx = {
+          select: vi.fn().mockReturnValue({
+            from: vi.fn().mockReturnValue({
+              where: vi.fn().mockReturnValue({
+                limit: vi.fn().mockResolvedValue([ACTIVE_PASS]),
+              }),
+            }),
+          }),
+        };
+        return fn(tx);
+      }
+      if (callCount === 2) {
+        const tx = {
+          update: vi.fn().mockReturnValue({
+            set: vi.fn().mockReturnValue({
+              where: vi.fn().mockResolvedValue([]),
+            }),
+          }),
+        };
+        return fn(tx);
+      }
+      // loadGoogleCredentials
+      const tx = {
+        select: vi.fn().mockReturnValue({
+          from: vi.fn().mockReturnValue({
+            where: vi.fn().mockReturnValue({
+              limit: vi.fn().mockResolvedValue([GOOGLE_CRED]),
+            }),
+          }),
+        }),
+      };
+      return fn(tx);
+    });
+
+    const db = {} as never;
+    await voidPass(db, PASS_ID, TENANT_ID, MOCK_CONFIG);
+
+    // Wait for fire-and-forget
+    await new Promise((r) => setTimeout(r, 10));
+
+    expect(walletPatch).toHaveBeenCalledWith(
+      expect.stringContaining('/genericObject/'),
+      expect.any(String),
+      expect.objectContaining({ state: 'INACTIVE' }),
+    );
   });
 });
