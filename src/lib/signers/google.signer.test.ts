@@ -107,11 +107,14 @@ describe('createGooglePass', () => {
 
     // Find the POST /genericObject call
     const postCall = mockFetch.mock.calls.find(
-      ([url]: [string]) => url && (url as string).includes('/genericObject') && !url.includes('genericClass'),
+      (args: unknown[]) => {
+        const url = args[0] as string;
+        return url && url.includes('/genericObject') && !url.includes('genericClass');
+      },
     );
     expect(postCall).toBeDefined();
 
-    const body = JSON.parse(postCall![1].body as string) as Record<string, unknown>;
+    const body = JSON.parse((postCall![1] as Record<string, unknown>).body as string) as Record<string, unknown>;
     expect(body.validTimeInterval).toMatchObject({
       end: { date: STUDENT.valid_until },
     });
