@@ -265,7 +265,21 @@ describe('GET /apple-wallet/v1/passes/:passTypeId/:serialNumber — ACALL-04', (
     expect(new Date(lastModified).getTime()).toBe(UPDATED_AT.getTime());
   });
 
-  it('LIFE-05: returns 401 when pass status is voided', () => {
-    expect.fail('not implemented');
+  it('LIFE-05: returns 401 when pass status is voided', async () => {
+    const voidedPassRow = {
+      ...validPassRow,
+      status: 'voided',
+      voidedAt: new Date(),
+    };
+    const app = await buildLatestPassApp({
+      passRow: voidedPassRow,
+      credRow: validCredRow,
+    });
+    const res = await app.inject({
+      method: 'GET',
+      url: BASE_URL,
+      headers: { authorization: `ApplePass ${AUTH_TOKEN}` },
+    });
+    expect(res.statusCode).toBe(401);
   });
 });
