@@ -47,8 +47,8 @@
 - [ ] **LIFE-03**: Apple pass updates trigger the APNs push → device query → device fetch flow
 - [ ] **LIFE-04**: Google pass updates use PATCH on the PassObject via REST API, propagating automatically to devices
 - [ ] **LIFE-05**: Passes can be deleted/voided — database record marked, Apple pass invalidated (401 on device fetch), Google Object state set to INACTIVE/EXPIRED
-- [ ] **LIFE-06**: Pass status is tracked through lifecycle states: created, link-generated, downloaded, installed, expired, voided
-- [ ] **LIFE-07**: Pass expiration is handled correctly — expirationDate (Apple) and validTimeInterval/state (Google) set; expiration != deletion
+- [x] **LIFE-06**: Pass status is tracked through lifecycle states: created, link-generated, downloaded, installed, expired, voided
+- [x] **LIFE-07**: Pass expiration is handled correctly — expirationDate (Apple) and validTimeInterval/state (Google) set; expiration != deletion
 
 ### Apple Callbacks
 
@@ -166,8 +166,8 @@
 | LIFE-03 | Phase 5 | Pending |
 | LIFE-04 | Phase 5 | Pending |
 | LIFE-05 | Phase 5 | Pending |
-| LIFE-06 | Phase 5 | Pending |
-| LIFE-07 | Phase 5 | Pending |
+| LIFE-06 | Phase 5 | Complete |
+| LIFE-07 | Phase 5 | Complete |
 | GCALL-01 | Phase 5 | Pending |
 | GCALL-02 | Phase 5 | Pending |
 

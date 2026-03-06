@@ -3,14 +3,14 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: verifying
-stopped_at: Phase 5 context gathered
-last_updated: "2026-03-06T21:50:08.117Z"
+stopped_at: Completed 05-01 (lifecycle columns, signer expiration, Wave 0 scaffolds)
+last_updated: "2026-03-06T22:14:01.620Z"
 last_activity: 2026-03-06 -- Completed 04-02 (APNs service + apple-apns credential endpoint) and 04-03 (5 Apple callback routes + admin logs + log cleanup cron)
 progress:
   total_phases: 5
   completed_phases: 4
-  total_plans: 16
-  completed_plans: 16
+  total_plans: 19
+  completed_plans: 17
   percent: 80
 ---
 
@@ -63,6 +63,7 @@ Progress: [##########] 80%
 | Phase 03-dual-platform-pass-generation P03 | 1 | 3 min | 3 min |
 | Phase 03-dual-platform-pass-generation P04 | 1 | 50 min | 50 min |
 | Phase 03-dual-platform-pass-generation P05 | 1 | 5 min | 5 min |
+| Phase 05-pass-lifecycle-google-callbacks P01 | 3 min | 3 tasks | 10 files |
 
 ## Accumulated Context
 
@@ -115,6 +116,9 @@ Recent decisions affecting current work:
 - [Phase 03-05]: admin-auth exclusion added for /apple.pkpass URLs -- Apple Wallet fetches without Authorization header, same pattern as /v1/themes exclusion
 - [Phase 04]: device_registrations.passId uses onDelete cascade — device registrations automatically cleaned up when pass is deleted
 - [Phase 04]: No RLS on device_registrations or device_logs — app-layer auth (pass authToken) enforces device access; device_logs are admin-only
+- [Phase 05-01]: setExpirationDate() method used on PKPass (not constructor prop) — expirationDate is in PassMethodsProps, excluded from OverridablePassProps
+- [Phase 05-01]: walletPatch exported from google.signer.ts for use by pass.service.ts in LIFE-04 Google object state patches
+- [Phase 05-01]: google_removed_at column added for OBJECT_DELETE callback tracking per RESEARCH.md recommendation
 
 ### Pending Todos
 
@@ -129,6 +133,6 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-03-06T21:50:08.104Z
-Stopped at: Phase 5 context gathered
-Resume file: .planning/phases/05-pass-lifecycle-google-callbacks/05-CONTEXT.md
+Last session: 2026-03-06T22:14:01.617Z
+Stopped at: Completed 05-01 (lifecycle columns, signer expiration, Wave 0 scaffolds)
+Resume file: None
