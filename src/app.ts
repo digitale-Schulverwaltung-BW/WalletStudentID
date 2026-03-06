@@ -16,6 +16,7 @@ import { changedPassesRoutesPlugin } from './routes/apple-wallet/v1/changed-pass
 import { latestPassRoutesPlugin } from './routes/apple-wallet/v1/latest-pass.js';
 import { deviceLogRoutesPlugin } from './routes/apple-wallet/v1/device-log.js';
 import { adminDeviceLogsRoutesPlugin } from './routes/admin/device-logs.js';
+import { googleCallbackRoutesPlugin } from './routes/google-wallet/v1/callbacks.js';
 import { logCleanupPlugin } from './plugins/log-cleanup.js';
 import { healthPlugin } from './routes/health.js';
 
@@ -111,6 +112,10 @@ export async function buildApp() {
   await fastify.register(changedPassesRoutesPlugin);
   await fastify.register(latestPassRoutesPlugin);
   await fastify.register(deviceLogRoutesPlugin);
+
+  // Google Wallet callback route (no prefix — full path /google-wallet/v1/callbacks defined in route)
+  // Excluded from adminAuthPlugin (path starts with /google-wallet/, not /v1/)
+  await fastify.register(googleCallbackRoutesPlugin);
 
   // Admin device logs viewer (has its own admin key auth hook)
   await fastify.register(adminDeviceLogsRoutesPlugin);
