@@ -106,7 +106,7 @@ export const tenantCredentials = pgTable(
       .references(() => tenants.id, { onDelete: 'cascade' }),
     platform: text('platform')
       .notNull()
-      .$type<'apple' | 'google'>(),
+      .$type<'apple' | 'google' | 'apple-apns'>(),
     status: text('status')
       .notNull()
       .default('active')
@@ -204,6 +204,57 @@ export const passes = pgTable(
   ],
 );
 
+// ---------------------------------------------------------------------------
+// device_registrations — Apple device-to-pass mapping with push tokens
+// ---------------------------------------------------------------------------
+export const deviceRegistrations = pgTable(
+  'device_registrations',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    deviceLibraryIdentifier: text('device_library_identifier').notNull(),
+    pushToken: text('push_token').notNull(),
+    passTypeIdentifier: text('pass_type_identifier').notNull(),
+    passId: uuid('pass_id')
+      .notNull()
+      .references(() => passes.id, { onDelete: 'cascade' }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex('idx_device_registrations_unique').on(
+      table.deviceLibraryIdentifier,
+      table.passId,
+    ),
+    index('idx_device_registrations_pass').on(table.passId),
+    index('idx_device_registrations_device_type').on(
+      table.deviceLibraryIdentifier,
+      table.passTypeIdentifier,
+    ),
+  ],
+);
+
+// ---------------------------------------------------------------------------
+// device_logs — Apple diagnostic logs with 30-day retention
+// ---------------------------------------------------------------------------
+export const deviceLogs = pgTable(
+  'device_logs',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    logs: jsonb('logs').notNull().$type<string[]>(),
+    ip: text('ip'),
+    userAgent: text('user_agent'),
+    authToken: text('auth_token'),
+    passId: uuid('pass_id'),
+    tenantId: uuid('tenant_id'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index('idx_device_logs_pass').on(table.passId),
+    index('idx_device_logs_tenant').on(table.tenantId),
+    index('idx_device_logs_created').on(table.createdAt),
+  ],
+);
+
 export type Tenant = typeof tenants.$inferSelect;
 export type NewTenant = typeof tenants.$inferInsert;
 export type ApiKey = typeof apiKeys.$inferSelect;
@@ -214,3 +265,7 @@ export type Theme = typeof themes.$inferSelect;
 export type NewTheme = typeof themes.$inferInsert;
 export type Pass = typeof passes.$inferSelect;
 export type NewPass = typeof passes.$inferInsert;
+export type DeviceRegistration = typeof deviceRegistrations.$inferSelect;
+export type NewDeviceRegistration = typeof deviceRegistrations.$inferInsert;
+export type DeviceLog = typeof deviceLogs.$inferSelect;
+export type NewDeviceLog = typeof deviceLogs.$inferInsert;
