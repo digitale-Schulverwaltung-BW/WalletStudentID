@@ -1,6 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import { tenantAuth } from '../../plugins/tenant-auth.js';
-import { createPass, getPass } from '../../services/pass.service.js';
+import { createPass, getPass, updatePass, voidPass } from '../../services/pass.service.js';
 import type { CreatePassInput } from '../../services/pass.service.js';
 
 // ---------------------------------------------------------------------------
@@ -45,6 +45,52 @@ const createPassSchema = {
 } as const;
 
 const getPassSchema = {
+  params: {
+    type: 'object',
+    required: ['id'],
+    properties: {
+      id: { type: 'string', format: 'uuid' },
+    },
+  },
+} as const;
+
+const patchPassSchema = {
+  params: {
+    type: 'object',
+    required: ['id'],
+    properties: {
+      id: { type: 'string', format: 'uuid' },
+    },
+  },
+  body: {
+    type: 'object',
+    required: ['student'],
+    properties: {
+      student: {
+        type: 'object',
+        required: [
+          'first_name', 'last_name', 'student_shortcode', 'birthdate',
+          'valid_from', 'valid_until', 'school_name', 'school_url', 'verification_url',
+        ],
+        properties: {
+          first_name:        { type: 'string', minLength: 1 },
+          last_name:         { type: 'string', minLength: 1 },
+          student_shortcode: { type: 'string', minLength: 1 },
+          birthdate:         { type: 'string', format: 'date' },
+          valid_from:        { type: 'string', format: 'date-time' },
+          valid_until:       { type: 'string', format: 'date-time' },
+          school_name:       { type: 'string', minLength: 1 },
+          school_url:        { type: 'string', format: 'uri' },
+          verification_url:  { type: 'string', format: 'uri' },
+        },
+        additionalProperties: false,
+      },
+    },
+    additionalProperties: false,
+  },
+} as const;
+
+const deletePassSchema = {
   params: {
     type: 'object',
     required: ['id'],
@@ -116,6 +162,39 @@ async function passRoutes(fastify: FastifyInstance): Promise<void> {
       const result = await getPass(fastify.db, id, tenantId, fastify.config);
 
       return reply.code(200).send(result);
+    },
+  );
+
+  // -------------------------------------------------------------------------
+  // PATCH /v1/passes/:id — update student data, push to both platforms
+  // -------------------------------------------------------------------------
+  fastify.patch(
+    '/v1/passes/:id',
+    { schema: patchPassSchema },
+    async (request, reply) => {
+      const { id } = request.params as { id: string };
+      const tenantId = request.tenantId!;
+      const body = request.body as { student: CreatePassInput['student'] };
+
+      const result = await updatePass(fastify.db, id, tenantId, fastify.config, body.student);
+
+      return reply.code(200).send(result);
+    },
+  );
+
+  // -------------------------------------------------------------------------
+  // DELETE /v1/passes/:id — void pass (sets status=voided, fires Google INACTIVE)
+  // -------------------------------------------------------------------------
+  fastify.delete(
+    '/v1/passes/:id',
+    { schema: deletePassSchema },
+    async (request, reply) => {
+      const { id } = request.params as { id: string };
+      const tenantId = request.tenantId!;
+
+      await voidPass(fastify.db, id, tenantId, fastify.config);
+
+      return reply.code(204).send();
     },
   );
 }

@@ -47,6 +47,11 @@ async function latestPassRoutes(fastify: FastifyInstance): Promise<void> {
       const pass = await verifyApplePassToken(fastify.db, passTypeId, serialNumber, token);
       if (!pass) return reply.code(401).send();
 
+      // LIFE-05: Voided pass check — must happen BEFORE If-Modified-Since check
+      if ((pass as unknown as { status: string }).status === 'voided') {
+        return reply.code(401).send();
+      }
+
       // If-Modified-Since check — return 304 if pass hasn't changed
       const ifModifiedSince = request.headers['if-modified-since'];
       if (ifModifiedSince) {

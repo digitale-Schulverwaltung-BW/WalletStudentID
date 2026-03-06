@@ -108,6 +108,11 @@ async function passDownloadRoutes(fastify: FastifyInstance): Promise<void> {
         throw new AppError('EXPIRED_LINK', 'This download link has expired or is invalid', 410);
       }
 
+      // LIFE-05: Voided pass check — return 410 EXPIRED_LINK (same as expired token)
+      if (passRecord.status === 'voided') {
+        throw new AppError('EXPIRED_LINK', 'This link is no longer valid.', 410);
+      }
+
       if (passRecord.appleStatus !== 'success') {
         throw new AppError('APPLE_PASS_UNAVAILABLE', 'Apple pass was not successfully generated', 422);
       }
@@ -172,7 +177,19 @@ async function passDownloadRoutes(fastify: FastifyInstance): Promise<void> {
       });
 
       // ------------------------------------------------------------------
-      // Step 5: Stream .pkpass binary (RESEARCH.md serving pattern)
+      // Step 5: Record first apple_downloaded_at timestamp (fire-and-forget)
+      // Only set on first download (WHERE apple_downloaded_at IS NULL).
+      // ------------------------------------------------------------------
+      void fastify.db
+        .update(passes)
+        .set({ appleDownloadedAt: new Date() })
+        .where(and(eq(passes.id, passId), eq(passes.appleDownloadedAt, null as unknown as Date)))
+        .catch((err: unknown) => {
+          console.error('[passes-download] Failed to record apple_downloaded_at:', err);
+        });
+
+      // ------------------------------------------------------------------
+      // Step 6: Stream .pkpass binary (RESEARCH.md serving pattern)
       // ------------------------------------------------------------------
       return reply
         .header('Content-Type', 'application/vnd.apple.pkpass')

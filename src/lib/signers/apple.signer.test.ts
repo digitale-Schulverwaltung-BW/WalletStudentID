@@ -1,7 +1,150 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
+
+// ---------------------------------------------------------------------------
+// Module mocks
+// ---------------------------------------------------------------------------
+
+// Mock fetch for image URL validation in generateApplePkpass
+const mockFetch = vi.fn().mockResolvedValue({
+  ok: true,
+  headers: {
+    get: vi.fn().mockReturnValue('image/png'),
+  },
+  arrayBuffer: vi.fn().mockResolvedValue(new ArrayBuffer(100)),
+});
+vi.stubGlobal('fetch', mockFetch);
+
+const mockSetExpirationDate = vi.fn();
+const mockSetBarcodes = vi.fn();
+const mockGetAsBuffer = vi.fn().mockResolvedValue(Buffer.from('FAKE_PKPASS'));
+
+vi.mock('passkit-generator', () => {
+  const fieldArray = () => ({
+    push: vi.fn(),
+    splice: vi.fn(),
+    length: 0,
+    [Symbol.iterator]: function* () { yield* []; },
+  });
+  class MockPKPass {
+    type = 'generic';
+    props: Record<string, unknown> = {};
+    headerFields = fieldArray();
+    primaryFields = fieldArray();
+    secondaryFields = fieldArray();
+    auxiliaryFields = fieldArray();
+    backFields = fieldArray();
+    constructor(
+      _files: unknown,
+      _certs: unknown,
+      props: Record<string, unknown>,
+    ) {
+      this.props = props;
+    }
+    setExpirationDate = mockSetExpirationDate;
+    setBarcodes = mockSetBarcodes;
+    addBuffer = vi.fn();
+    getAsBuffer = mockGetAsBuffer;
+  }
+  return { PKPass: MockPKPass };
+});
+
+
+vi.mock('node-forge', () => {
+  const CERT_OID = '1.2.840.113549.1.9.22.1';
+  const KEY_OID = '1.2.840.113549.1.8.1.2';
+
+  return {
+    default: {
+      pkcs12: {
+        pkcs12FromAsn1: vi.fn().mockReturnValue({
+          getBags: vi.fn().mockImplementation(({ bagType }: { bagType: string }) => {
+            if (bagType === CERT_OID) {
+              return { [CERT_OID]: [{ cert: {} }] };
+            }
+            if (bagType === KEY_OID) {
+              return { [KEY_OID]: [{ key: {} }] };
+            }
+            return {};
+          }),
+        }),
+      },
+      asn1: {
+        fromDer: vi.fn().mockReturnValue({}),
+      },
+      util: {
+        createBuffer: vi.fn().mockReturnValue({ data: 'fake' }),
+      },
+      pki: {
+        oids: {
+          certBag: CERT_OID,
+          pkcs8ShroudedKeyBag: KEY_OID,
+        },
+        certificateToPem: vi.fn().mockReturnValue('-----BEGIN CERTIFICATE-----\nFAKE\n-----END CERTIFICATE-----'),
+        privateKeyToPem: vi.fn().mockReturnValue('-----BEGIN RSA PRIVATE KEY-----\nFAKE\n-----END RSA PRIVATE KEY-----'),
+      },
+    },
+  };
+});
+
+import { generateApplePkpass } from './apple.signer.js';
+
+// ---------------------------------------------------------------------------
+// Shared fixtures
+// ---------------------------------------------------------------------------
+
+const STUDENT = {
+  first_name: 'Jane',
+  last_name: 'Doe',
+  student_shortcode: 'jdoe',
+  birthdate: '2000-01-01',
+  valid_from: '2024-01-01T00:00:00Z',
+  valid_until: '2025-06-30T00:00:00Z',
+  school_name: 'Test School',
+  school_url: 'https://school.example.com',
+  verification_url: 'https://verify.example.com',
+};
+
+const THEME_CONFIG = {
+  positions: {
+    primary: [],
+    secondary: [],
+    auxiliary: [],
+    back: [],
+  },
+  colors: {
+    background: '#ffffff',
+    foreground: '#000000',
+    label: '#aaaaaa',
+  },
+};
+
+const BASE_INPUT = {
+  p12Buffer: Buffer.from('fake-p12'),
+  passphrase: 'fake-passphrase',
+  wwdrPem: Buffer.from('fake-wwdr-pem'),
+  passTypeIdentifier: 'pass.com.example.student',
+  serialNumber: '11111111-1111-1111-1111-111111111111',
+  teamIdentifier: 'TEAM123456',
+  webServiceURL: 'https://example.com',
+  authenticationToken: 'auth-token',
+  student: STUDENT,
+  themeConfig: THEME_CONFIG,
+  images: {
+    logo_url: 'https://cdn.example.com/logo.png',
+  },
+};
+
+// ---------------------------------------------------------------------------
+// generateApplePkpass tests
+// ---------------------------------------------------------------------------
 
 describe('generateApplePkpass', () => {
-  it('LIFE-07: includes expirationDate in PKPass props from student.valid_until', () => {
-    expect.fail('not implemented');
+  it('LIFE-07: includes expirationDate in PKPass props from student.valid_until', async () => {
+    await generateApplePkpass(BASE_INPUT as Parameters<typeof generateApplePkpass>[0]);
+
+    // setExpirationDate should be called with a Date parsed from valid_until
+    expect(mockSetExpirationDate).toHaveBeenCalledWith(
+      new Date(STUDENT.valid_until),
+    );
   });
 });
