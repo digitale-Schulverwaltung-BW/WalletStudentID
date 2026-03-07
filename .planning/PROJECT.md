@@ -31,10 +31,10 @@ When a school management system creates a pass, the student receives working dow
 
 - [ ] Bulk create/update/delete passes in a single API call with async processing
 - [ ] Certificate expiration alerting at 60/30/7 day thresholds
-- [ ] Webhook notifications to SIS on lifecycle events (installed, removed, expired, error)
 
 ### Out of Scope
 
+- Webhook notifications to SIS on lifecycle events — deferred (uncertain benefit; revisit after v1.1)
 - Admin web UI for pass database — deferred to v1.5
 - Theme editor with live preview — deferred to v2.0
 - Location/beacon functionality — explicitly not needed (student IDs)
@@ -80,5 +80,13 @@ When a school management system creates a pass, the student receives working dow
 | passkit-generator props via constructor (not pass.props) | pass.props is a getter returning a clone — mutations discarded | ✓ Fix confirmed working |
 | Google Object/Class IDs are deterministic + permanent | Never derived from student identifiers; issuer_id.tenant_id scheme | ✓ Idempotent class creation avoids duplicates |
 
+## Current Milestone: v1.1 Bulk Operations + Cert Alerting
+
+**Goal:** Extend the API with async batch pass processing and proactive certificate expiration monitoring.
+
+**Target features:**
+- Bulk create/update/delete passes in a single API call with async processing
+- Certificate expiration alerting at 60/30/7 day thresholds
+
 ---
-*Last updated: 2026-03-07 after v1.0 milestone*
+*Last updated: 2026-03-07 after v1.1 milestone started*
