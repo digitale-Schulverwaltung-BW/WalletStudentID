@@ -1,11 +1,11 @@
 ---
 gsd_state_version: 1.0
 milestone: v1.0
-milestone_name: milestone
+milestone_name: MVP
 status: complete
-stopped_at: Phase 5 complete — all v1.0 phases done
-last_updated: "2026-03-06T22:34:51.256Z"
-last_activity: 2026-03-06 -- Completed Phase 5 (pass lifecycle, PATCH/DELETE, Google callbacks). All 5 phases complete.
+stopped_at: v1.0 milestone complete — archived 2026-03-07
+last_updated: "2026-03-07"
+last_activity: 2026-03-07 -- v1.0 MVP milestone archived. 5 phases, 19 plans, 258/258 tests. Planning next milestone.
 progress:
   total_phases: 5
   completed_phases: 5
@@ -18,10 +18,10 @@ progress:
 
 ## Project Reference
 
-See: .planning/PROJECT.md (updated 2026-03-03)
+See: .planning/PROJECT.md (updated 2026-03-07 after v1.0)
 
 **Core value:** When a school management system creates a pass, the student receives working download links for both Apple and Google wallets.
-**Current focus:** v1.0 milestone complete — all 5 phases done
+**Current focus:** Planning next milestone (v1.1)
 
 ## Current Position
 
