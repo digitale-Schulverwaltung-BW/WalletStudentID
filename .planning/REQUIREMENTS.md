@@ -59,22 +59,22 @@ Which phases cover which requirements. Updated during roadmap creation.
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| BULK-01 | — | Pending |
-| BULK-02 | — | Pending |
-| BULK-03 | — | Pending |
-| BULK-04 | — | Pending |
-| BULK-05 | — | Pending |
-| BULK-06 | — | Pending |
-| CERT-01 | — | Pending |
-| CERT-02 | — | Pending |
-| CERT-03 | — | Pending |
-| CERT-04 | — | Pending |
+| BULK-01 | Phase 6 | Pending |
+| BULK-02 | Phase 6 | Pending |
+| BULK-03 | Phase 6 | Pending |
+| BULK-04 | Phase 6 | Pending |
+| BULK-05 | Phase 6 | Pending |
+| BULK-06 | Phase 6 | Pending |
+| CERT-01 | Phase 7 | Pending |
+| CERT-02 | Phase 7 | Pending |
+| CERT-03 | Phase 7 | Pending |
+| CERT-04 | Phase 7 | Pending |
 
 **Coverage:**
 - v1.1 requirements: 10 total
-- Mapped to phases: 0
-- Unmapped: 10 ⚠️
+- Mapped to phases: 10
+- Unmapped: 0 ✓
 
 ---
 *Requirements defined: 2026-03-07*
-*Last updated: 2026-03-07 after initial definition*
+*Last updated: 2026-03-07 after roadmap creation*
