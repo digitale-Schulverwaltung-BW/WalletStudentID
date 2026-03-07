@@ -9,6 +9,7 @@ async function deviceLogRoutes(fastify: FastifyInstance): Promise<void> {
     '/apple-wallet/v1/log',
     {
       schema: {
+        tags: ['Apple Wallet Callbacks'],
         body: {
           type: 'object',
           required: ['logs'],

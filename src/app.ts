@@ -1,4 +1,6 @@
 import Fastify from 'fastify';
+import swagger from '@fastify/swagger';
+import scalarApiReference from '@scalar/fastify-api-reference';
 import helmet from '@fastify/helmet';
 import rateLimit from '@fastify/rate-limit';
 import { registerConfig } from './config.js';
@@ -58,8 +60,50 @@ export async function buildApp() {
   // Register error handler (must be before routes)
   await fastify.register(errorHandlerPlugin);
 
+  // Register OpenAPI spec generation (must be before routes)
+  await fastify.register(swagger, {
+    openapi: {
+      info: {
+        title: 'WalletStudentID API',
+        description: 'Multi-tenant Apple & Google Wallet student ID pass generation',
+        version: '1.0.0',
+      },
+      components: {
+        securitySchemes: {
+          tenantApiKey: {
+            type: 'http',
+            scheme: 'bearer',
+            description: 'Tenant API key — obtain via POST /v1/tenants/:id/api-keys',
+          },
+          platformAdminKey: {
+            type: 'http',
+            scheme: 'bearer',
+            description: 'Platform admin key — set via PLATFORM_ADMIN_KEY env variable',
+          },
+        },
+      },
+    },
+  });
+
+  // Register Scalar API reference UI at /docs
+  // Scalar auto-detects the OpenAPI spec from @fastify/swagger
+  await fastify.register(scalarApiReference, {
+    routePrefix: '/docs',
+    configuration: {
+      pageTitle: 'WalletStudentID API',
+    },
+  });
+
   // Register security headers
   await fastify.register(helmet);
+
+  // Scalar UI renders an inline <script> tag which helmet's default CSP blocks.
+  // Strip the CSP header only for /docs routes — the API routes keep full protection.
+  fastify.addHook('onSend', async (request, reply) => {
+    if (request.url.startsWith('/docs')) {
+      reply.raw.removeHeader('content-security-policy');
+    }
+  });
 
   // Register rate limiting
   await fastify.register(rateLimit, {

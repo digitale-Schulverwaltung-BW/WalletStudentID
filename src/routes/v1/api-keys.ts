@@ -8,6 +8,8 @@ async function apiKeyRoutes(fastify: FastifyInstance): Promise<void> {
     '/tenants/:tenantId/api-keys',
     {
       schema: {
+        tags: ['API Keys'],
+        security: [{ platformAdminKey: [] }],
         params: {
           type: 'object',
           required: ['tenantId'],
@@ -51,6 +53,8 @@ async function apiKeyRoutes(fastify: FastifyInstance): Promise<void> {
     '/tenants/:tenantId/api-keys',
     {
       schema: {
+        tags: ['API Keys'],
+        security: [{ platformAdminKey: [] }],
         params: {
           type: 'object',
           required: ['tenantId'],
@@ -75,6 +79,8 @@ async function apiKeyRoutes(fastify: FastifyInstance): Promise<void> {
     '/tenants/:tenantId/api-keys/:keyId',
     {
       schema: {
+        tags: ['API Keys'],
+        security: [{ platformAdminKey: [] }],
         params: {
           type: 'object',
           required: ['tenantId', 'keyId'],

@@ -24,6 +24,8 @@ async function adminDeviceLogsRoutes(fastify: FastifyInstance): Promise<void> {
     '/admin/device-logs',
     {
       schema: {
+        tags: ['Admin'],
+        security: [{ platformAdminKey: [] }],
         querystring: {
           type: 'object',
           properties: {

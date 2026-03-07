@@ -12,6 +12,8 @@ async function tenantRoutes(fastify: FastifyInstance): Promise<void> {
     '/tenants',
     {
       schema: {
+        tags: ['Tenants'],
+        security: [{ platformAdminKey: [] }],
         body: {
           type: 'object',
           required: ['name', 'slug'],
@@ -50,6 +52,8 @@ async function tenantRoutes(fastify: FastifyInstance): Promise<void> {
     '/tenants',
     {
       schema: {
+        tags: ['Tenants'],
+        security: [{ platformAdminKey: [] }],
         querystring: {
           type: 'object',
           additionalProperties: false,
@@ -78,6 +82,8 @@ async function tenantRoutes(fastify: FastifyInstance): Promise<void> {
     '/tenants/:tenantId',
     {
       schema: {
+        tags: ['Tenants'],
+        security: [{ platformAdminKey: [] }],
         params: {
           type: 'object',
           required: ['tenantId'],
@@ -99,6 +105,8 @@ async function tenantRoutes(fastify: FastifyInstance): Promise<void> {
     '/tenants/:tenantId',
     {
       schema: {
+        tags: ['Tenants'],
+        security: [{ platformAdminKey: [] }],
         params: {
           type: 'object',
           required: ['tenantId'],

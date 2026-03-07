@@ -28,6 +28,7 @@ async function latestPassRoutes(fastify: FastifyInstance): Promise<void> {
     '/apple-wallet/v1/passes/:passTypeId/:serialNumber',
     {
       schema: {
+        tags: ['Apple Wallet Callbacks'],
         params: {
           type: 'object',
           required: ['passTypeId', 'serialNumber'],

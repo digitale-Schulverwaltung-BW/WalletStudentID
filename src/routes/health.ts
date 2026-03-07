@@ -5,7 +5,7 @@ const VERSION = '1.0.0';
 const DB_TIMEOUT_MS = 5000;
 
 async function healthRoutes(fastify: FastifyInstance): Promise<void> {
-  fastify.get('/health', async (request, reply) => {
+  fastify.get('/health', { schema: { tags: ['Health'] } }, async (request, reply) => {
     const timestamp = new Date().toISOString();
 
     let dbStatus: { status: 'up'; latencyMs: number } | { status: 'down'; error: string };

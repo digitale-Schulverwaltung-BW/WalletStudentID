@@ -113,7 +113,7 @@ async function passRoutes(fastify: FastifyInstance): Promise<void> {
   // -------------------------------------------------------------------------
   fastify.post(
     '/v1/passes',
-    { schema: createPassSchema },
+    { schema: { ...createPassSchema, tags: ['Passes'], security: [{ tenantApiKey: [] }] } },
     async (request, reply) => {
       const body = request.body as {
         theme_id:         string;
@@ -154,7 +154,7 @@ async function passRoutes(fastify: FastifyInstance): Promise<void> {
   // -------------------------------------------------------------------------
   fastify.get(
     '/v1/passes/:id',
-    { schema: getPassSchema },
+    { schema: { ...getPassSchema, tags: ['Passes'], security: [{ tenantApiKey: [] }] } },
     async (request, reply) => {
       const { id } = request.params as { id: string };
       const tenantId = request.tenantId!;
@@ -170,7 +170,7 @@ async function passRoutes(fastify: FastifyInstance): Promise<void> {
   // -------------------------------------------------------------------------
   fastify.patch(
     '/v1/passes/:id',
-    { schema: patchPassSchema },
+    { schema: { ...patchPassSchema, tags: ['Passes'], security: [{ tenantApiKey: [] }] } },
     async (request, reply) => {
       const { id } = request.params as { id: string };
       const tenantId = request.tenantId!;
@@ -187,7 +187,7 @@ async function passRoutes(fastify: FastifyInstance): Promise<void> {
   // -------------------------------------------------------------------------
   fastify.delete(
     '/v1/passes/:id',
-    { schema: deletePassSchema },
+    { schema: { ...deletePassSchema, tags: ['Passes'], security: [{ tenantApiKey: [] }] } },
     async (request, reply) => {
       const { id } = request.params as { id: string };
       const tenantId = request.tenantId!;

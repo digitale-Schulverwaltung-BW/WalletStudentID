@@ -30,6 +30,9 @@ async function credentialRoutes(fastify: FastifyInstance): Promise<void> {
     '/tenants/:tenantId/credentials/apple',
     {
       schema: {
+        tags: ['Credentials'],
+        security: [{ platformAdminKey: [] }],
+        consumes: ['multipart/form-data'],
         params: {
           type: 'object',
           required: ['tenantId'],
@@ -100,6 +103,8 @@ async function credentialRoutes(fastify: FastifyInstance): Promise<void> {
     '/tenants/:tenantId/credentials/google',
     {
       schema: {
+        tags: ['Credentials'],
+        security: [{ platformAdminKey: [] }],
         params: {
           type: 'object',
           required: ['tenantId'],
@@ -144,6 +149,8 @@ async function credentialRoutes(fastify: FastifyInstance): Promise<void> {
     '/tenants/:tenantId/credentials',
     {
       schema: {
+        tags: ['Credentials'],
+        security: [{ platformAdminKey: [] }],
         params: {
           type: 'object',
           required: ['tenantId'],
@@ -170,6 +177,8 @@ async function credentialRoutes(fastify: FastifyInstance): Promise<void> {
     '/tenants/:tenantId/credentials/:credentialId/activate',
     {
       schema: {
+        tags: ['Credentials'],
+        security: [{ platformAdminKey: [] }],
         params: {
           type: 'object',
           required: ['tenantId', 'credentialId'],
@@ -203,6 +212,9 @@ async function credentialRoutes(fastify: FastifyInstance): Promise<void> {
     '/tenants/:tenantId/credentials/apple-apns',
     {
       schema: {
+        tags: ['Credentials'],
+        security: [{ platformAdminKey: [] }],
+        consumes: ['multipart/form-data'],
         params: {
           type: 'object',
           required: ['tenantId'],

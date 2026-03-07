@@ -88,6 +88,7 @@ async function deviceRegistrationRoutes(fastify: FastifyInstance): Promise<void>
             serialNumber: { type: 'string' },
           },
         },
+        tags: ['Apple Wallet Callbacks'],
         body: {
           type: 'object',
           required: ['pushToken'],
@@ -156,6 +157,7 @@ async function deviceRegistrationRoutes(fastify: FastifyInstance): Promise<void>
     '/apple-wallet/v1/devices/:deviceLibraryId/registrations/:passTypeId/:serialNumber',
     {
       schema: {
+        tags: ['Apple Wallet Callbacks'],
         params: {
           type: 'object',
           required: ['deviceLibraryId', 'passTypeId', 'serialNumber'],

@@ -182,6 +182,7 @@ async function googleCallbackRoutes(fastify: FastifyInstance): Promise<void> {
     '/google-wallet/v1/callbacks',
     {
       schema: {
+        tags: ['Google Wallet Callbacks'],
         body: {
           type: 'object',
           required: ['signature', 'intermediateSigningKey', 'protocolVersion', 'signedMessage'],

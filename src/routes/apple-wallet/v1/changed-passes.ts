@@ -10,6 +10,7 @@ async function changedPassesRoutes(fastify: FastifyInstance): Promise<void> {
     '/apple-wallet/v1/devices/:deviceLibraryId/registrations/:passTypeId',
     {
       schema: {
+        tags: ['Apple Wallet Callbacks'],
         params: {
           type: 'object',
           required: ['deviceLibraryId', 'passTypeId'],

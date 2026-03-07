@@ -124,6 +124,8 @@ async function themeRoutes(fastify: FastifyInstance): Promise<void> {
     '/validate',
     {
       schema: {
+        tags: ['Themes'],
+        security: [{ tenantApiKey: [] }],
         body: {
           type: 'object',
           required: ['config'],
@@ -162,6 +164,8 @@ async function themeRoutes(fastify: FastifyInstance): Promise<void> {
     '/',
     {
       schema: {
+        tags: ['Themes'],
+        security: [{ tenantApiKey: [] }],
         body: createThemeBodySchema,
       },
     },
@@ -186,7 +190,7 @@ async function themeRoutes(fastify: FastifyInstance): Promise<void> {
   // -------------------------------------------------------------------------
   fastify.get(
     '/',
-    {},
+    { schema: { tags: ['Themes'], security: [{ tenantApiKey: [] }] } },
     async (request, reply) => {
       const tenantId = request.tenantId!;
 
@@ -203,6 +207,8 @@ async function themeRoutes(fastify: FastifyInstance): Promise<void> {
     '/:themeId',
     {
       schema: {
+        tags: ['Themes'],
+        security: [{ tenantApiKey: [] }],
         params: themeIdParamsSchema,
       },
     },
@@ -223,6 +229,8 @@ async function themeRoutes(fastify: FastifyInstance): Promise<void> {
     '/:themeId',
     {
       schema: {
+        tags: ['Themes'],
+        security: [{ tenantApiKey: [] }],
         params: themeIdParamsSchema,
         body: updateThemeBodySchema,
       },
@@ -250,6 +258,8 @@ async function themeRoutes(fastify: FastifyInstance): Promise<void> {
     '/:themeId',
     {
       schema: {
+        tags: ['Themes'],
+        security: [{ tenantApiKey: [] }],
         params: themeIdParamsSchema,
       },
     },
@@ -270,6 +280,8 @@ async function themeRoutes(fastify: FastifyInstance): Promise<void> {
     '/:themeId/default',
     {
       schema: {
+        tags: ['Themes'],
+        security: [{ tenantApiKey: [] }],
         params: themeIdParamsSchema,
       },
     },
