@@ -1,10 +1,89 @@
 # Technology Stack
 
 **Project:** WalletStudentID
-**Researched:** 2026-03-03
-**Overall Confidence:** HIGH (web-verified 2026-03-03)
+**Researched:** 2026-03-07 (v1.1 additions); original 2026-03-03 (v1.0)
+**Overall Confidence:** HIGH (web-verified 2026-03-07)
 
-## Recommended Stack
+---
+
+## v1.1 Stack Additions (Bulk Operations + Cert Alerting)
+
+This section covers the NEW libraries required for v1.1. Existing validated v1.0 stack is below.
+
+### New Libraries for v1.1
+
+| Library | Version | Purpose | Why | Confidence |
+|---------|---------|---------|-----|------------|
+| pg-boss | ^10.x | Async job queue for bulk pass operations | PostgreSQL-native queue using SKIP LOCKED for exactly-once delivery. No Redis needed. Built-in TypeScript types. v10 requires Node.js >=20 (v12 requires >=22.12 — see version note). | MEDIUM (version pinning needs verification) |
+| nodemailer | ^8.0 | Email notifications for cert expiration alerts | Industry standard Node.js mailer. Supports any SMTP. Works in ESM. No Fastify plugin needed — use directly. v8 is the current major. | HIGH (verified: 8.0.1 on npm) |
+| @types/nodemailer | ^7.0 | TypeScript types for nodemailer | Community-maintained DefinitelyTyped package. Current: 7.0.11. | HIGH (verified: 7.0.11 on npm) |
+
+**What NOT to add:**
+
+| Library | Why Excluded |
+|---------|-------------|
+| Redis / BullMQ | Adds infra dependency (Redis server) for a load that PostgreSQL handles adequately. Bulk pass operations are low-frequency (hundreds per batch, not thousands/second). pg-boss eliminates this. |
+| @fastify/schedule | Project already has node-cron 4.2.1. @fastify/schedule (toad-scheduler) provides no advantage over direct node-cron usage for once-daily cert checks. |
+| node-cron (new install) | Already present in package.json at ^4.2.1 with @types/node-cron ^3.0.11. No change needed. |
+| node-forge (new install) | Already present in package.json at ^1.3.3. Use `forge.pki.certificateFromPem().validity.notAfter` for cert expiry extraction. No new library needed. |
+
+### How the v1.1 Libraries Integrate with Existing Stack
+
+**Bulk pass operations (pg-boss):**
+- pg-boss manages its own schema in a separate `pgboss` PostgreSQL schema within the same database.
+- Connect pg-boss using the same PostgreSQL connection string as Drizzle — no second database needed.
+- pg-boss uses the `pg` client internally (same driver underlying Drizzle's `postgres` package).
+- Worker processes fetch jobs from pg-boss queue, call the existing `pass.service.ts` for each pass in the batch.
+- Fastify route handler enqueues the batch job and returns a `202 Accepted` with a job ID immediately.
+- Clients poll `GET /v1/jobs/:jobId` for status (pg-boss provides job state: created, active, completed, failed).
+
+**Certificate expiration alerting (node-cron + node-forge + nodemailer):**
+- node-cron 4.2.1 schedules a daily check (already installed).
+- The checker queries the `credentials` table for all tenants, decrypts Apple p12 with existing AES-256-GCM logic, then uses `node-forge` `forge.pki.certificateFromPem()` to read `cert.validity.notAfter`.
+- Days until expiry = `Math.floor((notAfter.getTime() - Date.now()) / 86_400_000)`.
+- At 60, 30, and 7 day thresholds, send email via nodemailer to the tenant's `contact_email`.
+- Alert state stored in a new `cert_alerts` database table (tracks last alert sent per threshold to avoid duplicates).
+
+### Version Note: pg-boss Node.js Requirement
+
+pg-boss v12 (current latest at 12.14.0) requires Node.js >=22.12.0. pg-boss v10 requires Node.js >=20. The project targets Node 22 (per STACK.md v1.0), but the exact patch version of Node 22 used in the Docker image matters:
+
+- If Docker base image is `node:22-alpine` (which pulls 22.x.x latest), verify it is >=22.12.0 before using pg-boss v12.
+- If uncertain, pin to pg-boss ^10.x — it is fully capable for this use case and stable.
+- pg-boss v10 API is essentially the same as v12 for queue/worker/fetch patterns.
+
+**Recommendation:** Start with pg-boss ^10.x. Upgrade to ^12 once the Node 22.12+ base image is confirmed in the Dockerfile.
+
+### Installation (v1.1 additions only)
+
+```bash
+# Job queue (no Redis required)
+npm install pg-boss@^10
+
+# Email notifications
+npm install nodemailer
+npm install -D @types/nodemailer
+```
+
+### Configuration Requirements (v1.1)
+
+New environment variables needed:
+
+```
+# Email (for cert expiration alerts)
+SMTP_HOST=smtp.example.com
+SMTP_PORT=587
+SMTP_USER=alerts@example.com
+SMTP_PASS=...
+SMTP_FROM="WalletStudentID Alerts <alerts@example.com>"
+
+# Job queue (reuses existing DATABASE_URL — no new var needed)
+# pg-boss auto-creates its schema on first start
+```
+
+---
+
+## v1.0 Stack (Validated)
 
 ### Runtime & Language
 
@@ -68,170 +147,125 @@
 
 **Why not a wrapper library:** There is no well-maintained Google Wallet specific npm wrapper. The official Google samples use direct REST calls with googleapis auth. This is the intended approach.
 
+**RESOLVED ISSUE (from MEMORY.md):** `google.walletobjects()` does not attach the Authorization header in ESM context. Workaround: `JWT.authorize()` -> `credentials.access_token` -> direct `fetch()` calls.
+
 ### Database
 
 | Technology | Version | Purpose | Why | Confidence |
 |------------|---------|---------|-----|------------|
-| PostgreSQL | 16+ | Primary database | Row-level security for multi-tenancy. JSONB for flexible pass field storage and theme data. Excellent TypeScript ORM support. Battle-tested for credential storage. The standard choice for multi-tenant SaaS. | HIGH |
-| Drizzle ORM | 0.45.x (stable) or 1.0.0-beta (beta) | Database ORM | Type-safe SQL with zero runtime overhead. Schema defined in TypeScript. Excellent migration system. Lighter than Prisma (no query engine binary), more type-safe than Knex. Maps well to explicit SQL which matters for RLS policies. | HIGH (verified: 0.45.1 stable on npm, 1.0.0-beta.2 available) |
-
-**Why PostgreSQL over alternatives:**
-- **Over MySQL:** PostgreSQL RLS (Row-Level Security) is purpose-built for multi-tenancy. Set `current_setting('app.tenant_id')` and the database enforces tenant isolation at the query level. MySQL has nothing comparable.
-- **Over SQLite:** No concurrent write support needed for a multi-tenant API. SQLite is single-writer.
-- **Over MongoDB:** Pass data has a known schema with relational links (tenant -> passes, tenant -> credentials). Relational model is the correct fit. JSONB columns handle the flexible/theme-specific fields.
-
-**Why Drizzle over alternatives:**
-- **Over Prisma:** Prisma requires a binary query engine (~15MB), has cold start issues in Docker, and its migration system is opinionated. Drizzle generates SQL you can read and debug. For a project that needs RLS policies, seeing the actual SQL matters.
-- **Over Knex:** Knex has weaker TypeScript inference. Drizzle provides compile-time type checking of queries against schema.
-- **Over TypeORM:** TypeORM is legacy in 2025. Decorator-based, poor TypeScript inference, known performance issues.
-
-**Version confidence note:** Drizzle moves fast. The ~0.36 version is from my training data. Verify the latest stable version before starting.
-
-### File Storage & Signing
-
-| Technology | Version | Purpose | Why | Confidence |
-|------------|---------|---------|-----|------------|
-| Node.js crypto (built-in) | N/A | Certificate operations | Used by passkit-generator internally. Also needed for signing Google Wallet JWTs. | HIGH |
-| node:fs / node:buffer | N/A | .pkpass file handling | Pass generation produces in-memory buffers. No need for external file storage for v1.0 -- serve directly from memory with time-limited signed URLs. | HIGH |
+| PostgreSQL | 17 (docker-compose) | Primary database | Row-level security for multi-tenancy. JSONB for flexible pass field storage and theme data. Excellent TypeScript ORM support. Battle-tested for credential storage. The standard choice for multi-tenant SaaS. | HIGH |
+| Drizzle ORM | 0.45.x | Database ORM | Type-safe SQL with zero runtime overhead. Schema defined in TypeScript. Excellent migration system. Lighter than Prisma (no query engine binary), more type-safe than Knex. Maps well to explicit SQL which matters for RLS policies. | HIGH (verified: 0.45.1 on npm) |
 
 ### Authentication & Security
 
 | Technology | Version | Purpose | Why | Confidence |
 |------------|---------|---------|-----|------------|
-| @fastify/rate-limit | ~10.x | Rate limiting | Prevent abuse of pass generation endpoint (each call does crypto operations). Per-tenant rate limits. | MEDIUM |
-| @fastify/helmet | ~12.x | Security headers | Standard HTTP security headers. Low effort, high value. | MEDIUM |
-| nanoid | ~5.x | API key / link token generation | Cryptographically secure, URL-safe, configurable length. Better than uuid for tokens that appear in URLs (shorter, no hyphens). | HIGH |
-| argon2 | ~0.40+ | API key hashing | Store hashed API keys in database, not plaintext. Argon2id is the current best practice for hashing secrets. | MEDIUM |
+| @node-rs/argon2 | ^2.0 | API key hashing | Argon2id for storing hashed API keys. Native bindings via @node-rs for performance. | HIGH |
+| @fastify/rate-limit | ~10.x | Rate limiting | Prevent abuse of pass generation endpoint. Per-tenant rate limits. | HIGH |
+| @fastify/helmet | ~13.x | Security headers | Standard HTTP security headers. Low effort, high value. | HIGH |
+| nanoid | ~5.x | API key / link token generation | Cryptographically secure, URL-safe, configurable length. | HIGH |
 
-**Time-limited download links approach:**
-- Generate a signed token (HMAC-SHA256) containing pass ID + expiry timestamp
-- Verify on download request -- no database lookup needed for validation
-- Token generation uses Node.js built-in crypto.createHmac -- no external library needed
+### Supporting Libraries (v1.0)
 
-### Configuration & Validation
-
-| Technology | Version | Purpose | Why | Confidence |
-|------------|---------|---------|-----|------------|
-| @fastify/env | ~5.x | Environment variable management | Type-safe env var loading with JSON Schema validation. Fails fast on missing config. | MEDIUM |
-| Ajv (via Fastify) | Built-in | Request/response validation | Fastify uses Ajv internally for JSON Schema validation. Define schemas once, get request validation + OpenAPI docs. | HIGH |
-| @fastify/swagger | ~9.x | API documentation | Auto-generates OpenAPI spec from Fastify route schemas. Zero extra maintenance for docs. | MEDIUM |
-| @fastify/swagger-ui | ~5.x | API docs UI | Serves Swagger UI for the OpenAPI spec. Useful for SIS integrators. | MEDIUM |
+| Library | Version | Purpose | When to Use |
+|---------|---------|---------|-------------|
+| node-forge | ^1.3.3 | P12/PKCS#12 parsing for Apple certs | Extracting private key + certificate from tenant's p12 upload. Also used for cert expiry parsing in v1.1. |
+| @parse/node-apn | ^7.1.0 | Apple Push Notification Service | Sending pass update pushes to registered Apple devices. |
+| jsonwebtoken | ^9.0.3 | JWT signing for Google Wallet save links | Generating "Add to Google Wallet" JWT links. |
+| node-cron | ^4.2.1 | Scheduled task execution | Daily certificate expiration checks (v1.1). Already installed. |
+| @fastify/multipart | ^9.4.0 | File upload handling | Receiving p12 certificate uploads from tenants. |
+| @fastify/env | ^5.0.3 | Environment variable management | Type-safe env var loading with JSON Schema validation. |
+| @fastify/swagger | ^9.7.0 | API documentation | Auto-generates OpenAPI spec from Fastify route schemas. |
+| @scalar/fastify-api-reference | ^1.48.0 | API docs UI | Modern API reference UI over the OpenAPI spec. |
 
 ### Testing
 
 | Technology | Version | Purpose | Why | Confidence |
 |------------|---------|---------|-----|------------|
-| Vitest | ~2.x | Test runner | Fast, native TypeScript/ESM support, Jest-compatible API. The standard for new TypeScript projects. | HIGH |
-| Testcontainers | ~10.x | Integration tests | Spin up real PostgreSQL in Docker for integration tests. Tests run against actual database, not mocks. Critical for testing RLS policies. | MEDIUM |
-| @fastify/inject | Built-in | HTTP testing | Fastify's built-in light testing -- inject requests without starting a server. Fast, no port conflicts. | HIGH |
+| Vitest | ^4.0 | Test runner | Fast, native TypeScript/ESM support, Jest-compatible API. | HIGH (verified: 4.0.18 on npm) |
 
 ### Build & Development
 
 | Technology | Version | Purpose | Why | Confidence |
 |------------|---------|---------|-----|------------|
-| tsx | ~4.x | Development runner | Run TypeScript directly in development. Fast, no config. | HIGH |
-| tsup | ~8.x | Production build | Bundle TypeScript to JavaScript for production. ESBuild under the hood -- fast builds. | MEDIUM |
-| ESLint | ~9.x | Linting | Flat config (eslint.config.ts). Use @typescript-eslint for TypeScript rules. | MEDIUM |
-| Biome | ~1.9+ | Alternative: lint + format | Faster than ESLint + Prettier combined. Single tool. Growing adoption. Consider as alternative to ESLint. | LOW |
+| tsx | ~4.x | Development runner | Run TypeScript directly in development. | HIGH |
+| tsup | ~8.x | Production build | Bundle TypeScript to JavaScript for production. ESBuild under the hood. | HIGH |
 
-### Docker & Deployment
+---
 
-| Technology | Version | Purpose | Why | Confidence |
-|------------|---------|---------|-----|------------|
-| Docker | Multi-stage build | Container | Node 22 Alpine base. Multi-stage: build TypeScript in build stage, copy dist to slim runtime stage. | HIGH |
-| Docker Compose | ~2.x | Local development | PostgreSQL + API server. Matches production topology locally. | HIGH |
-| node:22-alpine | LTS | Base image | Smallest Node.js image. Alpine-based for minimal attack surface. | HIGH |
-
-### Logging & Observability
-
-| Technology | Version | Purpose | Why | Confidence |
-|------------|---------|---------|-----|------------|
-| Pino | Built into Fastify | Structured logging | Fastify uses Pino natively. JSON structured logs. Add tenant_id to every log line for multi-tenant debugging. | HIGH |
-| pino-pretty | ~13.x | Dev log formatting | Human-readable logs in development. | MEDIUM |
-
-## Full Stack Diagram
+## Full Stack Diagram (v1.1)
 
 ```
 Client (SIS) --> [API Key Auth] --> Fastify API Server
                                         |
-                    +-------------------+-----------------+
-                    |                   |                 |
-            Apple Wallet         Google Wallet       Database
-          (passkit-generator)    (REST API +        (PostgreSQL
-           .pkpass signing)       google-auth)       + Drizzle)
-                    |                   |                 |
-              .pkpass buffer      JWT save link     Pass records
-                    |                   |           Tenant config
-              Download link       Add-to-Wallet     Credentials
-              (signed token)         link           Theme data
+              +-------------------------+------------------------+
+              |                         |                        |
+        Sync (single)             Async (bulk)            Scheduled
+              |                         |                        |
+        pass.service.ts          pg-boss Queue            node-cron
+        (Apple + Google)          (PostgreSQL)        (daily cert check)
+              |                         |                        |
+        immediate response       Worker processes          node-forge
+        (202 Accepted)          pass.service.ts per    (parse cert expiry)
+                                 item in batch               |
+                                                       nodemailer
+                                                    (SMTP alert email)
 ```
 
-## Alternatives Considered
+---
+
+## Alternatives Considered (v1.1 specific)
 
 | Category | Recommended | Alternative | Why Not |
 |----------|-------------|-------------|---------|
-| Runtime | Node.js 22 | Python 3.12 | Wallet pass library ecosystem is Node-centric. Python libs are less mature. |
-| Runtime | Node.js 22 | Go | No established wallet pass libraries. Would need to implement .pkpass from scratch. |
-| Framework | Fastify 5 | Express 5 | Express 5 still not stable. Fastify is faster, better typed, built-in validation. |
-| Framework | Fastify 5 | NestJS | Over-engineered for a focused API. Too much abstraction for this scope. |
-| Framework | Fastify 5 | Hono | Hono optimized for edge/serverless. This needs traditional server for push notifications. |
-| ORM | Drizzle | Prisma | Prisma binary engine adds container bloat. Drizzle generates transparent SQL for RLS. |
-| ORM | Drizzle | Knex | Weaker TypeScript inference. Drizzle provides compile-time query type checking. |
-| Database | PostgreSQL | MySQL | No Row-Level Security. RLS is key enabler for multi-tenant isolation. |
-| Database | PostgreSQL | MongoDB | Data is relational (tenant -> passes -> credentials). MongoDB adds unnecessary complexity. |
-| Apple Wallet | passkit-generator | DIY signing | .pkpass signing is complex (PKCS#7, manifest hashing, ZIP structure). Library handles edge cases. |
-| Testing | Vitest | Jest | Vitest has native ESM/TypeScript support. Jest requires transform config. |
-| Build | tsup | esbuild direct | tsup provides sensible defaults over raw esbuild. Less config. |
+| Job queue | pg-boss | BullMQ + Redis | Redis adds infra dependency not justified by load. pg-boss runs on existing PostgreSQL. |
+| Job queue | pg-boss | Hand-rolled SKIP LOCKED | pg-boss handles retries, dead letter queues, job state tracking, concurrency. 60 lines of custom SQL cannot match that. |
+| Scheduling | node-cron (existing) | @fastify/schedule | Already have node-cron. @fastify/schedule wraps toad-scheduler — different API, same capability. No migration benefit. |
+| Cert parsing | node-forge (existing) | x509 npm package | node-forge already installed and used in apple.signer.ts. Reuse what's there. |
+| Notifications | nodemailer | SendGrid SDK / Mailgun SDK | Vendor lock-in. nodemailer + SMTP transport works with any provider (including self-hosted). |
+| Notifications | nodemailer | Fastify nodemailer plugin | Plugin wrappers (fastify-nodemailer etc.) are community packages with Fastify 5 compatibility uncertainty. Direct nodemailer usage is simpler and reliable. |
 
-## Installation
+---
+
+## Installation Summary (v1.1 net-new)
 
 ```bash
-# Initialize project
-npm init -y
+# Job queue
+npm install pg-boss@^10
 
-# Core
-npm install fastify @fastify/rate-limit @fastify/helmet @fastify/env @fastify/swagger @fastify/swagger-ui
-
-# Apple Wallet
-npm install passkit-generator
-
-# Google Wallet
-npm install google-auth-library
-
-# Database
-npm install drizzle-orm postgres
-
-# Utilities
-npm install nanoid argon2
-
-# Dev dependencies
-npm install -D typescript tsx tsup vitest @types/node
-npm install -D drizzle-kit
-npm install -D eslint @typescript-eslint/eslint-plugin @typescript-eslint/parser
-npm install -D pino-pretty
-npm install -D @testcontainers/postgresql
+# Email
+npm install nodemailer
+npm install -D @types/nodemailer
 ```
 
-## Version Verification (2026-03-03)
+---
+
+## Version Verification (2026-03-07)
 
 | Package | Verified Version | Status |
 |---------|-----------------|--------|
-| passkit-generator | 3.5.7 | VERIFIED on npm |
-| drizzle-orm | 0.45.1 (stable), 1.0.0-beta.2 (beta) | VERIFIED on npm |
-| fastify | 5.7.4 | VERIFIED on npm |
-| google-auth-library | ~9.x | NOT YET VERIFIED — verify before npm init |
-| nanoid | ~5.x | NOT YET VERIFIED |
-| vitest | ~2.x | NOT YET VERIFIED |
-| Apple WWDR G4 cert | Valid through 12/10/2030 | VERIFIED via Apple developer docs |
+| pg-boss | 12.14.0 (latest), 10.x (recommended for Node >=20) | VERIFIED via npm search |
+| nodemailer | 8.0.1 | VERIFIED via npm search |
+| @types/nodemailer | 7.0.11 | VERIFIED via npm search |
+| node-cron | 4.2.1 | VERIFIED in package.json (already installed) |
+| node-forge | 1.3.3 | VERIFIED in package.json (already installed) |
+| fastify | 5.7.4 | VERIFIED in package.json |
+| drizzle-orm | 0.45.1 | VERIFIED in package.json |
+| vitest | 4.0.18 | VERIFIED in package.json |
+
+---
 
 ## Sources
 
-- Training data knowledge of Node.js wallet pass ecosystem (MEDIUM confidence -- could not verify against live sources)
-- Apple Wallet Programming Guide: developer.apple.com/library/archive/documentation/UserExperience/Conceptual/PassKit_PG/
-- Google Wallet API docs: developers.google.com/wallet
-- passkit-generator GitHub: github.com/alexandercerutti/passkit-generator
-- Fastify documentation: fastify.dev
-- Drizzle ORM documentation: orm.drizzle.team
-- PostgreSQL Row-Level Security: postgresql.org/docs/current/ddl-rowsecurity.html
-
-**NOTE:** Core packages (passkit-generator, fastify, drizzle-orm) and Apple WWDR G4 certificate verified via web search 2026-03-03. Google Wallet Generic Private Pass requirement for PII-containing student IDs verified via Google developer docs.
+- pg-boss npm search results confirming v12.14.0, Node >=22.12.0 requirement, and SKIP LOCKED design (2026-03-07)
+- pg-boss v10 release notes: Node >=20 requirement (2026-03-07)
+- nodemailer npm: v8.0.1, last published ~1 month ago (2026-03-07)
+- @types/nodemailer npm: v7.0.11, last published 10 days ago (2026-03-07)
+- node-forge API: `forge.pki.certificateFromPem().validity.notAfter` for expiry (Tabnine/Snyk code examples, confirmed against node-forge docs)
+- BullMQ docs: bullmq.io — ruled out due to Redis requirement
+- package.json: confirmed existing node-cron ^4.2.1 and node-forge ^1.3.3 (already installed)
+- [pg-boss GitHub](https://github.com/timgit/pg-boss)
+- [BullMQ docs](https://docs.bullmq.io/)
+- [nodemailer](https://nodemailer.com/)
+- [Better Stack: Node.js schedulers comparison](https://betterstack.com/community/guides/scaling-nodejs/best-nodejs-schedulers/)
+- [pg-boss vs Redis queue discussion](https://github.com/timgit/pg-boss/issues/94)

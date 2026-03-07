@@ -1,250 +1,274 @@
 # Feature Landscape
 
-**Domain:** Multi-tenant wallet pass generation platform (Apple Wallet + Google Wallet student/employee IDs)
-**Researched:** 2026-03-03
-**Overall confidence:** HIGH (Apple Wallet docs verified via fetch; Google Wallet based on training data + partial verification)
+**Domain:** Bulk pass operations + certificate/credential expiration alerting (v1.1 milestone)
+**Project:** WalletStudentID — multi-tenant Apple/Google Wallet student ID API
+**Researched:** 2026-03-07
+**Overall confidence:** MEDIUM-HIGH (bulk op patterns HIGH; cert alerting patterns MEDIUM; Google key alerting LOW)
 
-## Table Stakes
+---
 
-Features users (school management systems / SIS integrators) expect. Missing = product feels incomplete or unusable.
+## Scope
 
-### Pass Generation Core
+This file covers **v1.1 new features only**. Everything in "Validated (v1.0)" in PROJECT.md is already
+built and is treated as existing infrastructure below.
 
-| Feature | Why Expected | Complexity | Notes |
-|---------|--------------|------------|-------|
-| Apple Wallet .pkpass generation | Core deliverable; half of the dual-platform value. iOS dominates in education markets | High | Requires PKCS#7 signing, manifest SHA hashing, ZIP packaging. Must produce icon, logo, strip/thumbnail images at 1x/2x/3x densities. Uses "generic" pass style for student IDs |
-| Google Wallet pass generation via API | Core deliverable; the other half. Cannot ignore Android market share | Medium | Uses Google Wallet REST API with JWT-based "Add to Google Wallet" links. Class/Object model: class defines template layout, object is individual pass instance. Simpler than Apple (no local file signing) |
-| Dual-platform pass creation in single API call | SIS developers expect one call, two passes back. This is the fundamental product promise | Medium | Orchestrate both generation paths, return both download/save links in one response. Handle partial failures gracefully (one platform succeeds, other fails) |
-| QR/barcode embedding | Every student ID needs a scannable verification code | Low | Apple supports QR, PDF417, Aztec, Code128. Google supports QR, PDF417, Aztec, Code128, DataMatrix and more. Use QR as default for the external verification URL specified per pass |
-| Pass field population from student data | SIS sends student data, system maps it to platform-specific pass fields | Medium | Must handle: first name, last name, validity (timestamp + human-readable MM/YYYY), external verification URL (QR code), school name, school URL, two configurable image URLs, student shortcode, birthdate. Map to Apple's primary/secondary/auxiliary/header/back fields and Google's equivalent text rows |
+New features:
+1. Bulk create/update/delete passes in a single API call with async processing
+2. Certificate expiration alerting at 60/30/7 day thresholds (Apple p12, Google service account)
 
-### Pass Lifecycle Management
+---
 
-| Feature | Why Expected | Complexity | Notes |
-|---------|--------------|------------|-------|
-| Pass creation with time-limited download links | SIS creates pass, gets back URLs students use to add passes. Links contain PII so must expire | Medium | Apple: HMAC-signed URL to download .pkpass file. Google: JWT-encoded "Add to Google Wallet" save link (these are inherently time-limited via JWT exp claim). Must support link regeneration for re-download |
-| Pass update (data change) | Students change names, photos update, yearly validity renewal | High | Apple: must re-generate .pkpass, then push empty notification to trigger device pull via web service API. Google: PATCH the object via REST API, updates propagate automatically to devices. Both paths from single update API call |
-| Pass deletion/voiding | Student leaves school, pass must be invalidated | Medium | Apple: set voided flag or remove registrations and push update. Google: update object state to EXPIRED/INACTIVE or delete object. Must also clean up internal database records |
-| Pass expiration handling | Student passes have validity periods (school year) | Low | Set expirationDate (Apple) or validTimeInterval/state (Google). Internal tracking of expired passes. Expiration != deletion -- expired passes show as expired in wallet |
-| Pass status tracking | SIS needs to know: was pass created? Downloaded? Installed? | Medium | Track states: created, download-link-generated, downloaded (link accessed), installed (Apple device registration received / Google save callback), expired, voided. Return status via GET endpoint |
+## Feature 1: Bulk Pass Operations
 
-### Apple Wallet Web Service API (Callback Protocol)
+### Table Stakes
 
-Without these endpoints, Apple passes are static and can never update. This is non-negotiable for any pass that changes over time.
+Features SIS integrators will expect for bulk operations to feel production-ready.
 
 | Feature | Why Expected | Complexity | Notes |
 |---------|--------------|------------|-------|
-| Device registration endpoint | Apple protocol requirement for updatable passes | High | `POST /v1/devices/{deviceLibraryId}/registrations/{passTypeId}/{serialNumber}` -- stores device-to-pass mapping with push token. Authorization via authentication token embedded in pass. Database: devices table + registrations join table |
-| Device unregistration endpoint | Apple protocol requirement when user removes pass | Low | `DELETE` on same registration path. Remove device-pass registration. Clean up orphaned device records |
-| Changed passes query endpoint | Apple protocol requirement; device asks "what changed?" | Medium | `GET /v1/devices/{deviceLibraryId}/registrations/{passTypeId}?lastTag={tag}` -- returns serial numbers of passes changed since the opaque update tag. Must maintain per-pass update tags (timestamps work) |
-| Latest pass serving endpoint | Apple protocol requirement; device fetches updated pass | Medium | `GET /v1/passes/{passTypeId}/{serialNumber}` -- returns current .pkpass file. Must support If-Modified-Since header for HTTP 304 responses. Re-generates or serves cached .pkpass |
-| APNs push notification sending | Required to trigger pass updates on user devices | High | Send empty-payload push via Apple Push Notification service to registered device tokens. Requires APNs certificate (separate from pass signing cert) or token-based APNs auth. This is what makes updates actually reach users |
-| Error logging endpoint | Apple protocol spec; devices report errors here | Low | `POST /v1/log` -- Apple devices send diagnostic logs. Useful for debugging pass issues in production. Low priority but trivial to implement |
+| POST /v1/passes/bulk — submit a batch | Standard REST pattern for bulk submission | Low | Returns 202 Accepted + jobId immediately; never blocks the request |
+| GET /v1/jobs/:jobId — poll job status | Required to make 202 useful | Low | Returns counts (total/succeeded/failed/pending) + per-item status array |
+| Per-item result in status response | SIS must know which students failed and why | Medium | Array indexed to input order; each item carries status + actionable error |
+| Partial success (non-transactional) | Partial failure is normal; aborting 500 passes on one bad record is wrong | Medium | Each item processed independently; failures logged but do not halt the batch |
+| Input validation before enqueue | Catch schema errors synchronously; do not queue malformed input | Low | Validate all items structurally first; return 422 immediately if schema is invalid |
+| Idempotent batch submission | SIS may retry on timeout; must not double-create passes | Medium | Accept client-supplied idempotency key (Idempotency-Key header); return cached result if key is replayed |
+| Tenant isolation on job records | Job status must only be accessible by the tenant that created it | Low | Job records carry tenant_id; GET /v1/jobs/:jobId enforces tenant match |
 
-### Google Wallet Callbacks
+### Differentiators
 
-| Feature | Why Expected | Complexity | Notes |
-|---------|--------------|------------|-------|
-| Google Wallet callback endpoint | Receive save/delete lifecycle events from Google | Medium | Google sends callbacks when users save or delete passes. Register callback URL during class creation. Needed for tracking which passes are actively installed on devices |
-
-### Multi-Tenant Support
-
-| Feature | Why Expected | Complexity | Notes |
-|---------|--------------|------------|-------|
-| Tenant (school) isolation | Each school's data, credentials, passes, and themes must be completely separate | High | Tenant_id on every table, enforced at query level (PostgreSQL RLS or application middleware). Critical for data protection / GDPR compliance. Cross-tenant data leaks are unacceptable |
-| Per-tenant API keys | Each SIS installation authenticates with its own keys | Medium | API key generation (cryptographically random), hashed storage (argon2/bcrypt), validation middleware. Key scoped to exactly one tenant. Support multiple active keys per tenant for rotation |
-| Per-tenant Apple signing credentials | Each school needs its own Pass Type ID certificate for signing | High | Secure encrypted storage of PKCS#12 (.p12) certificates, passwords, and Apple WWDR intermediate certificate per tenant. Must validate cert on upload (check expiry, extract Pass Type ID). Certificates expire and must be rotatable |
-| Per-tenant Google service account | Each school may have its own Google Cloud project for Wallet API | Medium | Secure encrypted storage of Google service account JSON key files per tenant. Used to authenticate Google Wallet API calls. Must validate credentials on upload |
-| Tenant CRUD management | Platform operators must manage tenant configuration | Low | Create/read/update/delete tenants with: name, metadata, credential references, theme assignments. Not self-service in v1.0 -- platform admin only |
-
-### Theme/Template System
-
-| Feature | Why Expected | Complexity | Notes |
-|---------|--------------|------------|-------|
-| JSON-based theme definitions | Themes define how student data maps to pass fields and visual styling | Medium | Theme JSON specifies: field-to-pass-position mapping, colors (background, foreground, label), image references, pass style configuration. One theme = one complete visual layout for both platforms |
-| Multiple themes per tenant | Schools need different passes for students vs teachers vs branches | Low | Theme belongs to tenant. Pass references one theme. Simple foreign key relationship |
-| Theme-controlled field mapping | Theme defines which student data field goes to which pass field position | Medium | E.g., theme says "put studentName in primaryFields[0]" (Apple) and "header row 1" (Google). This is the core abstraction that hides platform differences. Must map to both Apple and Google field structures |
-| Theme-controlled visual styling | Colors and image placement per theme | Low | Apple: backgroundColor, foregroundColor, labelColor in rgb() format. Google: hexBackgroundColor, logo, heroImage. Theme JSON holds values for both platforms |
-| Image handling for themes | School logos, background images, student photos referenced in themes | Medium | Theme references image URLs or stored image assets. Apple requires specific image types (icon 29x29, logo 160x50, strip 375x98-144, thumbnail 90x90) at 1x/2x/3x densities. Google has its own size requirements. Must at minimum validate dimensions, ideally auto-process |
-| Theme validation | Catch configuration errors before they cause runtime failures | Low | Validate theme JSON against schema on upload/change. Check required fields present, image references valid, field mappings complete for both platforms |
-
-### API Design
-
-| Feature | Why Expected | Complexity | Notes |
-|---------|--------------|------------|-------|
-| RESTful CRUD for passes | Standard interface SIS developers expect | Medium | POST (create), GET (read), PATCH (update), DELETE. Returns pass data + download links on create. Clear resource hierarchy: /v1/tenants/{id}/passes |
-| Request validation | Reject malformed requests with clear errors | Low | Validate required fields, field formats (dates, URLs, image dimensions), tenant authorization, theme reference validity |
-| Consistent error responses | SIS developers need predictable error handling | Low | Structured error JSON: { error: { code, message, details: [] } }. HTTP status codes used correctly. Field-level validation errors |
-| API versioning | Future-proofing without breaking existing integrations | Low | URL path versioning (/v1/) from day one. No breaking changes within a version |
-| Health check endpoint | Operations teams need to verify system is running | Low | GET /health returning system status. Optionally check database connectivity and credential validity |
-
-## Differentiators
-
-Features that set this product apart from using raw Apple/Google APIs directly or from competitors. Not expected by SIS integrators, but provide significant value.
+Features that raise quality and reduce SIS integration pain, not strictly required for launch.
 
 | Feature | Value Proposition | Complexity | Notes |
 |---------|-------------------|------------|-------|
-| Unified dual-platform abstraction | SIS sends one request with student data and theme reference; gets both Apple and Google pass links back. Completely hides that Apple is file-based signing and Google is cloud API | High | This is THE primary value proposition. Without it, SIS developers need to learn two completely different paradigms. The theme system's field mapping is what enables this abstraction |
-| Automatic dual-platform update propagation | Change student data once via API, both Apple and Google passes update automatically | High | Apple requires the push notification dance (push -> device queries -> device fetches). Google requires API PATCH call. System handles both transparently. SIS just calls PATCH on the pass |
-| Credential management abstraction | Tenants upload certs/keys once, system handles all signing/auth complexity | Medium | Apple cert expiration tracking, PKCS#12 parsing, WWDR cert management. Google OAuth token refresh from service account. SIS/tenant never deals with cryptographic operations |
-| Validity extension workflow | Yearly pass renewal without re-issuing. Extend validity date, push update, students keep same pass | Medium | Common use case: school year rolls over. Update validity timestamp + human-readable date string, trigger update on both platforms. Students do NOT need to re-add passes each year -- critical UX |
-| Theme inheritance / base themes | Base theme + school-specific overrides. Reduces per-school configuration dramatically | Low | JSON deep merge of base template + school overrides. A city with 50 schools shares one base theme, each school overrides logo and colors only. Saves significant onboarding time |
-| Credential health monitoring | API endpoint to verify Apple certs are not expired and Google service accounts are functional before they silently fail | Low | Proactive: check cert expiry dates, test Google API auth. Alert before credentials expire. Prevents "passes stopped working and nobody noticed for 2 weeks" |
-| Pass generation preview / dry-run | Generate pass preview without signing or creating in Google's system. Useful for theme development and testing | Medium | Generate pass JSON structure without certificate operations. Return structured preview showing how fields would be laid out on both platforms. Saves testing cycles |
-| Batch operations | Create/update/delete multiple passes in one API call | Medium | Schools issue hundreds of passes at semester start or expire them all at year end. Batch endpoint with async processing: accept batch, return job ID, poll for completion |
-| Webhook notifications to SIS | Notify SIS when passes are installed, removed, or encounter errors | Medium | SIS may want to know: "did student X actually add the pass?" Fire webhooks on lifecycle events (installed, removed, expired, error). Configurable per tenant |
-| Automatic image processing | Accept any reasonable image, system produces all required sizes/resolutions | Medium | Apple needs 1x/2x/3x PNGs at specific dimensions per image type (icon, logo, strip, thumbnail, background, footer). Google has its own specs. Auto-resize, crop, and cache processed images. Major DX improvement |
+| Summary statistics in status response | SIS dashboard can show "450/500 created" without counting items | Low | Add `summary: { total, succeeded, failed, pending }` to status response body |
+| Bulk update (PATCH /v1/passes/bulk) | Semester updates or yearly validity extensions hit every student at once | Medium | Same async pattern as bulk create; each item carries passId + data delta |
+| Bulk delete (DELETE /v1/passes/bulk) | End-of-year cleanup or graduation cohort removal | Low | Simplest variation; each item carries passId; reuses bulk job infrastructure |
+| Per-item retry hint | SIS can selectively retry failed items without resending successes | Low | `retryable: true/false` flag per failed item (cert error = false; timeout = true) |
 
-## Anti-Features
-
-Features to explicitly NOT build. These add complexity without proportional value for v1.0, or conflict with the project's architecture.
+### Anti-Features
 
 | Anti-Feature | Why Avoid | What to Do Instead |
 |--------------|-----------|-------------------|
-| Admin web UI | Out of scope for v1.0 per PROJECT.md. API-first product consumed by SIS. Building UI doubles surface area and delays core API quality | Expose all management via REST API. Defer admin UI to v1.5 |
-| Theme visual editor / live preview | Extremely high complexity (WYSIWYG for two different pass rendering engines). Themes are created by developers, not end users | JSON theme files with schema validation. Provide a preview/dry-run endpoint that returns structured data showing field placement |
-| Location/beacon functionality | Explicitly excluded per PROJECT.md. Student IDs do not need geofencing or iBeacon proximity | Omit relevantDate, locations, and beacons from theme system entirely. Do not expose these Apple pass fields |
-| QR code verification endpoint | System only embeds an external verification URL as QR data. Verification logic is the SIS's domain | Generate QR with provided external URL. Do not build scan/verify infrastructure. The QR code is a pointer, not a feature |
-| OAuth/JWT API authentication | Over-engineered for service-to-service calls from SIS. Adds complexity for client developers | API key in Authorization header. Hashed storage. Per-tenant scoping. Revisit only if human-facing admin UI is added |
-| Mobile companion app | Apple Wallet and Google Wallet ARE the mobile interface. A separate app adds zero value and significant maintenance burden | The pass itself is the app. Wallet apps handle display, updates, lock screen integration, and notifications natively |
-| Self-service tenant onboarding | v1.0 tenants are onboarded by platform operators who configure credentials and themes | Tenant CRUD via API for platform admins. Self-service portal with cert upload wizard is a v2.0+ concern |
-| Email/SMS pass delivery | Pass distribution is the SIS's responsibility. They know the students, they have the contact info, they have the notification infrastructure | Return download URLs via API. SIS integrates with their existing notification system to deliver links to students |
-| Real-time pass rendering/preview images | Serving pixel-perfect pass previews as images for embedding in SIS UIs | Too many edge cases in rendering fidelity across platforms. Provide structured preview data (JSON showing field placement) instead |
-| Multi-language pass content | Apple supports .lproj localization bundles in .pkpass, but it adds significant complexity to the theme system and field mapping | Single-language passes in v1.0. Each theme has one language. Internationalization can be layered on later if needed |
-| NFC/tap functionality | Requires special Apple Value Added Services entitlements, merchant terminal integration, and is a completely different use case | Student IDs use QR codes for verification. NFC tap-to-verify is out of scope and requires hardware ecosystem that schools don't have |
-| Pass analytics dashboards | Raw event data is captured (device registrations, callbacks), but building analytics/reporting UI is a v1.5+ concern | Log all lifecycle events to database. Expose raw counts via API. Defer visualization |
-| Offline pass generation | Generating passes without network access (e.g., for Google Wallet which requires API calls) | Always require network. Apple .pkpass can technically be generated offline, but Google cannot. Simpler to require connectivity for both |
+| Redis/BullMQ for job queue | Adds an entire Redis dependency to an otherwise Postgres-only stack | Use pg-boss — PostgreSQL-native SKIP LOCKED queue; exactly-once delivery; no new infra required |
+| Webhooks pushing job completion to SIS | Out of scope in PROJECT.md; uncertain benefit | Polling GET /v1/jobs/:jobId is sufficient for async batch jobs |
+| Streaming/SSE for live progress | Complexity not justified at this scale | Polling the status endpoint every 2-5 seconds is appropriate |
+| All-or-nothing transactional batch | Wrong failure semantics for student ID creation | Process each record independently; report individual failures |
+| Automatic server-side item retry | Adds retry logic complexity that is not needed in v1.1 | Expose `retryable` flag; let SIS resubmit a follow-up batch with only failed items |
+| Batch size > 1000 items | Testing and rate-limit behavior unknown beyond this | Enforce max 1000 items per bulk request; return 422 if exceeded |
+| Nested per-platform sub-tasks | Unnecessary concurrency complexity | Process Apple then Google sequentially per pass inside the job worker; revisit at scale |
 
-## Feature Dependencies
+### Partial Failure Behavior Contract
+
+**Confidence: HIGH** — multiple current 2026 sources agree on 202 + poll + per-item status pattern.
+
+Submit response (HTTP 202):
+```
+{ "jobId": "uuid", "status": "queued" }
+```
+
+Status poll response (HTTP 200):
+```json
+{
+  "jobId": "uuid",
+  "status": "processing" | "completed" | "failed",
+  "summary": { "total": 500, "succeeded": 482, "failed": 18, "pending": 0 },
+  "items": [
+    { "index": 0, "passId": "...", "status": "succeeded" },
+    { "index": 3, "status": "failed", "error": "cert_expired", "retryable": false },
+    { "index": 7, "status": "failed", "error": "duplicate_external_id", "retryable": false }
+  ]
+}
+```
+
+Key behavioral rules:
+- `status: "completed"` means the job ran to end (some items may have failed); `status: "failed"` means the job process itself crashed
+- Item failures do not block other items
+- Error codes must be actionable (cert_expired, invalid_student_data, duplicate, google_api_error, etc.)
+- Idempotency: replaying the same Idempotency-Key returns the cached response without reprocessing
+
+### Progress Reporting
+
+- `summary.pending` count shows progress on each poll; no real-time push needed
+- Polling interval of 2-5 seconds is appropriate for SIS batch jobs
+- Job records persist in PostgreSQL (pg-boss table or custom jobs table) and survive server restart
+
+### Retry Semantics
+
+| Scenario | Who retries | Mechanism |
+|----------|-------------|-----------|
+| Network timeout on POST /v1/passes/bulk | SIS client | Replay with same Idempotency-Key header; server returns cached result |
+| Item-level transient failure (timeout, rate-limit) | SIS client | New batch containing only failed items from previous job |
+| Item-level permanent failure (cert expired, bad data) | Human action required | Alert and fix underlying problem; then new batch |
+| Server-side automatic item retry | Not implemented in v1.1 | Add in v1.2 if SIS reports transient failures at scale |
+
+### Dependencies on Existing Architecture
+
+- Bulk create calls `pass.service.ts` per item inside the job worker — no new signing logic
+- Multi-tenant isolation: job records carry `tenant_id`; worker resolves credentials from the existing per-tenant credential store
+- APNs push: bulk update triggers push notifications per-pass through the existing `@parse/node-apn` provider — same path as single-pass PATCH
+- Google Wallet: 409 responses on class/object re-creation are already handled idempotently in `google.signer.ts`
+
+---
+
+## Feature 2: Certificate / Credential Expiration Alerting
+
+### Table Stakes
+
+| Feature | Why Expected | Complexity | Notes |
+|---------|--------------|------------|-------|
+| 60/30/7-day alert thresholds for Apple p12 | Mandated by PROJECT.md; silent cert expiry breaks all signing for a school | Medium | Extract `notAfter` from p12 via node-forge (already a project dependency) |
+| Alert state tracking to prevent duplicate sends | Without deduplication, every cron run re-fires alerts | Low | Store last-alerted threshold per credential in DB; only alert on threshold crossing |
+| Alert for already-expired credentials | Must catch certs that expired while alerting was offline | Low | Treat `expired` as a threshold level (0 days); send if not already notified |
+| Per-tenant scoping | Each school's cert expiry is independent | Low | Cron iterates all tenants; alert record carries tenant_id and credential_id |
+| At least one outbound alert channel | System must deliver alerts somewhere | Medium | Email via SMTP is the minimum; see Differentiators for additional channels |
+
+### Differentiators
+
+| Feature | Value Proposition | Complexity | Notes |
+|---------|-------------------|------------|-------|
+| Webhook alert channel | Allows SIS to receive cert expiry alerts programmatically | Medium | POST to a per-tenant configured URL; same Idempotency-Key pattern |
+| GET /v1/credentials/status endpoint | Ops-visible health check: shows days remaining per cert per tenant | Low | Reads decrypted cert metadata; returns expiry dates without exposing private key material |
+| Slack / Teams alert channel | Ops teams live in chat; cert expiry is high-urgency | Low-Medium | Standard webhook POST with structured message template |
+| Google service account key age alerting | Google JSON keys have no built-in expiry but should be rotated | Medium | Track `uploaded_at` on credential record; alert if age exceeds configured rotation threshold (e.g. 300 days) |
+| Re-send alert daily inside 7-day window | Critical window deserves repeated nudges | Low | Not worth building until SIS operators ask for it; flag for v1.2 |
+
+### Anti-Features
+
+| Anti-Feature | Why Avoid | What to Do Instead |
+|--------------|-----------|-------------------|
+| External SSL monitoring service | Overkill for internal credential files that are not public-facing TLS certs | Parse p12 directly with node-forge which is already in the dependency tree |
+| Polling every 30 minutes | Apple certs are checked against stored DB data, not live endpoints; high frequency wastes cycles | Daily cron at a fixed UTC time is sufficient; certs do not change unless manually rotated |
+| Alert on every cron run regardless of state | Alert fatigue; SIS admins will stop reading them | Track last-notified threshold per credential; only alert on threshold crossing events |
+| Automated certificate renewal | Requires Apple Developer account access outside system scope | Alert and require a human to upload a replacement cert via the existing credential upload endpoint |
+| Separate monitoring infrastructure | Adds ops complexity | Run alerting as a pg-boss scheduled job or a Fastify startup cron — same process, no new service |
+
+### Alert Threshold Behavior
+
+**Confidence: MEDIUM** — industry convention across multiple monitoring tools; PROJECT.md mandates exact thresholds.
+
+| Threshold | Level | Action |
+|-----------|-------|--------|
+| 60 days | Informational | "Plan to renew" — first notification |
+| 30 days | Warning | "Renew soon" |
+| 7 days | Critical | "Renew immediately" |
+| 0 days / expired | Critical | "Signing broken for all passes" |
+
+Behavioral rules:
+- Each threshold fires **once per certificate per threshold level**
+- A cert at 8 days triggers the 7-day alert; it does NOT re-trigger the 30-day or 60-day alerts
+- If a cert reaches `expired` without prior alerts having fired (alerting was offline), still send the `expired` alert
+- Alert record schema: `(tenant_id, credential_type, credential_id, threshold_days, notified_at)`
+- Cron checks all credentials daily; only fires notifications when `daysRemaining <= threshold AND threshold not yet notified`
+
+### Polling Interval
+
+- **Daily cron job** (e.g. 06:00 UTC) is the standard for credential file monitoring and appropriate here
+- Apple certs are year-long; daily polling catches each threshold with ample margin
+- Implementation options: pg-boss scheduled job (preferred if pg-boss is adopted for bulk ops) or `node-cron` as a lightweight alternative
+
+### Cert Expiry Extraction — node-forge
+
+**Confidence: HIGH** — node-forge is already in the project via `apple.signer.ts`; API verified.
+
+The existing p12 decryption flow in `apple.signer.ts` already parses the PKCS#12 file. Extracting
+`notAfter` requires only a small extension of that logic:
+
+```typescript
+// node-forge is already a project dependency
+const p12Asn1 = forge.asn1.fromDer(forge.util.decode64(p12Base64));
+const p12 = forge.pkcs12.pkcs12FromAsn1(p12Asn1, password);
+const bags = p12.getBags({ bagType: forge.pki.oids.certBag });
+const cert = bags[forge.pki.oids.certBag]![0].cert!;
+const expiresAt: Date = cert.validity.notAfter; // standard JS Date
+const daysRemaining = Math.floor((expiresAt.getTime() - Date.now()) / 86_400_000);
+```
+
+No new library required.
+
+### Google Credential Considerations
+
+Google Wallet service account JSON key files **have no built-in expiry date**.
+
+- The JSON key contains a `private_key_id` field (key fingerprint) but not a creation timestamp
+- Google's own recommendation for production is: keys without expiry + managed rotation policy
+- For this system: store `uploaded_at` on the credential record at upload time; alert if age exceeds a configurable rotation threshold (default: 300 days / ~10 months)
+- This is a **policy-based** alert, not a cryptographic expiry — configure threshold per-system, not per-tenant
+
+**Confidence: LOW** for the exact Google key alert approach. Google docs confirm no built-in expiry;
+the rotation-tracking strategy is sound but the specific threshold value needs operator input.
+
+### Dependencies on Existing Architecture
+
+- Apple p12 certs are stored encrypted per-tenant — alerting reads the same credential store
+- node-forge is already available — no new library needed for expiry extraction
+- Cron scheduling: if pg-boss is adopted for bulk ops, reuse it for scheduled cert checks via `schedule()` API; otherwise `node-cron` as a lightweight addition
+- Alert delivery requires an outbound channel not currently present in the codebase — SMTP or webhook is new infrastructure
+
+---
+
+## Feature Dependencies (v1.1)
 
 ```
-Tenant CRUD API
-  |-> Per-tenant API keys (keys belong to tenants)
-  |-> Per-tenant Apple signing credentials (certs belong to tenants)
-  |-> Per-tenant Google service account (credentials belong to tenants)
-  |-> Theme system (themes belong to tenants)
-
-Theme system
-  |-> Theme-controlled field mapping (mapping is part of theme definition)
-  |-> Theme-controlled visual styling (colors/images are part of theme)
-  |-> Image handling (images referenced by themes)
-
-Per-tenant Apple signing credentials + Theme field mapping
-  |-> Apple .pkpass generation (needs both cert AND layout)
-
-Per-tenant Google service account + Theme field mapping
-  |-> Google Wallet pass generation (needs both auth AND layout)
-
-Apple .pkpass generation + Google Wallet pass generation
-  |-> Pass creation API (orchestrates both, returns dual links)
-
-Pass creation API
-  |-> Time-limited download links (generated on create)
-
-Apple device registration endpoints (callbacks)
-  |-> Pass update flow for Apple (must know which devices to push to)
-
-APNs push notification capability
-  |-> Pass update flow for Apple (push triggers device to fetch)
-
-Google Wallet API PATCH
-  |-> Pass update flow for Google (simpler, just API call)
-
-Pass update flow (both platforms)
-  |-> Pass deletion/voiding (deletion is a special update: void + notify)
-  |-> Validity extension (extension is a special update: change dates + notify)
-
-Apple device registration + Google callbacks
-  |-> Pass status tracking (installed/removed events come from callbacks)
-
-Pass status tracking
-  |-> Webhook notifications to SIS (fires on tracked state changes)
-
-Theme system + Image handling
-  |-> Automatic image processing (processes images for theme requirements)
+Bulk create                  → pass.service.ts (per-item calls — existing)
+Bulk update                  → pass.service.ts + APNs push (existing)
+Bulk delete                  → pass.service.ts (existing void path)
+Job queue (pg-boss)          → PostgreSQL (existing — no new infra)
+Idempotency key store        → PostgreSQL jobs table (new column)
+Cert alerting (cron)         → pg-boss scheduled job OR node-cron (new small dep)
+Cert expiry extraction       → node-forge (existing project dependency)
+Alert delivery               → SMTP client OR webhook HTTP call (new outbound channel)
+Google key age alerting      → uploaded_at field on credential record (new DB column)
 ```
+
+---
 
 ## MVP Recommendation
 
-### Phase 1: Foundation + Generation (must ship together)
+**Priority order for v1.1:**
 
-1. **Tenant management with credential storage** -- everything builds on this
-2. **Per-tenant API key authentication** -- gates all API access
-3. **Theme/template system with JSON definitions and validation** -- defines pass layout
-4. **Apple Wallet .pkpass generation** -- highest complexity, start here
-5. **Google Wallet pass generation** -- different paradigm, parallel workstream
-6. **Pass creation API with dual-platform orchestration** -- the core product flow
-7. **Time-limited download link generation** -- completes the create flow
+1. **Bulk create with async job queue** — highest SIS value; reuses existing create flow entirely; unblocks semester onboarding use case
+2. **Job status polling endpoint** — makes bulk create usable; trivial to build alongside job submission
+3. **Apple p12 cert expiration alerting** — operationally critical; silent expiry breaks a school silently; uses only existing libraries; low implementation cost
+4. **Bulk update** — semester/yearly data refresh or validity extension; reuses bulk create job infrastructure
+5. **Bulk delete** — end-of-year cleanup; simplest variation of bulk update
 
-### Phase 2: Lifecycle (ship shortly after Phase 1)
+**Defer to v1.2 or later:**
+- Webhook alert channel: build email first; webhook requires per-tenant config and adds complexity
+- Google service account key age alerting: policy-based, lower urgency than Apple cert cryptographic expiry
+- Automatic server-side item retry: not needed until SIS reports transient failures at scale
+- Streaming/SSE job progress: polling is sufficient for current use case
+- Re-send alerts daily inside 7-day window: useful but not urgent
 
-8. **Apple Wallet web service API (all 5+1 endpoints)** -- required for Apple pass updates
-9. **APNs push notification integration** -- makes Apple updates actually work
-10. **Google Wallet callback endpoint** -- tracks Google pass lifecycle
-11. **Pass update API (data changes)** -- both platforms, triggered by single call
-12. **Pass deletion/voiding API** -- student departures are day-one needs
-13. **Pass expiration handling** -- school year validity is fundamental
-14. **Pass status tracking** -- basic lifecycle state per pass
-
-### Defer to v1.1
-
-- **Batch operations**: Schools can call single-pass API in a loop initially. Optimize when scale demands it
-- **Validity extension workflow**: Special case of update. Build after update flow is proven
-- **Pass re-download link generation**: Edge case. Workaround: delete and recreate pass
-- **Automatic image processing**: v1.0 requires images in correct dimensions per theme docs
-
-### Defer to v1.5+
-
-- **Webhook notifications to SIS**: SIS can poll pass status endpoint initially
-- **Credential health monitoring**: Operational concern, not product-critical for launch
-- **Theme inheritance / base themes**: Start with flat themes, add inheritance when managing many schools
-- **Admin web UI**: After API contract is stable and battle-tested
-- **Pass analytics**: After raw event capture is proven
-
-### Defer to v2.0+
-
-- **Multi-language support**: Only if international school deployments demand it
-- **Theme editor with live preview**: Only after theme JSON format is stable
-- **Self-service tenant onboarding**: Only after operational processes are well-understood
+---
 
 ## Complexity Assessment Summary
 
-| Complexity | Count | Key Items |
-|------------|-------|-----------|
-| **High** | 7 | .pkpass generation (signing/packaging), dual-platform abstraction, Apple web service callbacks (5 endpoints), APNs push integration, per-tenant Apple cert management, tenant data isolation, dual-platform update propagation |
-| **Medium** | 15 | Google Wallet generation, field mapping system, download links, image handling, credential management, batch ops, webhooks, Google callbacks, API key management, pass serving endpoint, changed passes query, image processing, pass status tracking, pass creation API, theme definitions |
-| **Low** | 11 | QR embedding, expiration handling, theme-to-tenant assignment, visual styling config, error responses, API versioning, error logging endpoint, device unregistration, request validation, health check, theme validation, credential health check, theme inheritance |
+| Feature Area | Complexity | Reason |
+|-------------|------------|--------|
+| Bulk create (job submission + worker) | Medium | New job queue setup; worker reuses existing pass.service.ts |
+| Job status endpoint | Low | Simple DB read; structured response |
+| Idempotency key handling | Medium | Cache lookup + conditional response; edge cases in retry handling |
+| Input validation before enqueue | Low | Extend existing Fastify schema validation |
+| Apple cert expiry extraction | Low | 5-line addition to existing p12 parsing |
+| Alert state tracking (DB) | Low | New table with simple schema |
+| Cert alerting cron | Low | Daily job; reads credentials; evaluates thresholds |
+| Alert delivery (email/webhook) | Medium | New outbound channel; transport config; error handling |
+| Bulk update | Medium | Same as bulk create + delta semantics |
+| Bulk delete | Low | Same infrastructure; simpler item logic |
+
+---
 
 ## Sources
 
-- Apple Wallet Passes: Pass Design and Creation (developer.apple.com, fetched 2026-03-03) -- HIGH confidence
-  - Pass types: generic (used for IDs), boardingPass, coupon, eventTicket, storeCard
-  - Field structure: headerFields, primaryFields, secondaryFields, auxiliaryFields, backFields
-  - Image types: icon (29x29), logo (160x50), strip (375x98-144), thumbnail (90x90), background (180x220), footer (286x15) at 1x/2x/3x
-  - Barcode formats: QR, PDF417, Aztec, Code128
-  - Colors: backgroundColor, foregroundColor, labelColor in rgb() format
-  - Package: pass.json + manifest.json + signature + images in ZIP renamed to .pkpass
-  - Required keys: formatVersion, passTypeIdentifier, serialNumber, teamIdentifier, organizationName, description
-
-- Apple Wallet Passes: Updating a Pass (developer.apple.com, fetched 2026-03-03) -- HIGH confidence
-  - Web service API: 5 required endpoints (register, unregister, changed serials, latest pass, log)
-  - Push flow: server pushes empty payload -> device queries changed serials -> device fetches latest pass
-  - Database schema: devices (deviceLibraryId -> pushToken), passes (passTypeId+serial -> data+updateTag), registrations (device <-> pass)
-  - Update tags: opaque tokens for incremental change tracking
-  - If-Modified-Since support on pass serving endpoint for 304 responses
-  - Authentication: device sends authenticationToken from pass.json in Authorization header
-
-- Google Wallet API (training data, verified patterns) -- MEDIUM confidence
-  - Class/Object model: Class = template definition, Object = individual pass instance
-  - Generic pass type suitable for student/employee IDs
-  - REST API for CRUD on classes and objects
-  - JWT-based "Add to Google Wallet" save links with configurable expiry
-  - Automatic update propagation when objects are PATCHed via API
-  - Callback support for save/delete lifecycle events
-  - Service account authentication via Google Cloud IAM
-  - Note: Google Wallet specifics should be verified with official docs during implementation
-
-- Competitor platforms (training data) -- MEDIUM confidence
-  - PassKit, Passcreator, Wallet Passes, PassSlot -- commercial platforms in this space
-  - Common patterns: template systems, multi-tenant, REST APIs, analytics
-  - ID-focused platforms emphasize: update workflows, credential management, bulk operations
+- [How to Implement Bulk Operations in REST APIs (2026-01-27)](https://oneuptime.com/blog/post/2026-01-27-rest-api-bulk-operations/view) — MEDIUM confidence (WebSearch)
+- [How to Handle Partial Success in Bulk API Operations (2026-02-02)](https://oneuptime.com/blog/post/2026-02-02-rest-bulk-api-partial-success/view) — MEDIUM confidence (WebSearch)
+- [Batch Operations — Adidas API Guidelines](https://adidas.gitbook.io/api-guidelines/rest-api-guidelines/execution/batch-operations) — MEDIUM confidence
+- [HTTP 207 Multi-Status — evertpot.com](https://evertpot.com/http/207-multi-status) — HIGH confidence (RFC-based)
+- [pg-boss — PostgreSQL job queue for Node.js (GitHub)](https://github.com/timgit/pg-boss) — MEDIUM confidence
+- [BullMQ — Background Jobs for Node.js](https://bullmq.io/) — HIGH confidence (considered; rejected due to Redis dependency)
+- [SSL Certificate Expiration Monitoring — Checkly Docs](https://www.checklyhq.com/docs/alerting-and-retries/ssl-expiration/) — MEDIUM confidence
+- [Apple Wallet Pass Type ID Certificate Expiry — Passmeister](https://www.passmeister.com/en/b/expired_apple_wallet_pass_type_certificate) — MEDIUM confidence
+- [Apple WWDR Intermediate Certificate Expiration](https://developer.apple.com/support/expiration/) — HIGH confidence (official Apple)
+- [node-forge npm package](https://www.npmjs.com/package/node-forge) — HIGH confidence (existing project dependency)
+- [Google Cloud — Best Practices for Managing Service Account Keys](https://docs.cloud.google.com/iam/docs/best-practices-for-managing-service-account-keys) — HIGH confidence (official Google)
+- [Google Cloud — Introducing Time-Bound Key Authentication](https://cloud.google.com/blog/products/identity-security/introducing-time-bound-key-authentication-for-service-accounts) — HIGH confidence (official Google)

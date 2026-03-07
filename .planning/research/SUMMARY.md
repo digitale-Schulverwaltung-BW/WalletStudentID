@@ -1,17 +1,17 @@
 # Project Research Summary
 
 **Project:** WalletStudentID
-**Domain:** Multi-tenant wallet pass generation API (Apple Wallet + Google Wallet for student/employee IDs)
-**Researched:** 2026-03-03
-**Confidence:** MEDIUM (Apple Wallet features verified via live Apple developer docs; Google Wallet and stack versions based on training data through early 2025)
+**Domain:** Multi-tenant Apple/Google Wallet pass generation API — v1.1 milestone (bulk operations + cert expiration alerting)
+**Researched:** 2026-03-07
+**Confidence:** HIGH (stack/pitfalls code-verified; features/architecture HIGH-MEDIUM)
 
 ## Executive Summary
 
-WalletStudentID is a multi-tenant backend API that abstracts the fundamental architectural asymmetry between Apple Wallet (file-based .pkpass signing) and Google Wallet (cloud API with Class/Object model) behind a single unified interface. School Information Systems (SIS) send one API call with student data and a theme reference and receive back both an Apple download link and a Google "Add to Wallet" link. The product's primary value is hiding two completely different technical paradigms from SIS developers while enforcing strict tenant isolation so dozens of schools can coexist without any data or credential bleed.
+WalletStudentID v1.1 extends a well-built Fastify 5 / PostgreSQL / Drizzle API with two independent capabilities: bulk pass operations for semester-scale SIS onboarding, and Apple p12 certificate expiration alerting. Both features integrate cleanly into the existing architecture without requiring new infrastructure beyond two net-new npm packages. The bulk operations path is thin orchestration layered on top of the already-validated `pass.service.ts` — no new signing logic, and no new database schema for basic functionality. The cert alerting path is even simpler: a node-cron scheduler (already installed) querying an already-populated `metadata.expiresAt` JSONB field and delivering outbound alerts via nodemailer.
 
-The recommended approach is a Node.js 22 + Fastify 5 + TypeScript API with PostgreSQL (Row-Level Security for multi-tenancy) and Drizzle ORM. Apple pass generation uses `passkit-generator` — the dominant Node.js library for PKCS#7-signed .pkpass files; there is no comparable alternative in Python, Go, or Rust. Google Wallet integration uses direct REST API calls authenticated via `google-auth-library`, which is Google's intended approach since no well-maintained npm wrapper exists. Fastify's plugin architecture maps cleanly to per-tenant middleware, and PostgreSQL's RLS is purpose-built for multi-tenant isolation.
+The recommended approach keeps the stack minimal. pg-boss provides the job queue using PostgreSQL SKIP LOCKED — no Redis, no separate worker process, no new infrastructure. nodemailer handles SMTP delivery with no vendor lock-in. All other v1.1 needs — scheduling (node-cron 4.2.1), cert parsing (node-forge 1.3.3), Google auth — are already installed in the project. The architecture research is unusually strong because it was performed directly against the existing codebase, so component boundaries, file locations, and integration points are concrete rather than speculative. The four new files and three modified files are identified by name.
 
-The three dominant risks are all concentrated in Phase 1: (1) Apple pass signing chain errors that silently reject passes on devices with zero user feedback, (2) the multi-tenant credential architecture decision (per-tenant Pass Type IDs vs shared), and (3) the Google Wallet Class/Object ID naming scheme, which is permanent once any passes are issued. The Apple Wallet web service callback protocol — required for pass updates — is a Phase 2 concern but its database schema must be designed correctly in Phase 1. Building both wallet platform renderers in parallel from the start is essential to avoid the theme system becoming biased toward Apple's fixed field-position model, making Google mapping unnecessarily painful later.
+The two most dangerous failure modes are both silent: the cert-alert cron returning zero rows because PostgreSQL RLS blocks the cross-tenant query (no error, just no alerts), and duplicate alerts firing every day without threshold deduplication state. Both must be addressed from day one, not retrofitted. An additional prerequisite is upgrading node-forge to >= 1.3.2 to patch CVE-2025-12816 before any new cert-parsing code ships. Beyond those pre-conditions, both phases have clear, well-understood implementation paths with low uncertainty.
 
 ## Key Findings
 
@@ -19,220 +19,173 @@ The three dominant risks are all concentrated in Phase 1: (1) Apple pass signing
 
 See `.planning/research/STACK.md` for full alternatives considered and installation commands.
 
-The stack centers on Node.js 22 LTS because the wallet pass ecosystem's best tooling (`passkit-generator`) is Node-native and actively maintained. Fastify 5 is preferred over Express (legacy v5 still unstable) and NestJS (over-engineered for a focused API with no UI concerns). PostgreSQL 16+ with Row-Level Security is the correct database choice for multi-tenant isolation; MySQL lacks RLS and MongoDB is a poor fit for the relational credential/pass data model. Drizzle ORM generates transparent SQL (critical for debugging RLS policies) and avoids Prisma's binary engine bloat in Docker deployments.
+The v1.0 stack is validated and unchanged. V1.1 adds exactly two net-new production dependencies: `pg-boss@^10` (PostgreSQL-native job queue) and `nodemailer@^8` (SMTP delivery). All other v1.1 needs are already installed. Redis, BullMQ, and separate worker processes are explicitly excluded because the load profile (hundreds of passes per batch, daily cert checks) does not justify the operational cost.
 
 **Core technologies:**
-- **Node.js 22 LTS + TypeScript 5.5+:** Runtime and language — wallet ecosystem is Node-centric; TypeScript prevents credential-mapping bugs in multi-tenant context
-- **Fastify 5:** HTTP framework — faster than Express, built-in Ajv request validation, plugin architecture maps to multi-tenant middleware
-- **passkit-generator ~3.x:** Apple Wallet — handles PKCS#7 signing, SHA-1 manifest hashing, ZIP bundling; do not attempt to re-implement
-- **google-auth-library + REST:** Google Wallet — no dedicated npm wrapper exists; Google's intended approach is direct REST API calls authenticated via service account JWT
-- **PostgreSQL 16+ + Drizzle ORM:** Database — RLS for tenant isolation, JSONB for flexible pass/theme data, transparent SQL for debugging
-- **argon2 + nanoid:** Security — Argon2id for hashed API key storage, cryptographically secure URL-safe token generation for download links
-- **Vitest + Testcontainers:** Testing — native TypeScript/ESM support; real PostgreSQL in Docker for RLS integration tests
+- **pg-boss@^10:** job queue — PostgreSQL SKIP LOCKED, exactly-once delivery, no new infra; reuses existing DATABASE_URL
+- **nodemailer@^8:** alert email delivery — SMTP-agnostic, works with any provider, avoids vendor lock-in
+- **node-cron (existing, 4.2.1):** daily cert check scheduler — already installed; replicate the `logCleanupPlugin` pattern exactly
+- **node-forge (existing, 1.3.3):** Apple p12 cert expiry extraction — `cert.validity.notAfter` is a JS Date; JSONB round-trip converts it to a string (see Pitfall 3 below)
+- **passkit-generator (existing, 3.5.7):** Apple .pkpass generation — bulk path calls this via existing `pass.service.ts` unchanged
 
-**Version verification required before `npm init`:** passkit-generator, drizzle-orm, fastify, google-auth-library (all stated versions are from training data cutoff ~early 2025 and must be confirmed at npmjs.com).
+**Version note:** pg-boss v12 (latest, 12.14.0) requires Node >= 22.12.0. Pin to `^10` until the Docker base image Node patch version is confirmed. The API is identical between v10 and v12 for queue/worker/fetch patterns.
 
 ### Expected Features
 
-See `.planning/research/FEATURES.md` for full feature map, complexity ratings, and dependency graph.
+See `.planning/research/FEATURES.md` for full feature map, complexity ratings, and the MVP priority order.
 
-**Must have (table stakes) — Phase 1:**
-- Apple Wallet .pkpass generation (highest complexity: PKCS#7 signing, SHA-1 manifest, ZIP structure, image densities at 1x/2x/3x)
-- Google Wallet pass generation via REST API (Pass Class per theme, Pass Object per student, JWT save links)
-- Dual-platform pass creation in a single API call with partial failure handling
-- QR code embedding with externally-supplied verification URL (Apple + Google barcode field)
-- Per-tenant Apple signing credentials encrypted at rest (.p12 + WWDR cert + passphrase)
-- Per-tenant Google service account JSON encrypted at rest
-- Per-tenant API key authentication (hashed storage, scoped to one tenant)
-- JSON-based theme system with abstract field mapping to both platform formats
-- Time-limited HMAC-signed download links for .pkpass files
-- Tenant CRUD for platform operators (not self-service in v1)
+**Must have (table stakes):**
+- `POST /v1/passes/bulk` returning `202 Accepted` + jobId immediately — SIS expects a non-blocking response for large batches
+- `GET /v1/jobs/:jobId` with per-item status array and summary counts — makes the 202 actionable; required for SIS error handling
+- Per-item partial success (non-transactional) — a bad student record must not abort 499 others
+- Input validation before enqueue — catch schema errors synchronously, return 422 immediately
+- Idempotency-Key header support — SIS will retry on timeout; must not double-create passes
+- Tenant isolation on job records — job status only accessible by the creating tenant
+- Apple p12 cert alerting at 60/30/7-day thresholds — silent cert expiry is an operational catastrophe for a school
+- Alert deduplication per threshold per credential — prevents 60 identical alert emails over the warning window
 
-**Must have (table stakes) — Phase 2:**
-- All 5 Apple Wallet web service callback endpoints (device registration, unregistration, changed serials, latest pass, log) — required for any pass updates
-- APNs push notification integration (triggers device to re-fetch updated pass; use p8 auth keys, not yearly-expiring certificates)
-- Google Wallet callback endpoint (save/delete lifecycle tracking)
-- Pass update API — single call, both platforms updated transparently
-- Pass deletion/voiding — multi-step: DB mark + Apple 401 trigger + Google Object state update
-- Pass expiration handling and status tracking (created, installed, expired, revoked)
+**Should have (differentiators):**
+- Bulk update `PATCH /v1/passes/bulk` — semester data refresh and yearly validity extension use cases
+- Bulk delete `DELETE /v1/passes/bulk` — end-of-year cohort cleanup
+- Summary statistics in status response (`{ total, succeeded, failed, pending }`)
+- Per-item `retryable` flag in failure response — helps SIS triage permanent vs transient failures
+- `GET /v1/credentials/status` endpoint — ops visibility into cert expiry dates across all tenants
 
-**Should have (differentiators) — v1.1:**
-- Batch pass operations (bulk create/update for semester start/end; async job pattern)
-- Validity extension workflow (yearly renewal without student re-adding the pass)
-- Pass re-download link regeneration (edge case; workaround is delete+recreate in v1)
-
-**Defer to v1.5+:**
-- Webhook notifications to SIS (can poll status endpoint initially)
-- Credential health monitoring and expiry alerting (operational, not product-critical for launch)
-- Theme inheritance / base themes (start flat, add when managing 10+ schools)
-- Admin web UI (API-first; UI after API contract is stable and battle-tested)
-
-**Anti-features (explicitly excluded per project scope):**
-- Location/beacon functionality and NFC/tap (excluded; requires special Apple entitlements)
-- QR code verification endpoint (system embeds the URL; verification is the SIS's domain)
-- OAuth/JWT API authentication (API keys are correct for service-to-service; revisit only if human-facing UI is added)
-- Email/SMS pass delivery (SIS responsibility; return URLs via API)
-- Multi-language pass content (single language in v1; add if international deployments demand it)
+**Defer to v1.2+:**
+- Webhook alert channel (per-tenant configurable) — build email first; webhook adds config complexity
+- Google service account key age alerting — policy-based; no built-in expiry field in service account JSON; deferred
+- Automatic server-side item retry — expose `retryable` flag; let SIS resubmit a follow-up batch
+- Streaming/SSE job progress — polling every 2-5 seconds is sufficient
+- Daily re-send alerts during the 7-day critical window
 
 ### Architecture Approach
 
-See `.planning/research/ARCHITECTURE.md` for full component diagrams, data flow sequences, and TypeScript interface examples.
+See `.planning/research/ARCHITECTURE.md` for full component diagrams, data flow sequences, and file-level mapping.
 
-The architecture uses a layered design: a central Pass Service orchestrator delegates to platform-specific adapters (Apple Pass Builder, Google Wallet Client) through a common `WalletPlatformAdapter` interface, hiding the file-vs-API asymmetry from the orchestration layer. A Theme Engine resolves abstract theme JSON to platform-specific pass layouts as a pure function (no side effects, fully testable in isolation). A Credential Vault loads per-tenant Apple certificates and Google service accounts lazily with a 5-minute TTL cache, encrypting at rest. The Apple Callback Web Service lives on a dedicated, version-stable URL that is permanently baked into every pass issued.
+The v1.1 architecture adds four new files and modifies three existing ones. All new code lives in identified extension points that follow existing codebase patterns. Bulk operations delegate entirely to existing `pass.service.ts` functions — no new signing logic, no credential handling. The cert alerter queries `tenant_credentials` directly via Drizzle + raw `sql` tag for JSONB path operators, bypassing `withTenant()` to scan all tenants as a system operation (the same approach used by `logCleanupPlugin`).
 
 **Major components:**
-1. **API Gateway / Router** — API key auth, tenant resolution, rate limiting; attaches tenant context to every request; single resolution per request, propagated to all downstream queries
-2. **Pass Service (Orchestrator)** — CRUD coordination; delegates to Apple and Google adapters in parallel; handles idempotent creation via SIS-supplied `external_id`
-3. **Theme Engine** — Pure function: (theme JSON + student data) → Apple pass.json + Google PassObject; defines abstract canonical field positions that translate to both platforms
-4. **Apple Pass Builder + Signing Service** — Constructs .pkpass bundles via passkit-generator (pass.json, manifest, images, PKCS#7 signature); generates .pkpass on-demand at creation and on Apple device update requests
-5. **Google Wallet Client** — Creates/updates Pass Classes (one per tenant theme, deterministic ID) and Pass Objects (one per student, deterministic ID) via Google Wallet REST API
-6. **Credential Vault** — Encrypted per-tenant credential storage; lazy-loading with LRU cache; strict interface: `getAppleCertificate(tenantId)` and `getGoogleServiceAccount(tenantId)` only — credential ID never sourced from request body
-7. **Download Link Service** — HMAC-SHA256 signed tokens containing pass ID + expiry; validated without database lookup
-8. **Apple Callback Web Service** — Stable URL (`wallet.yourdomain.com`, no API version in path); implements Apple's 5-endpoint device registration / pass delivery protocol; integrates with APNs for push notifications
-9. **Google Callback Handler** — Receives Google Wallet save/delete lifecycle webhooks; updates pass status in database
+1. `src/services/bulk.service.ts` (new) — iterates items with bounded concurrency via p-limit, calls `createPass`/`updatePass`/`voidPass` per item, accumulates per-item results with try/catch isolation; never wraps the whole batch in a single transaction
+2. `src/routes/v1/passes-bulk.ts` (new) — validates schema (maxItems: 500 at AJV level), enqueues job via pg-boss, returns 202 + jobId; delegates status polling to a companion endpoint
+3. `src/plugins/cert-alert.ts` (new) — node-cron at 04:00 UTC daily following `logCleanupPlugin` template exactly; gets `fastify.db` and `fastify.config` injected; registers `onClose` hook to stop the task
+4. `src/services/cert-alert.service.ts` (new) — evaluates threshold windows against deduplication state, sends SMTP via nodemailer, falls back to `fastify.log.warn` if SMTP is not configured
 
-**Key architectural decisions locked in at Phase 1:**
-- Apple callback base URL on a dedicated subdomain with no versioning — this URL is embedded in every .pkpass and cannot change
-- Generate .pkpass on-demand (not cached) — avoids stale PII in storage; generation is typically <100ms
-- One Google Wallet PassClass per tenant theme using deterministic ID scheme: `{issuer_id}.{tenant_id}.{theme_id}` — never delete, only archive
-- Shared database with `tenant_id` on every table enforced at repository layer (not ad-hoc) — correct isolation for v1 scale
-- Build both Apple and Google theme renderers in parallel — designing for one first biases the abstraction
+**Untouched:** `pass.service.ts`, `apple.signer.ts`, `google.signer.ts`, `database.ts`, `schema.ts`.
 
 ### Critical Pitfalls
 
-See `.planning/research/PITFALLS.md` for full detail on 15 pitfalls with phase-specific warnings and warning signs.
+See `.planning/research/PITFALLS.md` for all 13 pitfalls with detection strategies and phase-specific warnings.
 
-1. **Apple pass signing chain errors (Critical, Phase 1)** — Passes silently fail to install on devices with "Pass could not be added" and zero server-side error feedback. The WWDR G4 intermediate certificate version, certificate chain order, and PKCS#7 signing must be exact. Prevention: use `passkit-generator` (never DIY), pin the correct WWDR cert version, add a post-generation `openssl cms -verify` step, test on physical iOS devices before launch. This is the single most common failure mode in Apple Wallet projects.
+1. **RLS blocks the cross-tenant cert-alert query (Critical)** — `withTenant()` sets `app.tenant_id` which activates RLS on `tenant_credentials`. A cross-tenant cron job that uses `withTenant()` or omits the context gets zero rows silently — not an error. Fix: use `fastify.db` directly without `withTenant()`, relying on the database role having BYPASSRLS or the admin role exemption. Write an integration test that seeds multiple tenants and asserts non-zero rows returned.
 
-2. **Pass Type ID and credential architecture (Critical, Phase 1)** — Irreversible architectural choice: per-tenant Pass Type IDs enable independent push notification targeting per school but require managing one certificate per school. Abstract the credential store from day one as `signing_config` → Pass Type ID + certificate pair, allowing future consolidation without re-issuing all passes. Per-tenant is the correct starting point per project scope.
+2. **Duplicate alert firing without deduplication (Critical)** — without tracking which threshold has already fired per credential, every daily cron run that finds a cert inside the 60-day window generates a fresh alert. Result: 60 identical emails, operators tune them out, the 7-day critical alert disappears in the noise. Fix: store `alertsSent: { d60, d30, d7 }` in `tenant_credentials.metadata` JSONB (no migration needed) or a dedicated `cert_alert_log` table from day one.
 
-3. **Google Wallet Class/Object ID scheme (Critical, Phase 1)** — IDs cannot be changed after issuance; Classes and Objects cannot be hard-deleted. Design the ID scheme before writing any Google Wallet code: `{issuer_id}.{tenant_id}.{theme_id}` for Classes, `{issuer_id}.{tenant_id}_{pass_uuid}` for Objects. Never derive IDs from student-facing identifiers (student numbers, shortcodes). Build a Class existence cache — check before create.
+3. **`metadata.expiresAt` is a string after JSONB round-trip (Critical)** — `AppleCredentialMeta.expiresAt` is typed as `Date` but PostgreSQL JSONB serialization converts it to an ISO string on read-back. String-vs-Date comparison with `<` silently evaluates to the wrong result; every credential appears non-expiring, no alerts fire. Fix: always coerce with `new Date(credential.metadata.expiresAt as string)` before any date arithmetic in the cert-alert scanner.
 
-4. **Apple Callback Protocol implemented incorrectly (Critical, Phase 2)** — Wrong HTTP status codes (200 vs 204 vs 304), missing `authenticationToken` validation, or wrong URL structure causes silent pass update failures. Students' passes never update. Prevention: implement `POST /v1/log` first (it is the only debugging channel Apple devices provide), build a conformance test suite simulating the exact device callback sequence, return exact status codes per spec.
+4. **Connection pool exhaustion under bulk load (Critical)** — `Promise.all` across 500 items destroys the max:10 pool; other tenants' requests time out. Fix: use `p-limit` with concurrency 5 in `bulk.service.ts`. The async job model (202 + poll) also eliminates HTTP client timeout failures at large batch sizes.
 
-5. **Credential security in multi-tenant context (Critical, Phase 1)** — Apple .p12 files and Google service account JSON must be encrypted at rest, loaded using only the authenticated tenant ID (never from a request body parameter), and never logged. The credential lookup chain is: API key → tenant_id (from DB) → credentials (from vault, by tenant_id). Any shortcut in this chain is a cross-tenant security incident.
-
-6. **Theme system single-format bias (Moderate, Phase 1)** — Designing the theme JSON around Apple's fixed field positions first (headerFields, primaryFields, etc.) produces an abstraction that maps poorly to Google's row-based layout model. Define a canonical abstract position set (`header`, `primary`, `secondary`, `auxiliary`, `back`) and build both platform renderers simultaneously.
+5. **node-forge CVE-2025-12816 (Pre-work)** — versions <= 1.3.1 have an ASN.1 validation bypass in the Apple p12 parsing path. Upgrade to >= 1.3.2 before writing any new cert-parsing code. Run the existing test suite against certificate parsing after upgrading.
 
 ## Implications for Roadmap
 
-Based on the combined research, the feature dependency graph and architectural constraints clearly dictate a 5-phase structure. Phases 1 and 2 contain the irreversible decisions and must be treated as the critical path.
+Both phases are independent from a code standpoint. The ordering below prioritizes user-visible value and iteration cost.
 
-### Phase 1: Foundation + Core Pass Generation
+### Phase 1: Bulk Pass Operations
 
-**Rationale:** Every subsequent feature depends on working multi-tenant infrastructure, encrypted credential storage, a dual-platform theme system, and the ability to generate both pass types. The Google Class/Object ID scheme and Apple Pass Type ID architecture are permanent decisions that must be correct before any passes are issued to students. These cannot be patched incrementally.
+**Rationale:** Highest SIS value — unblocks the semester onboarding use case that requires creating hundreds of student passes at once. Reuses existing `pass.service.ts` entirely with no new signing logic. More test surface than cert alerting, so it front-loads the uncertainty. pg-boss is the only new infrastructure and it runs on the existing PostgreSQL database.
 
-**Delivers:** A working multi-tenant API that creates Apple .pkpass files and Google Wallet passes from a single API call with time-limited download links returned in the response. Platform operators can create tenants, upload credentials, and define themes.
+**Delivers:** `POST /v1/passes/bulk` (async, 202 + jobId), `GET /v1/jobs/:jobId` (per-item results with summary), `PATCH /v1/passes/bulk`, `DELETE /v1/passes/bulk`. Full async job lifecycle via pg-boss.
 
-**Addresses features:** Tenant CRUD, per-tenant API key auth, per-tenant encrypted credential storage (Apple + Google), theme system with abstract dual-platform field mapping + validation, Apple .pkpass generation, Google Wallet pass generation, dual-platform pass creation endpoint, QR embedding, time-limited download links, idempotent creation via `external_id`.
+**Addresses:** All bulk operation table stakes from FEATURES.md — partial success, idempotency via Idempotency-Key header, tenant isolation on job records, per-item error codes, summary statistics.
 
-**Avoids pitfalls:** Apple signing chain errors (passkit-generator + WWDR cert pinning + post-generation validation), Google Class/Object ID naming (design scheme before any code), credential isolation (encrypted, tenant-scoped lookup only, never from request body), theme single-format bias (build both renderers in parallel), serial number collisions (UUID-based, never student IDs).
+**Avoids:**
+- Pool exhaustion (Pitfall 4): bounded concurrency via p-limit from the start
+- Cross-tenant mutation (Pitfall 3 in PITFALLS.md): `withTenant()` per item, explicit `eq(table.tenantId, tenantId)` in all batch queries
+- ExternalId race condition (Pitfall 9 in PITFALLS.md): `INSERT ON CONFLICT DO NOTHING` pattern throughout bulk create
+- HTTP timeout failures (Pitfall 12 in PITFALLS.md): async job model decouples HTTP response from processing time
+- APNs flood on bulk update (Pitfall 8 in PITFALLS.md): collect all successful passIds, batch push after all DB writes complete
 
-**Research flag: NEEDS RESEARCH before implementation** — verify Apple WWDR certificate current version (G4 assumed), passkit-generator current API surface and breaking changes since ~3.x, Google Wallet Generic pass type current schema and field names, Google Wallet API authentication flow and service account setup.
+**Research flag:** Standard patterns — well-documented async job + polling approach; `pass.service.ts` integration is code-verified against the existing codebase. No additional research phase needed.
 
-### Phase 2: Apple Callback Web Service + Pass Updates
+### Phase 2: Certificate Expiration Alerting
 
-**Rationale:** Without the Apple callback protocol, Apple passes are static forever after initial installation. This makes the yearly validity renewal use case impossible and makes the product far less valuable than direct Apple/Google API usage. APNs push integration depends on the device registrations database schema designed in Phase 1. This phase should follow Phase 1 closely — it completes the "living pass" requirement.
+**Rationale:** Operationally critical — silent Apple p12 cert expiry breaks pass signing for an entire school with no warning. Simpler than bulk ops (read-only DB query + outbound delivery, no DB writes to pass records). Self-contained; can be built in a single focused session after Phase 1 is complete. The `logCleanupPlugin` provides an exact template to follow.
 
-**Delivers:** Apple passes that update on student devices when data changes. Full device registration lifecycle. Push notification pipeline. Google pass updates (simpler: PATCH the Object via REST API). Pass status tracking with device installation events.
+**Delivers:** Daily cron cert-alert scheduler, SMTP email alerts at 60/30/7-day thresholds with deduplication, alert deduplication state in `tenant_credentials.metadata`, `GET /v1/credentials/status` endpoint for ops visibility, nodemailer configuration via SMTP env vars.
 
-**Addresses features:** All 5 Apple web service callback endpoints, APNs push notification integration (p8 auth keys), Google Wallet callback endpoint, pass update API (both platforms, single call), pass deletion/voiding (multi-step device-side invalidation), pass expiration handling, pass status tracking.
+**Addresses:** All cert alerting table stakes from FEATURES.md — per-tenant scoping, threshold deduplication, expired-while-offline catch, outbound email channel.
 
-**Avoids pitfalls:** Apple callback protocol silent failures (implement log endpoint first, conformance test suite, exact HTTP status codes), APNs credentials confusion (p8 auth keys not certificates, empty payload `{}`, topic matches Pass Type ID), Google JWT-only approach (must use REST API Objects — JWT-only means updates are impossible), database-only deletion (Apple 401 triggers device invalidation, Google INACTIVE state update).
+**Avoids:**
+- RLS zero-row trap (Pitfall 1 in PITFALLS.md): use `fastify.db` directly, integration test with multi-tenant seed
+- Duplicate alerts (Pitfall 2 in PITFALLS.md): deduplication record in metadata JSONB from day one
+- String/Date comparison failure (Pitfall 5 in PITFALLS.md): `new Date(metadata.expiresAt)` coercion in the scanner
+- Google credential crash (Pitfall 6 in PITFALLS.md): Apple-only alerting in v1.1; Google key age alerting deferred to v1.2
+- Multi-instance duplicate sends (Pitfall 13 in PITFALLS.md): document single-instance constraint for v1.1; add distributed DB advisory lock if horizontal scaling is needed
 
-**Research flag: NEEDS RESEARCH before implementation** — current APNs HTTP/2 API for wallet pass push notifications (p8 auth key setup, push topic format for Pass Type IDs, empty payload behavior), exact Apple web service endpoint response code requirements (200 vs 204 vs 304 per spec).
+**Uses:** node-cron (existing), node-forge (existing), nodemailer (net-new), `logCleanupPlugin` as exact template.
 
-### Phase 3: Operations + Hardening
+**Research flag:** JSONB `expiresAt` coercion and RLS bypass pattern are code-verified against the existing implementation. nodemailer integration is straightforward. No additional research phase needed.
 
-**Rationale:** Before scaling to more tenants, operational blindspots must be addressed. Apple Pass Type ID certificates expire annually; in a multi-tenant system, a single expired cert silently blocks new pass creation and push updates for that school. This phase prevents the "passes stopped working and nobody noticed for 2 weeks" scenario. These are not user-facing features but prevent catastrophic production failures.
+### Pre-work (before Phase 1)
 
-**Delivers:** Certificate expiration alerting at 60/30/7 day thresholds. Credential health API endpoint for platform operators. Structured Pino logging with `tenant_id` on every log line for multi-tenant debugging. API documentation via Swagger/OpenAPI (valuable for SIS integrators). Rate limiting per tenant.
-
-**Addresses features:** Credential health monitoring, health check endpoint, API documentation, certificate expiry metadata storage, per-tenant rate limiting.
-
-**Avoids pitfalls:** Certificate expiration blindspot (annual cert expiry hits silently without proactive monitoring), Google service account key rotation oversight.
-
-**Research flag: No research needed** — certificate date tracking and health check patterns are standard operational concerns with no domain-specific unknowns.
-
-### Phase 4: Batch + Scale Features
-
-**Rationale:** After core lifecycle is proven and operations are observable, add the differentiating features that handle real-world school workflows. Semester start means hundreds of passes created at once; year-over-year means validity extensions across entire student bodies without requiring students to re-add passes. These are "killer features" relative to raw Apple/Google API usage.
-
-**Delivers:** Batch pass operations with async processing (accept batch → return job ID → poll for completion). Validity extension without re-issuing passes (students keep the same pass year over year). Theme inheritance with JSON deep merge (base theme + per-school color/logo overrides; critical for city-wide deployments with dozens of schools). Webhook notifications to SIS on lifecycle events (install, remove, expire, error).
-
-**Addresses features:** Batch operations, validity extension workflow, theme inheritance / base themes, webhook notifications.
-
-**Avoids pitfalls:** APNs throttling on bulk pushes (implement batching with exponential backoff before APNs calls), Google Wallet API quotas on bulk Object operations (ensure Class caching is robust before bulk volume).
-
-**Research flag: NEEDS RESEARCH at planning time** — APNs rate limits for wallet pass push notification bursts, Google Wallet API quotas for bulk PassObject create/update operations.
-
-### Phase 5: Observability + v2 Groundwork
-
-**Rationale:** After batch and scale features prove the API in production, close remaining operational gaps and lay the foundation for future v2 features (admin UI, self-service onboarding). This phase is largely derisking future work rather than delivering new capabilities.
-
-**Delivers:** Pass analytics (raw event counts via API — defer visualization to v1.5+), self-service tenant onboarding API (credential upload wizard logic without a UI), pass preview/dry-run endpoint (returns structured field placement JSON without signing or creating in Google's system — valuable for theme development).
-
-**Addresses features:** Credential health monitoring (full), pass analytics API, pass generation dry-run/preview, self-service credential upload API.
-
-**Research flag: No research needed** — standard REST API patterns; domain-specific behavior already covered by previous phases.
+- Upgrade node-forge to >= 1.3.2 (CVE-2025-12816 patch); run existing test suite
+- `npm install pg-boss@^10`
+- `npm install nodemailer && npm install -D @types/nodemailer`
+- Add SMTP env vars to `src/config.ts` and `.env.example`
 
 ### Phase Ordering Rationale
 
-- **Dependency-first:** Tenants → credentials → themes → pass generation → callbacks → lifecycle → scale. Each phase unblocks the next; no phase can be started before its dependencies exist.
-- **Irreversible decisions must be Phase 1:** Google Class ID scheme, Apple Pass Type ID architecture, serial number format, Apple callback URL, and database schema for device registrations cannot be changed after any passes are distributed to students.
-- **Apple Callback Protocol is not optional for MVP:** Research explicitly flags that without it, Apple passes are permanently static after installation. The yearly validity renewal use case — core to the product's value — is impossible without it. Phase 2 must follow Phase 1 quickly.
-- **Operations before scale:** Phase 3 (cert monitoring, health) must precede Phase 4 (batch/scale) so that scaling to more tenants does not silently amplify an undetected certificate expiration.
-- **Anti-features enforce focus:** Admin UI, NFC, location features, QR verification infrastructure, and email/SMS delivery are explicitly excluded to keep the scope manageable through Phase 4.
+- Bulk ops first: higher user-visible impact, more test surface, higher iteration cost — front-load it
+- Cert alerting second: operationally critical but simpler and self-contained; the scheduler plugin can be added in a single focused session
+- The two phases are technically independent — either could be built in either order — but the priority order above maximizes SIS integration value delivered first
+- Pre-work is short (one upgrade, two installs, one config change) and should not be a separate phase; do it at the start of Phase 1
 
-### Research Flags Summary
+### Research Flags
 
-| Phase | Research Needed | Topics |
-|-------|----------------|--------|
-| Phase 1 | YES — before implementation | Apple WWDR cert current version, passkit-generator API, Google Generic pass schema, Google Wallet API auth flow, issuer account setup |
-| Phase 2 | YES — before implementation | APNs p8 auth key setup for wallet push, push topic format, Apple callback response code spec |
-| Phase 3 | No — standard patterns | Certificate date tracking, health checks are generic operational patterns |
-| Phase 4 | YES — at planning time | APNs burst push rate limits, Google Wallet API quotas for bulk Object creation |
-| Phase 5 | No — standard patterns | REST API patterns already covered; no domain-specific unknowns remaining |
+Phases with well-documented patterns (no research-phase needed):
+- **Phase 1 (Bulk ops):** Architecture is code-verified against the existing codebase. `pass.service.ts` integration patterns are confirmed. pg-boss API is stable with clear documentation. Implementation path is fully specified.
+- **Phase 2 (Cert alerting):** node-cron/logCleanupPlugin template is exact. JSONB query patterns are confirmed. nodemailer is a low-complexity integration. Threshold and deduplication logic is well-defined.
 
 ## Confidence Assessment
 
 | Area | Confidence | Notes |
 |------|------------|-------|
-| Stack | MEDIUM | Core tech choices (Node.js, Fastify, PostgreSQL, passkit-generator) are HIGH confidence — well-established in the domain. Package versions are LOW confidence — training data cutoff ~early 2025, must verify at npmjs.com before `npm init`. |
-| Features | HIGH | Apple Wallet feature set verified against live Apple developer docs (fetched 2026-03-03). Google Wallet features are MEDIUM — confirm Generic pass type support and Class/Object API field names before Phase 1 Google implementation. |
-| Architecture | MEDIUM | Layered adapter pattern and multi-tenant isolation patterns are HIGH confidence (standard SaaS patterns). Apple-specific architecture details (callback protocol, .pkpass lifecycle) and Google Wallet two-tier model are MEDIUM — training data, not live-verified in this session. |
-| Pitfalls | MEDIUM | Apple signing chain and .pkpass structure pitfalls are well-known community knowledge — HIGH confidence on their existence and prevention. Specific mitigation details (WWDR G4 cert, exact API response codes, APNs push specifics) should be verified against current Apple and Google docs before Phase 1/2 implementation. |
+| Stack | HIGH | All v1.0 libs code-verified in package.json. pg-boss and nodemailer versions confirmed on npm 2026-03-07. One uncertainty: pg-boss v10 vs v12 Node version requirement — mitigated by pinning ^10 until Dockerfile is confirmed. |
+| Features | HIGH (bulk) / MEDIUM (cert alerting) | Bulk op patterns (202 + poll + per-item) have strong multi-source agreement from 2026 sources. Cert alerting thresholds are PROJECT.md-mandated. Google key alerting approach is LOW confidence — correctly deferred to v1.2. |
+| Architecture | HIGH | Research performed directly against the existing codebase — component boundaries, file locations, RLS behavior, and JSONB query patterns are all concrete and code-verified, not speculative. |
+| Pitfalls | HIGH | All critical pitfalls are code-verified against the actual implementation. CVE-2025-12816 verified against GitHub Advisory Database. The Date/string coercion bug confirmed by reading the existing validator and credential service code. |
 
-**Overall confidence:** MEDIUM
+**Overall confidence:** HIGH
 
 ### Gaps to Address
 
-- **Package versions:** Verify passkit-generator, drizzle-orm, fastify, google-auth-library, nanoid, vitest against npmjs.com before `npm init`. Versions in STACK.md are from early 2025 training data.
-- **Apple WWDR certificate current version:** Research indicates G4 is current as of 2024. Verify at developer.apple.com/certificates before building the signing pipeline. Pinning the wrong WWDR cert version causes silent pass rejections on all devices.
-- **Google Wallet Generic pass type:** Research confirms Generic pass type is appropriate for student IDs as of 2024. Google Wallet API changes frequently — verify current schema, field names, and hexBackgroundColor format against developers.google.com/wallet before Phase 1 Google implementation.
-- **APNs push for wallet passes:** The wallet pass push mechanism (empty `{}` payload, Pass Type ID as APNs topic) differs from standard app push. Verify current APNs HTTP/2 API behavior for wallet pass push notifications before Phase 2 — this is the most likely area for API drift since 2025.
-- **Google Wallet issuer account setup:** Research assumes a Google Cloud project with Wallet API enabled and an assigned issuer ID. Verify the current project creation, API enablement, and issuer ID assignment process at developers.google.com/wallet before Phase 1 implementation begins.
-- **Physical device testing workflow:** The iOS Simulator does not fully replicate real device behavior for wallet passes (push notification handling, callback timing differ). Android emulators often lack Google Play Services. Establish a physical device testing process (at minimum one physical iOS device and one physical Android device) before Phase 1 implementation begins — this is not optional for this domain.
-- **Drizzle ORM RLS integration:** Verify that current Drizzle ORM supports executing raw SQL for PostgreSQL `SET LOCAL app.tenant_id = $1` session variable setting needed for RLS policies. This pattern works in Drizzle but should be confirmed against current documentation.
+- **pg-boss v10 vs v12:** Verify the Node 22 patch version in the Docker base image (`node:22-alpine`). If confirmed >= 22.12.0, upgrade to pg-boss ^12 for latest patches. Safe to defer — API is identical between versions.
+- **Bulk concurrency value (p-limit):** 5 concurrent items is the starting recommendation. The right number depends on `pass.service.ts` latency under real credentials with both Apple signing and Google API calls in flight. Tune during integration testing.
+- **Alert deduplication storage location:** Both `tenant_credentials.metadata` JSONB extension and a dedicated `cert_alert_log` table are viable. The JSONB approach requires no migration; the table approach is more auditable. Decide at implementation time based on whether audit trails of alert history are needed.
+- **Google service account key age alerting threshold:** A 300-day rotation reminder is a reasonable default but needs operator input before implementation. Correctly deferred to v1.2.
+- **Horizontal scaling constraint:** For v1.1, document that the cert-alert cron must run on a single instance. Distributed locking via PostgreSQL advisory lock is the correct long-term solution; implement it in v1.2 if horizontal scaling is needed.
 
 ## Sources
 
 ### Primary (HIGH confidence)
-- Apple Wallet Passes: Pass Design and Creation — developer.apple.com (fetched 2026-03-03): pass types (generic for student IDs), field structure (headerFields, primaryFields, secondaryFields, auxiliaryFields, backFields), image types and dimensions, barcode formats, .pkpass ZIP structure, required pass.json keys
-- Apple Wallet Passes: Updating a Pass — developer.apple.com (fetched 2026-03-03): web service API endpoints (all 5 required), push notification flow, device registration DB schema, authenticationToken protocol, If-Modified-Since / Last-Modified header requirements
+- Project source code: `src/services/pass.service.ts`, `src/plugins/database.ts`, `src/plugins/log-cleanup.ts`, `src/db/schema.ts`, `src/lib/encryption.ts`, `src/services/credential.service.ts`, `src/lib/validators/apple-certificate.ts` — architecture and pitfall research baseline
+- package.json — confirmed existing deps: node-cron 4.2.1, node-forge 1.3.3, fastify 5.7.4, drizzle-orm 0.45.1, vitest 4.0.18
+- GitHub Advisory Database GHSA-5gfm-wpxj-wjgq (CVE-2025-12816) — node-forge ASN.1 bypass, fixed in 1.3.2
+- Apple Developer docs — WWDR certificate expiration
+- Google Cloud IAM docs — service account key lifecycle, no built-in expiry by default
+- npm registry (2026-03-07) — pg-boss 12.14.0, nodemailer 8.0.1, @types/nodemailer 7.0.11
 
 ### Secondary (MEDIUM confidence)
-- passkit-generator GitHub (github.com/alexandercerutti/passkit-generator, training data) — Apple .pkpass generation, supported pass types, signing flow, PKCS#12 handling
-- Fastify documentation (fastify.dev, training data) — plugin architecture, Ajv validation integration, TypeScript support
-- Drizzle ORM documentation (orm.drizzle.team, training data) — schema definition, migration system, RLS raw query compatibility
-- PostgreSQL Row-Level Security (postgresql.org/docs, training data) — multi-tenant isolation pattern, `current_setting('app.tenant_id')` usage
-- Google Wallet API documentation (developers.google.com/wallet, training data, not live-verified) — Class/Object model, REST API endpoints, JWT save link format, service account authentication
-- Competitor platforms: PassKit, Passcreator, Wallet Passes, PassSlot (training data) — multi-tenant template patterns, REST API conventions, lifecycle management
+- [pg-boss GitHub](https://github.com/timgit/pg-boss) — SKIP LOCKED design, job state model, v10/v12 Node requirements
+- [oneuptime.com bulk REST API guides (2026-01-27, 2026-02-02)](https://oneuptime.com/blog/) — partial success patterns, 202 + poll pattern
+- [Adidas API Guidelines — batch operations](https://adidas.gitbook.io/api-guidelines/rest-api-guidelines/execution/batch-operations) — bulk HTTP semantics
+- [Bytebase — PostgreSQL RLS footguns](https://www.bytebase.com/blog/postgres-row-level-security-footguns/) — is_local scope behavior
+- [Better Stack — Node.js schedulers comparison](https://betterstack.com/community/guides/scaling-nodejs/best-nodejs-schedulers/)
+- [Alert deduplication — OneUptime](https://oneuptime.com/blog/post/2026-01-30-alert-deduplication/view) — threshold-based dedup patterns
 
-### Tertiary (LOW confidence, needs validation)
-- APNs for wallet pass push notifications — push topic format, p8 key authentication for wallet passes (training data only; most likely to have drifted since 2025)
-- Google Wallet Generic pass JSON schema — current field names, image dimension requirements, hexBackgroundColor format (training data; Google frequently updates API surface)
+### Tertiary (LOW confidence)
+- Google key age alerting threshold (300-day default) — inferred from Google rotation best practices; no official threshold documented; needs operator confirmation before v1.2 implementation
 
 ---
-*Research completed: 2026-03-03*
+*Research completed: 2026-03-07*
 *Ready for roadmap: yes*

@@ -1,176 +1,135 @@
 # Domain Pitfalls
 
 **Domain:** Multi-tenant wallet pass generation (Apple Wallet + Google Wallet) for student IDs
-**Researched:** 2026-03-03
-**Confidence note:** Based on training data for Apple Wallet PassKit and Google Wallet API. Web verification tools were unavailable during research. Recommend verifying certificate/API specifics against current Apple and Google documentation before implementation.
+**Milestone focus:** v1.1 — Bulk pass operations + certificate expiration alerting added to existing Fastify + PostgreSQL API
+**Researched:** 2026-03-07
+**Overall confidence:** HIGH (code-verified against actual implementation + web-confirmed)
 
 ---
 
 ## Critical Pitfalls
 
-Mistakes that cause rewrites, production failures, or security incidents.
+Mistakes that cause rewrites, security incidents, or production failures.
 
 ---
 
-### Pitfall 1: Apple Pass Signing Chain Errors
+### Pitfall 1: RLS Context Missing in the Cert-Alert Background Job
 
-**What goes wrong:** The .pkpass file is a signed ZIP archive. Apple Wallet silently rejects passes with incorrect signing. The signing chain requires three elements in exact order: your Pass Type ID certificate, your private key, and the Apple WWDR (Worldwide Developer Relations) intermediate certificate. Missing or using the wrong WWDR certificate (Apple has issued multiple versions, including G1 through G4), using an expired certificate, or incorrect ordering causes passes that download but never open in Wallet -- with zero error feedback to the user.
+**What goes wrong:** The existing `withTenant()` helper sets `app.tenant_id` via `set_config(..., TRUE)` (is_local=TRUE) inside a Drizzle transaction. When you write a cron/scheduler job that scans all tenants for expiring credentials, that job must read from `tenant_credentials` across ALL tenants — but the RLS policies on that table filter rows by `current_setting('app.tenant_id')`. If you call the background job without setting a tenant context, the query silently returns zero rows. If you set an arbitrary tenant ID to "work around" this, you introduce a tenant-data-exposure bug.
 
-**Why it happens:** Apple provides no meaningful error messages when a pass fails to open. The device simply shows "Pass could not be added" or silently fails. Developers test with self-signed or development certificates, then discover production signing works differently. The WWDR intermediate certificate has changed multiple times (G4 is current as of 2024), and old tutorials reference obsolete versions.
+**Why it happens:** The alert scanner is not a per-tenant request. Developers write it outside the normal request/response path and forget that the RLS layer blocks the query entirely — the result set is empty, not an error, so the job appears to succeed while doing nothing.
 
-**Consequences:** Passes appear to generate correctly server-side but fail silently on devices. Debugging requires examining the pass binary, the certificate chain, and testing on physical devices (Simulator behavior differs). Can block an entire launch.
-
-**Warning signs:**
-- Passes work in development/testing but fail on customer devices
-- "Pass could not be added" with no server-side error
-- Passes work on some iOS versions but not others (WWDR cert version mismatch)
-- `openssl` verification passes but Wallet still rejects
+**Consequences:** Certificate expiration goes undetected. Passes start failing (Apple signing breaks) with no operator warning. Root-cause is invisible because no exception is thrown.
 
 **Prevention:**
-- Build a signing verification step into the pass generation pipeline that validates the full chain (`openssl cms -verify`) before serving the pass
-- Pin the exact WWDR certificate version in your deployment (do NOT download dynamically from Apple)
-- Store the certificate chain as environment/secret config, not bundled in code
-- Build an automated integration test that generates a pass and validates its signature against the same verification that Apple Wallet uses
-- Test on PHYSICAL devices across at least two iOS versions before going live
+- The cert-alert job must connect using the Drizzle `db` instance (not `withTenant`) and use a DB role that has `BYPASSRLS` or `FORCE ROW LEVEL SECURITY` is not set for the admin role. Alternatively, set `app.tenant_id` to a special sentinel that the RLS policy recognizes as admin.
+- The cleanest approach for this project: do NOT use `withTenant` for the cross-tenant scan. Use the raw Drizzle `db` (which the existing `databasePlugin` registers) directly with a query that joins `tenant_credentials` and `tenants`. The database role used for the app must have `BYPASSRLS` or the RLS policy must have a `USING (true)` exception for admin operations.
+- Write an integration test: call the cert-alert scanner function without a tenant context and assert it returns rows for all seeded tenants.
 
-**Phase relevance:** Must be addressed in the first phase (core pass generation). This is the single most common failure mode in Apple Wallet projects.
+**Detection:** Alert job logs "checked N tenants, 0 credentials found" — if you have any seeded tenants with credentials, zero is the wrong answer.
+
+**Phase relevance:** Phase 1 of v1.1 (cert alerting). This must be verified before any other alerting logic is written.
 
 ---
 
-### Pitfall 2: Pass Type ID vs Team ID Confusion
+### Pitfall 2: Duplicate Alert Firing — No Deduplication Per Threshold
 
-**What goes wrong:** Apple requires a `passTypeIdentifier` (e.g., `pass.com.yourcompany.studentid`) and a `teamIdentifier` in every pass. In a multi-tenant system, the question is: one Pass Type ID per school (tenant) or one shared Pass Type ID? The certificate used to sign the pass MUST match the `passTypeIdentifier` in the pass.json. If you use per-tenant Pass Type IDs, each tenant needs its own certificate. If you use a shared Pass Type ID, all tenants share one certificate but lose the ability to have separate APNs push topics.
+**What goes wrong:** The cert-alert scheduler runs on a cron schedule (e.g., daily at 08:00). The 60/30/7 day thresholds are checked on each run. Without a deduplication record, every daily run that falls within the "60 day window" will fire the 60-day alert again — generating 60 duplicate alerts before the cert actually expires.
 
-**Why it happens:** The Apple documentation is clear in isolation but does not address multi-tenant patterns. Developers often start with a single Pass Type ID, then discover they cannot send targeted push updates (push notifications for pass updates go to a topic derived from the Pass Type ID). Alternatively, they start with per-tenant IDs and discover the operational burden of managing dozens or hundreds of Apple certificates.
+**Why it happens:** Alert logic is straightforward to write as "if daysUntilExpiry <= 60, send alert." The deduplication step (tracking which alerts have already been sent for which credential × threshold) is the missing second step that most implementations skip initially.
 
-**Consequences:** Architecture locked into a credential model that either limits push notification targeting or creates unsustainable certificate management overhead. Switching models later requires re-issuing all existing passes.
-
-**Warning signs:**
-- Uncertainty about whether to use one or many Pass Type IDs
-- Push notifications updating wrong tenants' passes
-- Certificate management becoming unmanageable at 10+ tenants
+**Consequences:** Operator alert fatigue — identical emails/Slack messages every day for 60 days. Operators learn to ignore alerts, defeating the purpose entirely. The 7-day final warning becomes invisible in the noise.
 
 **Prevention:**
-- The PROJECT.md already plans for per-school credentials -- this is the correct starting point for tenant isolation
-- Design the credential store abstractly from day one: each tenant has a `signing_config` that references a Pass Type ID + certificate pair
-- Plan the migration path to shared credentials: document what would need to change (Pass Type ID in pass.json, certificate reference, APNs topic)
-- Consider a "credential pool" architecture: tenants reference a credential set (which could be per-school, per-city, or platform-wide) rather than owning credentials directly
+- Add a `cert_alert_log` table (or a `last_alerted_at` + `last_alerted_threshold` JSONB column on `tenant_credentials.metadata`) to record which threshold was last fired for each credential.
+- Alert logic: for each credential, determine the most urgent un-fired threshold (60, 30, 7 days). Fire only if `days_until_expiry <= threshold AND last_fired_threshold < threshold` (i.e., this specific threshold has not been fired yet).
+- Reset the deduplication record when a new credential replaces the old one (platform + tenant combination gets a new credential row).
+- The `metadata` JSONB column on `tenant_credentials` already exists — you can store `{ ..., alertsSent: { d60: true, d30: false, d7: false } }` without a schema migration, but a dedicated table is cleaner and auditable.
 
-**Phase relevance:** Architecture decision needed in phase 1, but the abstraction layer that enables future credential consolidation should be designed upfront even if not implemented until later.
+**Detection:** Check how many email/notification events are in your logs for the same `credential_id` with the same threshold. More than one per threshold = dedup missing.
+
+**Phase relevance:** Phase 1 of v1.1 (cert alerting). Bake this in from the start — retrofitting dedup after complaints is embarrassing.
 
 ---
 
-### Pitfall 3: Apple Callback Protocol (Web Service API) Implemented Incorrectly
+### Pitfall 3: Bulk Job Ignores RLS — Cross-Tenant Pass Mutation
 
-**What goes wrong:** Apple Wallet devices communicate with your server through a specific REST API (the "web service" interface). The device registers for updates, requests the latest pass version, and unregisters when the pass is removed. The exact URL structure, HTTP methods, response codes, and headers are rigidly specified. Getting any of these wrong means pass updates silently stop working.
+**What goes wrong:** A bulk create/update/delete request comes in authenticated as Tenant A. The bulk handler iterates over a list of `{ externalId, studentData }` items and calls the underlying single-pass logic in a loop. If the single-pass logic uses `withTenant(db, tenantId, ...)` correctly, this is safe. But if a developer "optimizes" the bulk path by building a multi-row `INSERT ... VALUES (...)` or `UPDATE ... WHERE externalId IN (...)` without the `withTenant` wrapper, the per-transaction `set_config` is never called. The query runs without RLS and can mutate rows belonging to other tenants if `externalId` values collide across tenants.
 
-**Why it happens:** The callback protocol requires implementing five specific endpoints:
-1. `POST /v1/devices/{deviceLibraryIdentifier}/registrations/{passTypeIdentifier}/{serialNumber}` - device registration
-2. `GET /v1/devices/{deviceLibraryIdentifier}/registrations/{passTypeIdentifier}` - list updated passes
-3. `GET /v1/passes/{passTypeIdentifier}/{serialNumber}` - get latest pass
-4. `DELETE /v1/devices/{deviceLibraryIdentifier}/registrations/{passTypeIdentifier}/{serialNumber}` - unregister
-5. `POST /v1/log` - logging
+**Why it happens:** Performance optimization instinct: "calling withTenant in a loop opens a transaction per item — let me batch the inserts." The optimization is correct in spirit but must be implemented as a single transaction with the `set_config` call at the top, not without it.
 
-Each has specific authentication requirements (the `authenticationToken` from pass.json must be sent as `ApplePass {token}`), specific response codes (e.g., 200 vs 204 vs 304), and the `If-Modified-Since` / `Last-Modified` header dance for the pass delivery endpoint. Most developers implement these endpoints casually, missing edge cases.
-
-**Consequences:** Passes install fine initially but never update. When student data changes (name correction, yearly validity extension), the pass on the device remains stale. Users must manually delete and re-add the pass, which destroys the user experience.
-
-**Warning signs:**
-- Pass updates work in testing (manual download) but not via push
-- Device registrations appear in the database but updates never trigger
-- Apple's log endpoint receives errors you never see
-- The `authenticationToken` in pass.json does not match what your server expects
+**Consequences:** Tenant A's bulk delete could void passes belonging to Tenant B if they share `externalId` values (which is legitimate — two schools can both have a student with externalId "12345"). This is a critical multi-tenant isolation failure.
 
 **Prevention:**
-- Implement the log endpoint (`POST /v1/log`) FIRST -- Apple devices send error logs here, and this is your only debugging channel
-- Build a conformance test suite that simulates the exact Apple device callback sequence
-- Use the `authenticationToken` from pass.json consistently -- it must be unique per pass and stored in your database
-- Return exact HTTP status codes: 200 for success with body, 204 for success without body, 304 for not modified, 401 for auth failure
-- The `webServiceURL` in pass.json must be HTTPS and must NOT include a trailing slash
-- Store device registrations in a many-to-many table (one device can have many passes, one pass can be on many devices)
+- Any batch query must still use `withTenant(db, tenantId, ...)`. You can batch N inserts inside a single transaction, but the `set_config` must happen first.
+- The existing unique index `idx_passes_tenant_external` on `(tenant_id, external_id)` is a safety net at the DB level, but it protects against insertion collisions, not against incorrect UPDATE/DELETE WHERE clauses that omit `tenant_id`.
+- Code review rule: every query touching `passes`, `tenant_credentials`, `api_keys`, or `themes` must include an explicit `eq(table.tenantId, tenantId)` WHERE clause even inside `withTenant`, because RLS is a defense-in-depth measure, not the first line of defense.
+- Integration test: call the bulk endpoint as Tenant A with an `externalId` that also exists for Tenant B. Verify Tenant B's record is unaffected.
 
-**Phase relevance:** Must be implemented in the pass update phase (likely phase 2). Design the database schema for device registrations in phase 1.
+**Detection:** Missing `eq(passes.tenantId, tenantId)` in a bulk query. Static analysis / code review catches this faster than tests.
+
+**Phase relevance:** Phase 1 of v1.1 (bulk operations). Architectural constraint — must enforce before any bulk endpoint ships.
 
 ---
 
-### Pitfall 4: Google Wallet Class vs Object Model Misunderstood
+### Pitfall 4: Connection Pool Exhaustion Under Bulk Load
 
-**What goes wrong:** Google Wallet uses a two-level model: a "Class" defines the template/layout, and "Objects" are individual pass instances. Developers either create one Class per pass (wasting resources and hitting quota limits) or one Class for everything (losing the ability to customize per-school). The Class ID and Object ID must be globally unique within your issuer account, and once created, Classes and Objects cannot be deleted -- only archived.
+**What goes wrong:** The current pool is configured at `max: 10` connections. A bulk request for 500 passes that calls `withTenant` (which opens a transaction per item) in a tight `Promise.all(items.map(...))` will attempt to hold up to 500 concurrent transactions, immediately exhausting all 10 pool connections. Remaining concurrent requests queue against the pool and eventually timeout. Fastify's request timeout fires; the caller gets 503 errors. The in-flight transactions may leave orphaned locks.
 
-**Why it happens:** The Class/Object distinction does not map intuitively to most developers' mental models. Apple Wallet has no equivalent concept (each .pkpass is self-contained). Developers coming from Apple first often treat Google Wallet as "just generate a different format" and miss the state management implications.
+**Why it happens:** `Promise.allSettled` / `Promise.all` with a large array and no concurrency control is the natural first implementation of "process all items." It works fine in unit tests against in-memory mocks but destroys the pool in staging.
 
-**Consequences:**
-- Creating too many Classes hits Google's rate limits and quota
-- Using too few Classes means all schools share visual layout and cannot be independently updated
-- IDs that are not globally unique cause silent overwrites of other tenants' passes
-- Attempting to "delete and recreate" a pass fails because Google does not support hard deletion
-
-**Warning signs:**
-- Google API returning 409 Conflict errors
-- Pass layouts unexpectedly changing across tenants
-- Quota exceeded errors during normal operation
-- Attempting DELETE calls and getting 404 or 405 responses
+**Consequences:** All in-flight API requests (not just the bulk one) fail for the duration of pool exhaustion. Other tenants' pass creation requests time out. Docker health check may fail causing a container restart.
 
 **Prevention:**
-- Map one Google Wallet Class per school theme (not per pass, not per school). This aligns with the project's theme system
-- Use a deterministic ID scheme: `{issuer_id}.{tenant_id}.{theme_id}` for Classes, `{issuer_id}.{tenant_id}.{pass_id}` for Objects
-- Build a Class cache: check if a Class exists before creating, update if it does
-- Never attempt to delete Classes or Objects -- use state field to mark as inactive/expired
-- Design the ID scheme before writing any Google Wallet code; changing IDs later is impossible without re-issuing all passes
+- Process bulk items with bounded concurrency: a semaphore or a chunk-based approach (e.g., process 5 items at a time). Libraries: `p-limit` (install once, reuse everywhere in the bulk service).
+- Design the bulk API as fire-and-forget: accept the batch, return a `jobId`, process asynchronously. This decouples the HTTP response from the processing time and avoids holding open HTTP connections.
+- Add a per-bulk-request concurrency limit in the route handler (e.g., reject if a batch > 1000 items).
+- Consider increasing `max` pool connections, but the right fix is bounded concurrency — more connections just shifts the problem to PostgreSQL's process limit.
 
-**Phase relevance:** Architecture decision required in phase 1. The ID naming scheme is foundational and cannot be changed later.
+**Detection:** `postgres.js` timeout errors, `ECONNRESET` from the db pool, or `Error: Connection pool exhausted` in logs during bulk operations.
+
+**Phase relevance:** Phase 1 of v1.1 (bulk operations). Must decide on async job vs synchronous bounded concurrency before writing any bulk service code.
 
 ---
 
-### Pitfall 5: Credential Security in Multi-Tenant Systems
+### Pitfall 5: Apple p12 Certificate Expiry Date: node-forge Returns a JavaScript Date (Not a String)
 
-**What goes wrong:** Each tenant has Apple certificates (.p12 files with private keys) and Google service account JSON files. These are the most sensitive assets in the system. Common failures: storing credentials in the database as plaintext blobs, including credentials in application logs, exposing credentials through API responses, or failing to isolate credentials between tenants so that a bug in tenant A's flow could use tenant B's signing certificate.
+**What goes wrong:** `signingCert.validity.notAfter` in node-forge is a JavaScript `Date` object constructed by node-forge's internal `asn1.utcTimeToDate` parser. This `Date` is already UTC. However, when this date is stored in the `tenant_credentials.metadata` JSONB column (`metadata: { ..., expiresAt: certMeta.expiresAt }`) and then read back via Drizzle, the JSON serialization/deserialization converts it to an ISO string. When the cert-alert scanner reads `metadata.expiresAt`, it gets back a `string`, not a `Date`. Code that does `new Date(metadata.expiresAt) < someThreshold` works correctly, but code that uses `metadata.expiresAt < someThreshold` compares a string to a Date — which silently evaluates incorrectly in JavaScript.
 
-**Why it happens:** The path of least resistance is storing credential files in a database blob or filesystem directory. During development, credentials are often passed around as files. The multi-tenant dimension adds complexity: you need to load the right credential for the right tenant on every request, and any confusion in this lookup is a security incident.
+**Why it happens:** JSONB round-trip through Drizzle returns a plain JS object. Dates inside JSONB are strings after the round-trip. The TypeScript type `AppleCredentialMeta.expiresAt: Date` is technically wrong after JSONB serialization — the runtime type is `string`. TypeScript does not catch this.
 
-**Consequences:** Leaked signing credentials allow an attacker to forge passes that appear to come from a legitimate school. Leaked Google service account keys allow full access to that school's Google Wallet integration. Cross-tenant credential confusion means passes signed with the wrong school's identity.
-
-**Warning signs:**
-- Credentials stored in database without encryption
-- Credential file paths appearing in error logs
-- No test verifying tenant isolation of credentials
-- Loading credentials from disk on every request (performance and security)
+**Consequences:** The cert-alert scanner reads `expiresAt` expecting a `Date`, compares it directly (via `<` operator) to a computed Date threshold, and gets `NaN`/`false` because string-vs-Date comparison is not what the code expects. Every credential appears non-expiring. No alerts fire.
 
 **Prevention:**
-- Encrypt credentials at rest using a key management approach (even a simple envelope encryption with a master key is better than plaintext)
-- Load and cache credentials per-tenant at startup or first use, never per-request from disk
-- The credential lookup must use the tenant ID from the authenticated API key, NEVER from request body parameters (a tenant could send another tenant's ID)
-- Add an integration test that verifies: tenant A's API key cannot generate a pass with tenant B's credentials
-- Consider a dedicated credential service/module with a strict interface: `getAppleCertificate(tenantId)` and `getGoogleServiceAccount(tenantId)` -- no other access pattern allowed
-- Log credential usage (which tenant, which operation) but NEVER log credential content
-- Apple .p12 files contain private keys -- store the passphrase separately from the .p12 file
+- In the cert-alert scanner, always coerce: `const expiresAt = new Date(credential.metadata.expiresAt as string)` before any date arithmetic.
+- Fix the TypeScript type: `AppleCredentialMeta.expiresAt` should be typed as `string` (ISO 8601) in the metadata interface, since that is what comes back from JSONB. Use `Date` only within the validator function where it is a real `Date`.
+- Add a unit test specifically for the scanner's date parsing: seed a `metadata.expiresAt` as a JSON string, run the scanner logic, assert the alert threshold is computed correctly.
+- The existing `validateAppleP12` already returns `expiresAt` as a real `Date`. The bug only appears downstream when reading back from the database.
 
-**Phase relevance:** Must be addressed in the multi-tenant foundation phase (phase 1). Retrofitting security around credentials is significantly harder than building it in.
+**Detection:** Cert-alert scanner returns 0 alerts for credentials that are clearly near expiry. Adding a `console.log(typeof metadata.expiresAt)` will show `"string"`, not `"object"`.
+
+**Phase relevance:** Phase 1 of v1.1 (cert alerting). The existing upload path stores `expiresAt` correctly (node-forge Date → JSON string in JSONB). The scanner must parse it back.
 
 ---
 
-### Pitfall 6: .pkpass File Structure Errors
+### Pitfall 6: Google Service Account Keys Do Not Have a Fixed Expiry (But Org Policy Can Change This)
 
-**What goes wrong:** A .pkpass file is a ZIP archive with a specific structure. The `pass.json` file must be at the root of the ZIP (not in a subdirectory). The `manifest.json` must contain SHA-1 hashes of every file in the archive. The `signature` file must sign the manifest. Images must be at specific names (`icon.png`, `icon@2x.png`, `icon@3x.png`, `logo.png`, `strip.png`, etc.) and follow specific size constraints. Getting any of this wrong results in silent rejection.
+**What goes wrong:** A developer implementing cert-alert logic for Google credentials tries to replicate the Apple pattern: read `expiresAt` from metadata, compute days until expiry, alert at thresholds. But Google service account JSON keys have no `expiry_date` field in the JSON itself. By default they never expire. The Google Wallet credential validator (`validateGoogleServiceAccount`) extracts `clientEmail` and `projectId` but no expiry. The alert scanner then fails with a null/undefined `expiresAt` and either crashes or silently skips Google credentials.
 
-**Why it happens:** ZIP libraries in different languages handle directory structure differently. Some add a root directory by default. Image naming and sizing requirements differ between pass styles (generic, boardingPass, storeCard, etc.). The manifest hash must be SHA-1 (not SHA-256), which is counterintuitive given SHA-1's deprecation elsewhere.
+**Why it happens:** Google introduced optional key expiry (via organization policy `constraints/iam.serviceAccountKeyExpiryHours`) in 2023, but this is an org-level setting, not present in the key JSON itself. The key JSON file contains no `expiry` field. Without org policy enforcement, keys never expire.
 
-**Consequences:** Passes fail to install on devices with no meaningful error. The failure mode is identical to signing failures, making debugging doubly difficult.
-
-**Warning signs:**
-- Passes work on some devices/OS versions but not others
-- Adding a new image field breaks existing passes
-- Manifest generation code manually listing files instead of enumerating the archive
-- Using a ZIP library without verifying the internal path structure
+**Consequences:** Two failure modes: (1) the scanner crashes when trying to parse `undefined` as a date for Google credentials, breaking the alert run for all tenants; (2) the scanner skips Google credentials silently, missing the category entirely.
 
 **Prevention:**
-- Build the .pkpass generation as a deterministic pipeline: create temp directory, write pass.json, copy images with exact names, generate manifest by hashing every file, sign manifest, ZIP with no root directory
-- Validate the manifest against the actual ZIP contents as a post-generation step
-- Pin image dimensions in the theme system: the theme JSON should specify which image slots to use and enforce size constraints before generation
-- Use the `generic` pass style for student IDs -- it is the most flexible and maps well to ID cards
-- Write a unit test that unpacks a generated .pkpass, verifies the ZIP structure, validates manifest hashes, and checks that pass.json conforms to Apple's schema
+- Do NOT attempt to read `expiresAt` from Google credential metadata — it does not exist in the default case.
+- For Google credentials, the alert strategy must be different: alert on **key age** (how long since the credential was uploaded/created), not expiry. A 90-day or 180-day key rotation reminder is a reasonable substitute.
+- Store `createdAt` for Google credentials (the `tenant_credentials.createdAt` column already exists). The scanner can alert if `createdAt` is older than a configurable threshold (e.g., "this Google key is 180 days old — consider rotating").
+- Document this distinction clearly in the alert message: Apple alerts say "certificate expires in N days," Google alerts say "service account key is N days old — rotate proactively."
+- Confirm at credential upload time whether org policy expiry is set: the dry-run auth check (`auth.getAccessToken()`) only validates current access, not the key's configured expiry.
 
-**Phase relevance:** Core phase 1 implementation. Build the generation pipeline with validation from the start.
+**Detection:** Scanner code that does `if (!metadata.expiresAt) return` silently skips Google — add an explicit test asserting Google credentials produce a rotation-age alert, not an expiry alert.
+
+**Phase relevance:** Phase 1 of v1.1 (cert alerting). Must be designed upfront — the alerting model differs per platform.
 
 ---
 
@@ -178,106 +137,74 @@ Each has specific authentication requirements (the `authenticationToken` from pa
 
 ---
 
-### Pitfall 7: Push Notification Complexity for Pass Updates
+### Pitfall 7: Bulk Job Result Reporting — Partial Failure Ambiguity
 
-**What goes wrong:** When student data changes, the backend must notify Apple devices to re-fetch the pass. This requires sending an APNs (Apple Push Notification service) push to each registered device. The push uses a different certificate or key than pass signing (APNs auth key or APNs certificate), the push topic must match the Pass Type ID, and the push payload is intentionally empty (just a signal to the device to call your web service). Developers often conflate pass signing credentials with push credentials, use the wrong push topic, or send a non-empty payload.
+**What goes wrong:** A bulk create request for 200 passes results in 190 successes, 8 credential failures (Apple cert expired for one tenant — impossible if validated on upload, but possible if cert expired between upload and bulk job), and 2 duplicate external IDs. The API returns `HTTP 200` with a summary `{ succeeded: 190, failed: 10 }`. The caller (SIS) interprets `200` as success and moves on. The 10 failed passes are never retried and the affected students have no passes.
 
-**Why it happens:** Apple's push notification system for passes is distinct from the regular APNs used for app notifications, yet uses the same infrastructure. The documentation for pass push notifications is separate from the main APNs docs. The push payload being empty (literally `{}`) is surprising and poorly documented.
+**Why it happens:** Bulk APIs with partial failure are genuinely hard to model. HTTP semantics don't have a "207 Multi-Status" standard for all frameworks (it's used in WebDAV). Developers default to 200 with a summary because it's simple, but callers need per-item result data to take action.
 
 **Prevention:**
-- Use APNs auth keys (p8 files) instead of APNs certificates for push -- they do not expire (unlike certificates which expire yearly) and one key works across all Pass Type IDs
-- Store the APNs push token from device registration, NOT the pass serial number, as the push target
-- Send an empty JSON object `{}` as the push body
-- Implement exponential backoff and handle APNs feedback for removed devices
-- Consider batching push notifications: when a school updates many students at once, throttle APNs calls
+- Return per-item results in the response: `{ results: [{ externalId, status: 'success'|'failed', error?: { code, message } }] }`.
+- Use HTTP 207 Multi-Status if the client can handle it, or a flat 200 with a `hasErrors: boolean` field that callers can check programmatically without parsing the full results array.
+- The existing single-pass API already returns `apple_error` and `google_error` per pass — extend this pattern to the bulk response.
+- If the job is async (fire-and-forget), the per-item results must be queryable via a status endpoint using the `jobId`.
 
-**Phase relevance:** Phase 2 (pass updates). Must have the device registration database schema from phase 1.
+**Phase relevance:** Phase 1 of v1.1 (bulk operations). API contract design decision before implementation.
 
 ---
 
-### Pitfall 8: Google Wallet JWT Signing vs REST API Confusion
+### Pitfall 8: Bulk Update Triggers N APNs Push Calls Simultaneously
 
-**What goes wrong:** Google Wallet supports two integration methods: (1) JWT-based "Save to Google Wallet" links where you sign a JWT containing the pass data, and (2) REST API where you create the Class/Object server-side and generate a thin JWT link. Developers often mix these approaches inconsistently, or build entirely on JWT-only (which means pass state only exists in the JWT, not on Google's servers, making updates impossible).
+**What goes wrong:** The existing `updatePass` fires APNs push as fire-and-forget for each pass update. A bulk update of 300 passes for one tenant fires 300 simultaneous APNs connections from `@parse/node-apn`. The APNs Provider object maintained per-tenant in `apns.service.ts` was designed for occasional per-pass pushes, not 300 concurrent pushes. APNs rate limits the connection; some pushes time out silently; device updates are missed.
 
-**Why it happens:** Google's documentation presents both approaches. The JWT-only method is simpler for one-off passes but does not support server-initiated updates. For a student ID system that needs to push updates (name changes, yearly renewals), the REST API method is required.
+**Why it happens:** Fire-and-forget feels correct for single-pass updates (non-blocking, low volume). For bulk updates, the same pattern multiplies the side effect by the batch size.
+
+**Consequences:** Silent push failures. Devices don't update. Students see stale data on their pass. No error is surfaced to the caller.
 
 **Prevention:**
-- Use the REST API approach: create Classes and Objects via the API, then generate a JWT link pointing to the existing Object ID
-- Store the Google Wallet Object ID in your database alongside the pass record
-- When pass data changes, update the Object via REST API -- the pass on the user's device updates automatically (no push notification needed, unlike Apple)
-- The JWT for the "Add to Google Wallet" link should reference the Object ID, not contain all the pass data
-- Note: Google Wallet updates are eventually consistent (can take minutes to propagate to devices)
+- Batch APNs pushes after bulk DB updates: collect all `passId`s that updated successfully, then queue a single APNs batch job rather than N individual push calls.
+- `@parse/node-apn` supports sending to multiple tokens from one Provider connection — use this instead of calling `sendPassUpdatesToAllDevices` once per pass.
+- Rate-limit APNs calls: APNs allows 300 concurrent streams per HTTP/2 connection. Do not exceed this.
+- For bulk Google updates, `walletPatch` is also called fire-and-forget per pass — same problem applies. Consider a Google update queue that drains at a controlled rate.
 
-**Phase relevance:** Architecture decision in phase 1. Must choose REST API approach from the start.
+**Phase relevance:** Phase 1 of v1.1 (bulk operations). The APNs push path must be redesigned for batch before bulk update ships.
 
 ---
 
-### Pitfall 9: Time-Limited Download Links That Break
+### Pitfall 9: Bulk Create Race Condition on `externalId` Uniqueness
 
-**What goes wrong:** The project requires time-limited download links. Common implementation mistakes: using predictable tokens (sequential IDs, simple base64 of pass ID), not handling the case where a link expires but the user bookmarked it, or signing URLs with a key that rotates and invalidates all outstanding links.
+**What goes wrong:** Two bulk create requests from the same tenant arrive concurrently (e.g., a retry from the SIS). Both requests include `externalId: "STU-12345"`. The existing single-pass idempotency check (read → check existence → insert) is a check-then-act pattern — not atomic. Both requests read "not found," both proceed to insert, and one fails with a unique constraint violation on `idx_passes_tenant_external`. The error surfaces as an unhandled DB exception rather than the expected idempotency 200 response.
 
-**Why it happens:** URL signing is deceptively simple in concept but has many edge cases. The "time-limited" requirement interacts with the user experience: a school management system generates links and potentially emails them to students. If the link expires before the student opens their email, they get a broken link with no recovery path.
+**Why it happens:** The existing single-pass flow works in practice because single-pass requests are rarely retried simultaneously. Bulk flows, especially with client-side retry logic after a timeout, make concurrent identical requests much more likely.
+
+**Consequences:** The duplicate bulk request throws a 500 (unhandled Drizzle unique constraint error) rather than returning the existing pass record. SIS marks the entire batch as failed and retries the whole thing, causing further duplicates.
 
 **Prevention:**
-- Use cryptographically random tokens (UUID v4 or similar), not derived from pass data
-- Store link metadata in the database: token, pass ID, created_at, expires_at, used_at
-- Provide a clear error page when a link expires, with instructions for the school to generate a new one
-- Consider a "refresh" mechanism: if an expired link is accessed, the school management system can be notified via webhook to generate a new link
-- Set expiration to hours (not minutes) for initial distribution, with the understanding that the pass itself is what matters, not the link
-- Apple and Google links are separate: generate one of each, return both in the API response
+- Use `INSERT ... ON CONFLICT (tenant_id, external_id) DO NOTHING RETURNING *` (Drizzle: `.onConflictDoNothing()`) for bulk inserts instead of the check-then-insert pattern.
+- After the insert, query any `externalId` values that were NOT returned (conflict = already exists) and build the idempotency response from the existing rows.
+- This is already the correct pattern for bulk upserts — the single-pass check-then-insert is adequate for single-item requests but must not be used in the bulk path.
 
-**Phase relevance:** Phase 1 implementation detail. Simple but must be designed correctly from the start.
+**Detection:** `UNIQUE_VIOLATION` errors in logs when running concurrent bulk create requests with overlapping `externalId` sets.
+
+**Phase relevance:** Phase 1 of v1.1 (bulk operations). Use `onConflictDoNothing` from the start.
 
 ---
 
-### Pitfall 10: Theme System That Cannot Map to Both Wallet Formats
+### Pitfall 10: node-forge CVE-2025-12816 — Upgrade Required Before Cert Parsing Expands
 
-**What goes wrong:** Apple Wallet and Google Wallet have fundamentally different layout models. Apple uses predefined pass styles (generic, boardingPass, etc.) with fixed field positions (headerFields, primaryFields, secondaryFields, auxiliaryFields, backFields). Google Wallet uses a more flexible but different template system with rows and sections. A theme JSON designed around one format cannot easily map to the other.
+**What goes wrong:** node-forge versions <= 1.3.1 have a critical ASN.1 validation bypass vulnerability (CVE-2025-12816). An attacker who can supply a crafted p12 file (e.g., through the credential upload endpoint) may bypass signature verification in the `validateAppleP12` path. The cert parser would accept a malformed p12 as valid, store it, and later fail at signing time — or worse, accept a forged certificate identity.
 
-**Why it happens:** Developers design the theme system around whichever wallet format they implement first, then discover the other format has incompatible layout constraints. Apple's field positions are fixed (you cannot reorder headerFields and primaryFields), while Google's layout is more flexible but has its own constraints.
+**Why it happens:** The flaw is in `asn1.validate` — when optional ASN.1 elements fail validation, the parser does not advance correctly, causing subsequent elements to be validated against incorrect data. This desynchronizes the schema validator from the actual data, enabling semantic bypass.
 
-**Prevention:**
-- Design the theme JSON as an abstract definition: "this field goes in position X with style Y" -- then have per-format renderers that map abstract positions to Apple/Google specific positions
-- Define a canonical set of positions: `header`, `primary`, `secondary`, `auxiliary`, `back` -- these map naturally to Apple's model and can be translated to Google's rows
-- Keep image specifications abstract in the theme: `logo`, `strip`, `thumbnail` -- with per-format image processing (Apple requires specific pixel dimensions, Google uses different aspect ratios)
-- Build both renderers in parallel from the start, not sequentially -- designing for one format first will bias the abstraction
-
-**Phase relevance:** Phase 1 architecture. The theme abstraction is foundational and directly affects how both wallet formats are generated.
-
----
-
-### Pitfall 11: Certificate Expiration and Rotation
-
-**What goes wrong:** Apple Pass Type ID certificates expire after one year. When a certificate expires, you can still use existing passes (they continue to work in Wallet), but you cannot sign new passes or push updates. In a multi-tenant system with dozens of schools, tracking certificate expiration across all tenants is an operational nightmare.
-
-**Why it happens:** Certificate expiration is easy to forget in development and staging. Production certificates are set up once and work for a year. The expiration hits without warning unless you build monitoring.
+**Consequences:** For this project: an adversary who can upload a credential (i.e., has admin access to the tenant credential endpoint) could bypass the certificate validation checks in `validateAppleP12` and store a malformed credential. The practical exploit surface is limited by the fact that credential upload requires existing authenticated admin access, but the vulnerability is rated critical.
 
 **Prevention:**
-- Store certificate expiration date in the tenant configuration and check it on every signing operation
-- Build an alerting mechanism: warn at 60 days, 30 days, and 7 days before expiration
-- Expose a health/status API endpoint that returns the certificate status for all tenants
-- Document the certificate renewal process as an operational runbook
-- When a certificate is renewed, existing passes continue to work -- you do NOT need to re-sign existing passes (they are verified at install time, not on every display)
-- For Google service accounts, keys can be rotated without a fixed expiration, but plan for key rotation anyway
+- Upgrade node-forge to >= 1.3.2 (patch released). The v1.1 milestone is the correct time to do this, before bulk pass processing (which invokes the same signing paths for many passes) ships.
+- After upgrading, run the full test suite against the certificate parsing paths. The fix changes validator behavior; ensure `validateAppleP12` still correctly rejects expired and malformed certs.
 
-**Phase relevance:** Operational concern to design for in phase 1 (store expiry metadata), implement monitoring in a later phase.
+**Detection:** `npm audit` will flag `node-forge < 1.3.2` with GHSA-5gfm-wpxj-wjgq.
 
----
-
-### Pitfall 12: Pass Serial Number and Identifier Collisions
-
-**What goes wrong:** Every Apple pass needs a unique `serialNumber` combined with `passTypeIdentifier`. Every Google pass needs a globally unique Object ID. In a multi-tenant system, if two schools happen to have a student with ID "12345" and the serial number is derived from the student ID without tenant scoping, you get collisions that overwrite passes or cause cryptic errors.
-
-**Why it happens:** Developers use "obvious" identifiers (student number, database row ID) as serial numbers without considering multi-tenant uniqueness requirements.
-
-**Prevention:**
-- Generate serial numbers as `{tenant_id}_{pass_uuid}` or use UUIDs directly
-- Never use student-facing identifiers (student number, shortcode) as serial numbers
-- For Google Wallet, prepend the issuer ID: `{issuer_id}.{tenant_id}_{pass_uuid}`
-- Add a unique constraint in the database on `(tenant_id, serial_number)` as a safety net
-- The serial number is visible in pass.json but not displayed to users, so aesthetics do not matter
-
-**Phase relevance:** Phase 1 database schema design. Trivial to get right upfront, extremely painful to change later.
+**Phase relevance:** Pre-work for v1.1. Upgrade before writing any new cert-parsing code.
 
 ---
 
@@ -285,73 +212,76 @@ Each has specific authentication requirements (the `authenticationToken` from pa
 
 ---
 
-### Pitfall 13: Apple Pass Image DPI and Size Requirements
+### Pitfall 11: Alert Email/Notification Not Associated with Specific Pass Type ID
 
-**What goes wrong:** Apple requires images at 1x, 2x, and 3x resolutions with specific naming (`icon.png`, `icon@2x.png`, `icon@3x.png`). If images are missing or wrong size, passes may display incorrectly or fail to install on certain devices. The `strip` image is particularly tricky -- its display depends on the pass style and iOS version.
+**What goes wrong:** The cert-alert fires an email saying "A certificate is expiring in 30 days." The operator has 20 tenants, each with one or more Apple credentials. The alert does not include `tenantId`, `tenant.name`, `tenant.slug`, `passTypeId`, or `expiresAt`. The operator cannot tell which school's cert to renew.
 
 **Prevention:**
-- Define exact pixel dimensions per image slot in the theme system
-- Validate image dimensions before including in the .pkpass
-- Generate 1x/2x/3x from a high-resolution source image using server-side image processing
-- For student ID passes using the `generic` style: focus on `logo` (for the school logo) and `thumbnail` (for the student photo, if applicable)
-- The icon is required (Wallet uses it in notifications and the pass list)
+- Include in every alert: tenant slug, tenant contact email, passTypeId (from `metadata.passTypeId`), commonName (from `metadata.commonName`), expiresAt (exact date, human-readable), and a link to the credential management page if one exists.
+- Log the full alert payload (without encrypted credential data) so operators can audit which alerts fired.
 
-**Phase relevance:** Phase 1 pass generation. Include image validation in the pipeline.
+**Phase relevance:** Phase 1 of v1.1 (cert alerting). Alert message design.
 
 ---
 
-### Pitfall 14: Testing Without Physical Devices
+### Pitfall 12: Bulk Endpoint Request Timeout — HTTP Client Times Out Before Job Completes
 
-**What goes wrong:** The iOS Simulator can add passes but does not fully replicate real device behavior (push notifications, callback timing, visual rendering differences). Android emulators often lack Google Play Services, making Google Wallet testing impossible.
+**What goes wrong:** A bulk create of 500 passes takes 45 seconds (5 Apple signings + 5 Google API calls per batch of 5 = 10 external calls per chunk × 10 chunks = 100 external calls, ~4.5 seconds each at 450ms per pass). The SIS HTTP client has a 30-second timeout. The connection drops; the SIS retries; a second in-flight bulk job starts.
+
+**Why it happens:** Synchronous bulk processing is inherently slow because each pass requires 2 external API calls (Apple signing is CPU + crypto; Google is an HTTP round-trip). There is no safe timeout value that accommodates large batches.
 
 **Prevention:**
-- Maintain at least one physical iOS device and one physical Android device for integration testing
-- Use Apple's PassKit validation tool (`signpass` from the Apple developer resources) for structural validation
-- For Google Wallet, use the "test" issuer mode before going to production
-- Build a local test harness that validates .pkpass structure without needing a device for unit tests
-- Real device testing is mandatory before each release; do not rely solely on automated tests
+- Design bulk as async from the start: `POST /v1/passes/bulk` returns `{ jobId, status: 'queued' }` immediately (< 100ms). The client polls `GET /v1/passes/bulk/:jobId` for status.
+- This eliminates the timeout problem and allows large batches without HTTP connection limits.
+- If synchronous is required for v1.1 simplicity, cap bulk at 50 items and document the limit explicitly.
 
-**Phase relevance:** All phases. Set up the test device workflow before phase 1 implementation begins.
+**Phase relevance:** Phase 1 of v1.1 (bulk operations). API design decision — async vs synchronous.
 
 ---
 
-### Pitfall 15: Ignoring Pass Deletion and Revocation
+### Pitfall 13: Cert-Alert Cron Runs on Every Horizontal Instance
 
-**What goes wrong:** When a student leaves a school or a pass should be invalidated, simply deleting the database record is insufficient. The pass remains on the user's device. For Apple, you must push an update that the device will fetch, and then your server returns a 401 (causing the device to show the pass as "expired" or display an error). For Google, you update the Object state to `EXPIRED` or `INACTIVE`. Developers often implement deletion as a database operation only.
+**What goes wrong:** The API is deployed as a Docker container. If horizontal scaling is ever used (multiple container instances), every instance runs its own cron scheduler. The cert-alert job fires simultaneously from all instances, sending N duplicate alerts (one per instance) for each expiring certificate.
+
+**Why it happens:** In-process cron schedulers (e.g., `node-cron`, `fastify-cron`) are per-process. Without distributed locking, all processes fire independently.
 
 **Prevention:**
-- Pass deletion is a multi-step workflow: mark as deleted in database, push update to Apple devices, update Google Object state, then optionally purge the database record after a retention period
-- For Apple: when the device requests the pass after deletion, return 401 Unauthorized -- this causes the device to invalidate the pass
-- For Google: PATCH the Object with `state: "EXPIRED"` or `state: "INACTIVE"`
-- Keep a soft-delete record for a retention period to handle late-arriving device registrations or sync delays
-- Expose deletion status in the API response so the calling SIS knows whether device-side invalidation succeeded
+- Use a database-backed distributed lock (a `SELECT ... FOR UPDATE SKIP LOCKED` advisory lock or a `cron_locks` table) to ensure only one instance runs the cert-alert job at a time.
+- Alternatively, if the deployment is single-instance (one Docker container) for v1.1, document this constraint and add a note to the operations runbook: "Do not scale cert-alert instances without adding distributed locking."
+- The deduplication record from Pitfall 2 provides a second layer of protection — even if two instances fire, they will both see the same alert-sent record after the first one commits.
 
-**Phase relevance:** Phase 2 or 3 (pass lifecycle management). Design the soft-delete schema in phase 1.
+**Phase relevance:** Phase 1 of v1.1 (cert alerting). Address if horizontal scaling is planned; document the constraint if not.
 
 ---
 
-## Phase-Specific Warnings
+## Phase-Specific Warnings (v1.1)
 
 | Phase Topic | Likely Pitfall | Mitigation |
 |-------------|---------------|------------|
-| Core pass generation (Phase 1) | Signing chain errors, .pkpass structure | Build validation pipeline that checks pass before serving; test on physical devices |
-| Multi-tenant foundation (Phase 1) | Credential isolation, ID collisions | Strict tenant-scoped credential lookup; UUID-based serial numbers; tenant isolation tests |
-| Theme system (Phase 1) | Single-format bias in theme abstraction | Design abstract theme model and build both Apple/Google renderers in parallel |
-| Apple callback protocol (Phase 2) | Silent failures in web service endpoints | Implement log endpoint first; build conformance test suite |
-| Push notifications (Phase 2) | Wrong credentials/topic for APNs, empty payload | Use APNs auth keys (p8); verify topic matches Pass Type ID; empty payload `{}` |
-| Google Wallet updates (Phase 2) | JWT-only approach blocking updates | Use REST API from day one; store Object IDs |
-| Pass deletion/revocation (Phase 2-3) | Database-only deletion leaving passes on devices | Multi-step deletion workflow; Apple 401 response; Google state update |
-| Certificate rotation (Operations) | Expired certificates blocking new pass creation | Store expiry metadata; build monitoring and alerting; document renewal runbook |
-| Download links (Phase 1) | Predictable tokens, ungraceful expiration | Cryptographic tokens; clear error pages; reasonable expiration window |
-| Scale to many tenants (Phase 3+) | Certificate management overhead | Abstract credential store supporting per-tenant and shared models |
+| Cert-alert cron job | RLS blocks cross-tenant query (zero rows returned) | Use db directly without withTenant; verify admin role bypasses RLS |
+| Cert-alert thresholds | Duplicate alerts firing daily at each threshold | Deduplication record per credential × threshold in metadata or separate table |
+| Apple expiresAt in metadata | JSONB round-trip converts Date to string; comparison fails silently | Always coerce `new Date(metadata.expiresAt)` before arithmetic |
+| Google credential alerting | No expiry field in service account JSON — scanner crashes or skips silently | Alert on key age (createdAt) not expiry; separate alert message |
+| Bulk create | Check-then-insert race condition on concurrent retries | Use `INSERT ON CONFLICT DO NOTHING`; read back existing rows for idempotency response |
+| Bulk update | N simultaneous APNs pushes overwhelm connection; Google walletPatch flood | Collect pass IDs, batch push after all DB updates complete |
+| Bulk async processing | Promise.all without concurrency control exhausts pool (max: 10) | Use p-limit or chunk processing; consider async job model |
+| Bulk endpoint timeout | 500-item synchronous bulk takes > 30s; SIS retries and duplicates | Async job pattern (return jobId, poll for status) or hard cap at 50 items |
+| node-forge CVE | CVE-2025-12816 affects cert parsing in versions <= 1.3.1 | Upgrade to >= 1.3.2 before v1.1 cert code ships |
+| Horizontal deployment | Per-process cron fires cert alerts from every container instance | Distributed lock (db advisory lock) or single-instance constraint |
+| Bulk tenant isolation | Batch query without withTenant bypasses RLS; cross-tenant mutation | Every batch query must include eq(table.tenantId, tenantId) and withTenant wrapper |
 
 ---
 
 ## Sources
 
-- Apple Developer Documentation: Wallet Passes (developer.apple.com/documentation/walletpasses) -- MEDIUM confidence (based on training data, not verified against current docs)
-- Apple Developer Documentation: PassKit Web Service Reference -- MEDIUM confidence
-- Google Wallet API Documentation (developers.google.com/wallet) -- MEDIUM confidence (based on training data, not verified against current docs)
-- General domain knowledge from wallet pass generation ecosystem -- MEDIUM confidence
-
-**Note:** Web research tools were unavailable during this research session. All findings are based on training data knowledge of Apple PassKit and Google Wallet APIs. Recommend verifying critical implementation details (especially certificate chain requirements, WWDR certificate version, and Google Wallet API specifics) against current official documentation before implementation.
+- Project source code: `src/plugins/database.ts` — `withTenant` with `set_config('app.tenant_id', ..., TRUE)` (is_local=TRUE, transaction-scoped) — HIGH confidence
+- Project source code: `src/db/schema.ts` — RLS-protected tables, unique indexes, JSONB metadata column — HIGH confidence
+- Project source code: `src/services/credential.service.ts` — `AppleCredentialMeta.expiresAt: Date` stored as JSONB — HIGH confidence
+- Project source code: `src/lib/validators/apple-certificate.ts` — node-forge `validity.notAfter` extraction — HIGH confidence
+- Project source code: `src/services/pass.service.ts` — fire-and-forget APNs/Google per pass; `withTenant` wrapper pattern — HIGH confidence
+- GitHub Advisory Database: [GHSA-5gfm-wpxj-wjgq (CVE-2025-12816)](https://github.com/advisories/GHSA-5gfm-wpxj-wjgq) — node-forge ASN.1 bypass, fixed in 1.3.2 — HIGH confidence
+- Google Cloud IAM Docs: [Create and delete service account keys](https://docs.cloud.google.com/iam/docs/keys-create-delete) — keys do not expire by default — HIGH confidence
+- Google Cloud Blog: [Introducing time-bound key authentication for service accounts](https://cloud.google.com/blog/products/identity-security/introducing-time-bound-key-authentication-for-service-accounts) — org policy optional expiry — MEDIUM confidence
+- [PostgreSQL RLS footguns — Bytebase](https://www.bytebase.com/blog/postgres-row-level-security-footguns/) — superuser bypass, is_local vs session scope — MEDIUM confidence
+- [Alert deduplication — OneUptime](https://oneuptime.com/blog/post/2026-01-30-alert-deduplication/view) — threshold-based dedup patterns — MEDIUM confidence
+- node-forge npm: [https://www.npmjs.com/package/node-forge](https://www.npmjs.com/package/node-forge) — `validity.notAfter` is a JavaScript Date — HIGH confidence (confirmed via code review of existing implementation)

@@ -1,472 +1,372 @@
 # Architecture Patterns
 
-**Domain:** Multi-tenant wallet pass generation (Apple Wallet + Google Wallet) for student IDs
-**Researched:** 2026-03-03
-**Overall Confidence:** MEDIUM (based on training data; unable to verify against live Apple/Google docs in this session)
+**Domain:** Multi-tenant wallet pass generation — v1.1 bulk operations + cert expiration alerting
+**Researched:** 2026-03-07
+**Scope:** Integration architecture for new components into the existing v1.0 Fastify 5 / PostgreSQL / Drizzle API
 
-## Recommended Architecture
+---
 
-A layered backend API with clear separation between tenant management, pass generation (Apple vs Google), credential storage, callback handling, and download link management. The system is structured around the fundamental asymmetry between Apple and Google's wallet architectures: Apple requires server-side pass file construction and signing (.pkpass), while Google requires API calls to Google's servers to create pass classes and objects.
+## Context: What v1.0 Already Provides
+
+The existing codebase is well-structured. Before designing new components, note what already exists and must be preserved:
+
+| Existing component | Location | v1.1 impact |
+|---|---|---|
+| `pass.service.ts` — `createPass`, `updatePass`, `voidPass` | `src/services/pass.service.ts` | Bulk ops delegate to these unchanged |
+| `credential.service.ts` — `getCredentialStatus`, upload, activate | `src/services/credential.service.ts` | Cert alerting reads `metadata.expiresAt` from here |
+| `withTenant(db, tenantId, cb)` — RLS context | `src/plugins/database.ts` | All bulk DB writes must use this |
+| `decryptFromDb(record)` — AES-256-GCM decrypt | `src/lib/encryption.ts` | Not used by cert alerting (metadata.expiresAt is unencrypted) |
+| `logCleanupPlugin` — node-cron pattern | `src/plugins/log-cleanup.ts` | Template for cert-check scheduler |
+| `tenantAuth` plugin — API key → tenantId | `src/plugins/tenant-auth.ts` | Bulk routes use same auth |
+| `adminAuthPlugin` — platform admin key | `src/plugins/admin-auth.ts` | Cert alerting scheduler uses server-internal db access |
+| RLS via `set_config('app.tenant_id', ...)` | `withTenant` wrapper | Bulk ops must set tenant context per-item |
+
+**Key constraint from the code:** `apple` credential `metadata.expiresAt` is stored as a plain Date in the JSONB `metadata` column (see `credential.service.ts` line 84–88). It is NOT encrypted. The cert alerting scheduler can query it directly without decryption.
+
+---
+
+## Recommended Architecture for v1.1
+
+### Overview
 
 ```
-                    School Management Systems (SIS)
-                              |
-                         [API Gateway]
-                     API Key Auth + Tenant Resolution
-                              |
-                    +--------------------+
-                    |    Pass Service    |
-                    | (Orchestration)    |
-                    +--------------------+
-                     /        |         \
-            +--------+  +---------+  +------------+
-            | Apple  |  | Google  |  | Theme      |
-            | Pass   |  | Wallet  |  | Engine     |
-            | Builder|  | Client  |  | (JSON->    |
-            | (.pkpass)|  | (API)  |  |  layout)   |
-            +--------+  +---------+  +------------+
-                 |            |             |
-            +--------+  +---------+        |
-            | Signing|  | Google  |        |
-            | Service|  | Wallet  |        |
-            | (certs)|  | API     |        |
-            +--------+  +---------+        |
-                 \           |            /
-                  +----------+-----------+
-                  |    Credential Vault   |
-                  | (per-tenant certs &   |
-                  |  service accounts)    |
-                  +-----------------------+
-                              |
-                  +-----------------------+
-                  |      Database         |
-                  | Tenants, Passes,      |
-                  | Devices, Themes       |
-                  +-----------------------+
-                              |
-              +---------------+----------------+
-              |                                |
-     +------------------+           +-------------------+
-     | Apple Callback   |           | Google Callback   |
-     | Web Service      |           | Webhook Handler   |
-     | (device reg,     |           | (pass state       |
-     |  serial lookup,  |           |  updates)         |
-     |  push updates)   |           |                   |
-     +------------------+           +-------------------+
+                    SIS (caller)
+                        |
+              POST /v1/passes/bulk
+              PATCH /v1/passes/bulk
+              DELETE /v1/passes/bulk
+                        |
+              [Bulk Route Handler]        (new: src/routes/v1/passes-bulk.ts)
+              tenantAuth + input validate
+                        |
+              [Bulk Service]              (new: src/services/bulk.service.ts)
+              splits items, calls pass.service per item,
+              accumulates results
+                        |
+              [pass.service.ts]           (existing, unchanged)
+              createPass / updatePass / voidPass
+                        |
+              [PostgreSQL / RLS]          (existing, unchanged)
+
+
+                  [Cert Alerting Scheduler]   (new: src/plugins/cert-alert.ts)
+                  node-cron daily at 04:00
+                        |
+                  SELECT all active Apple credentials
+                  WHERE metadata->>'expiresAt' is within threshold
+                        |
+                  [Alert Delivery]            (new: src/services/cert-alert.service.ts)
+                  POST to CERT_ALERT_WEBHOOK_URL (configurable)
+                  with tenant info + cert metadata
 ```
 
 ### Component Boundaries
 
 | Component | Responsibility | Communicates With |
-|-----------|---------------|-------------------|
-| **API Gateway / Router** | Authentication (API key validation), tenant resolution, request routing, rate limiting | All inbound HTTP -> Pass Service |
-| **Pass Service (Orchestrator)** | CRUD operations on passes; coordinates theme resolution, pass building, download link creation; handles update/delete lifecycle | Theme Engine, Apple Pass Builder, Google Wallet Client, Database, Download Link Service |
-| **Apple Pass Builder** | Constructs .pkpass bundles (manifest, pass.json, images, signature) | Signing Service, Theme Engine, Credential Vault |
-| **Google Wallet Client** | Creates/updates/disables pass classes and pass objects via Google Wallet REST API | Google Wallet API (external), Credential Vault |
-| **Theme Engine** | Resolves theme JSON to platform-specific pass layouts; maps student data fields to pass fields; resolves images | Pass Service (provides student data + theme ref) |
-| **Signing Service** | Loads Apple certificates per-tenant; signs .pkpass manifests; handles certificate lifecycle | Credential Vault, Apple Pass Builder |
-| **Credential Vault** | Stores and retrieves per-tenant Apple certificates (PEM/P12) and Google service account JSON; encryption at rest | All services needing credentials |
-| **Download Link Service** | Generates time-limited signed URLs for .pkpass file download; validates/expires links | Pass Service, Object Storage (for .pkpass files) |
-| **Apple Callback Web Service** | Implements Apple's required web service endpoints (device registration, pass delivery, serial number listing, log collection) | Database (device registry, pass lookup), APNs (push notifications) |
-| **Google Callback Handler** | Receives Google Wallet webhook notifications for pass save/delete events | Database (pass state updates) |
-| **Database** | Stores tenants, passes, device registrations, themes metadata, download links | All services |
-| **Object Storage** | Stores generated .pkpass files and theme image assets | Apple Pass Builder (writes), Download Link Service (reads) |
+|---|---|---|
+| `passes-bulk.ts` (new route) | Accept bulk array, validate schema, call bulk.service, return summary response | `bulk.service.ts`, `tenantAuth` plugin |
+| `bulk.service.ts` (new service) | Iterate items sequentially or with bounded concurrency; call existing `createPass` / `updatePass` / `voidPass`; accumulate per-item success/error into result array | `pass.service.ts` (existing) |
+| `cert-alert.ts` (new plugin) | node-cron scheduler, registered in `app.ts`; fires daily; queries credentials; calls cert-alert.service | `cert-alert.service.ts`, `fastify.db`, `fastify.config` |
+| `cert-alert.service.ts` (new service) | Given a list of expiring credentials (with tenant context), send alert notification (webhook POST or console.warn fallback); idempotent per run | External webhook URL or log output |
 
 ### Data Flow
 
-#### Pass Creation Flow (Primary Flow)
+#### Bulk Create Flow
 
 ```
-1. SIS -> POST /api/v1/passes
-   Body: { student data, theme_id }
-   Header: X-API-Key: <school-api-key>
+POST /v1/passes/bulk
+Body: { passes: [ { theme_id, external_id, student, ...images }, ... ] }
+Max items: 500 (recommended limit — enforce at schema level)
 
-2. API Gateway:
-   - Validate API key -> resolve tenant_id
-   - Attach tenant context to request
+1. Bulk route handler validates array shape with Fastify JSON Schema
+2. bulk.service receives array + tenantId + config
+3. For each item in array:
+   a. Call createPass(db, config, item, tenantId) — existing function
+   b. Capture result (success) or caught error (failure)
+   c. Append to results array: { external_id, status: 'ok'|'error', ... }
+4. Return 200 with:
+   {
+     total: N,
+     succeeded: M,
+     failed: K,
+     results: [ { external_id, status, id?, apple_pass_url?, google_save_url?, error? }, ... ]
+   }
 
-3. Pass Service:
-   a. Validate student data against schema
-   b. Resolve theme (tenant_id + theme_id -> theme JSON)
-   c. Store pass record in DB (status: "generating")
-   d. Generate pass_serial (UUID)
-
-4. Fork: Apple + Google generation (can be parallel)
-
-   4a. Apple Pass Builder:
-       i.   Load theme -> map fields to pass.json structure
-       ii.  Download/resolve images from theme image URLs
-       iii. Build pass.json with student data
-       iv.  Create manifest.json (SHA1 hashes of all files)
-       v.   Load tenant Apple certificate from Credential Vault
-       vi.  Sign manifest -> signature file (PKCS#7 detached)
-       vii. Package into .pkpass (ZIP with specific structure)
-       viii.Store .pkpass in Object Storage
-       ix.  Generate time-limited download URL
-
-   4b. Google Wallet Client:
-       i.   Load Google service account from Credential Vault
-       ii.  Create/update PassClass if needed (defines shared layout)
-       iii. Create PassObject (student-specific data)
-       iv.  Generate "Add to Google Wallet" JWT/URL
-       (Note: Google does NOT use file downloads; it uses signed JWTs
-        that link to Google's servers)
-
-5. Pass Service:
-   a. Update DB record (status: "active", store both URLs)
-   b. Return response with:
-      - apple_download_url (time-limited link to .pkpass)
-      - google_wallet_url (Add to Google Wallet link)
-      - pass_id, serial, expiry info
+Concurrency model: process items with bounded parallelism (e.g., p-limit at 5)
+because each item calls both apple.signer and google.signer (external I/O).
+Sequential is safer for initial implementation — revisit if throughput is needed.
 ```
 
-#### Apple Callback Flow (Device Registration + Updates)
-
-Apple Wallet requires a **web service** at a URL embedded in every pass. This is one of the most architecturally significant requirements. The base URL is set in the pass.json `webServiceURL` field.
+#### Bulk Update Flow
 
 ```
-Required Apple Web Service Endpoints:
-  POST   /v1/devices/{deviceLibraryIdentifier}/registrations/{passTypeIdentifier}/{serialNumber}
-  DELETE /v1/devices/{deviceLibraryIdentifier}/registrations/{passTypeIdentifier}/{serialNumber}
-  GET    /v1/devices/{deviceLibraryIdentifier}/registrations/{passTypeIdentifier}
-  GET    /v1/passes/{passTypeIdentifier}/{serialNumber}
-  POST   /v1/log
-
-Flow when a student adds a pass to Apple Wallet:
-1. Wallet app calls POST .../registrations/... with device token
-2. Server stores device registration (device_id <-> pass_serial)
-3. When pass data changes (SIS calls update API):
-   a. Pass Service rebuilds .pkpass with new data
-   b. Pass Service sends push notification via APNs to registered devices
-   c. Wallet app receives push -> calls GET .../registrations/...
-      to check for updated serials (using If-Modified-Since)
-   d. Wallet app calls GET .../passes/.../serial to download updated .pkpass
+PATCH /v1/passes/bulk
+Body: { passes: [ { id, student }, ... ] }
+Same pattern: call updatePass per item, accumulate results.
+Note: updatePass already fires APNs and Google walletPatch fire-and-forget internally.
+Bulk caller does not change this — fire-and-forget side effects remain per-item.
 ```
 
-**Critical architectural implication:** The Apple callback web service URL must be publicly accessible and stable. Every pass ever issued contains this URL. Changing it invalidates all outstanding passes. This URL should be on a dedicated, version-stable path.
-
-#### Google Wallet Update Flow
+#### Bulk Delete (Void) Flow
 
 ```
-Google Wallet updates are simpler — server-initiated:
-1. SIS calls PUT /api/v1/passes/{id}
-2. Pass Service updates DB
-3. Google Wallet Client calls Google Wallet API to PATCH the PassObject
-4. Google automatically pushes update to user's device
-   (No callback protocol needed for updates — Google handles delivery)
-
-Google Wallet callbacks (optional):
-- Google can send webhook notifications when users save or delete passes
-- Used for tracking, not for triggering updates
+DELETE /v1/passes/bulk
+Body: { ids: [ uuid, ... ] }
+Call voidPass per item. voidPass is idempotent (already-voided returns early).
 ```
 
-#### Pass Deletion Flow
+#### Cert Expiration Check Flow
 
 ```
-1. SIS -> DELETE /api/v1/passes/{id}
+Daily at 04:00 (node-cron, same pattern as log-cleanup plugin):
 
-2. Pass Service:
-   a. Mark pass as "revoked" in DB
-   b. Apple: Send push notification -> device fetches update ->
-      server returns 401 (auth token removed) causing pass to show as "unavailable"
-      OR: rebuild pass with voided appearance
-   c. Google: Call Google Wallet API to update PassObject state to "inactive"/"expired"
-   d. Delete .pkpass from Object Storage
-   e. Invalidate any active download links
+1. Query tenant_credentials WHERE:
+   - platform = 'apple'
+   - status = 'active'
+   - (metadata->>'expiresAt')::timestamptz <= NOW() + INTERVAL '60 days'
+
+   Use raw SQL or Drizzle sql`` tag — Drizzle does not have native JSONB path operators.
+
+2. For each matching credential row:
+   - Compute days_until_expiry = floor((expiresAt - now) / 86400000)
+   - Determine threshold bucket: 60, 30, or 7 days
+   - Only alert if days_until_expiry is within the CURRENT threshold window
+     (to avoid alerting every day once past 60-day mark)
+     Strategy: alert when days_until_expiry crosses INTO a threshold window
+     Implementation: alert when days_until_expiry <= threshold AND > previous_threshold
+     Thresholds (descending): 60, 30, 7
+     So: alert at [54–60], [24–30], [0–7] — or simpler: alert on any day within window
+
+3. Send alert via webhook POST to CERT_ALERT_WEBHOOK_URL
+   Payload: { tenant_id, tenant_name, credential_id, platform: 'apple',
+              expires_at, days_until_expiry, common_name, pass_type_id }
+
+4. If CERT_ALERT_WEBHOOK_URL is not configured, fall back to fastify.log.warn
+
+5. No alert state stored in DB (stateless approach)
+   Consequence: alerting fires every day the cron runs while cert is in window
+   Recommendation: accept this — admins get daily reminders, not a bad property
+   Alternative (if alert fatigue is a concern): add an alert_sent_at column —
+   but adds schema complexity for v1.1; defer until proven needed
 ```
+
+### RLS Interaction for Bulk Operations
+
+The `withTenant` wrapper sets `app.tenant_id` per transaction, activating PostgreSQL RLS policies. In bulk operations:
+
+- Each call to `createPass` / `updatePass` / `voidPass` already calls `withTenant` internally.
+- The bulk service does NOT need a wrapping transaction — individual per-item transactions are correct.
+- Do NOT wrap all items in a single transaction: a failure on item 50 must not roll back items 1–49.
+- The bulk route receives `tenantId` from `request.tenantId` (set by `tenantAuth`). Pass it to each per-item call.
+
+### Credential Metadata Access for Cert Alerting
+
+The cert alerting scheduler accesses credentials WITHOUT going through `withTenant` because:
+1. It is a system-level operation running outside any HTTP request.
+2. It needs to scan ALL tenants, not a single tenant.
+3. The `tenant_credentials.metadata` column is unencrypted JSONB — `expiresAt` is stored in plain text.
+4. The `encryptedData` column is never touched by the alerter.
+
+This means the scheduler uses `fastify.db` directly (not `withTenant`), querying across all tenants. This is consistent with how `logCleanupPlugin` accesses `deviceLogs` directly without tenant scoping.
+
+```
+// Alerter query pattern (Drizzle + raw sql for JSONB path):
+const expiringCreds = await fastify.db
+  .select({ ...credFields, tenantName: tenants.name, tenantEmail: tenants.contactEmail })
+  .from(tenantCredentials)
+  .innerJoin(tenants, eq(tenantCredentials.tenantId, tenants.id))
+  .where(and(
+    eq(tenantCredentials.platform, 'apple'),
+    eq(tenantCredentials.status, 'active'),
+    sql`(metadata->>'expiresAt')::timestamptz <= now() + interval '60 days'`,
+  ));
+```
+
+**Google credentials have no expiration date** — Google service account keys do not expire unless manually revoked. Cert alerting is Apple-only in v1.1.
+
+---
+
+## New Components: File Locations
+
+```
+src/
+  routes/
+    v1/
+      passes-bulk.ts           (new) — bulk route handler plugin
+  services/
+    bulk.service.ts            (new) — per-item orchestration
+    cert-alert.service.ts      (new) — alert delivery (webhook / log)
+  plugins/
+    cert-alert.ts              (new) — node-cron scheduler plugin
+```
+
+**Modified files:**
+```
+src/app.ts                     — register certAlertPlugin (one line)
+src/config.ts                  — add CERT_ALERT_WEBHOOK_URL (optional env var)
+src/routes/v1/passes-bulk.ts   — register in app.ts alongside passRoutesPlugin
+```
+
+**Untouched files:**
+```
+src/services/pass.service.ts   — no changes needed
+src/services/credential.service.ts  — no changes needed
+src/lib/signers/apple.signer.ts     — no changes needed
+src/lib/signers/google.signer.ts    — no changes needed
+src/plugins/database.ts        — no changes needed
+src/db/schema.ts               — no schema changes needed for v1.1
+```
+
+---
 
 ## Patterns to Follow
 
-### Pattern 1: Platform Adapter Pattern
+### Pattern 1: Reuse Existing Service Functions Unchanged
 
-**What:** Abstract Apple and Google wallet operations behind a common interface, with platform-specific adapters.
-**When:** Every pass operation (create, update, delete) needs platform-specific logic.
-**Why:** The two platforms have fundamentally different models (file-based vs API-based), but the orchestration layer should not care.
+**What:** Bulk operations are thin orchestration wrappers around `createPass`, `updatePass`, `voidPass` — not reimplementations.
+**Why:** The existing functions handle idempotency checks, credential loading, decryption, signer calls, APNs push, and DB writes. Rewriting this logic in a bulk context introduces divergence and bugs.
+**Implementation:** `bulk.service.ts` iterates items and calls the existing functions with try/catch per item.
 
 ```typescript
-// Common interface
-interface WalletPlatformAdapter {
-  createPass(passData: PassRecord, theme: ResolvedTheme, credentials: TenantCredentials): Promise<PlatformPassResult>;
-  updatePass(passData: PassRecord, theme: ResolvedTheme, credentials: TenantCredentials): Promise<PlatformPassResult>;
-  deletePass(passData: PassRecord, credentials: TenantCredentials): Promise<void>;
-}
-
-// Apple adapter builds .pkpass files
-class AppleWalletAdapter implements WalletPlatformAdapter {
-  async createPass(passData, theme, credentials): Promise<PlatformPassResult> {
-    const passJson = this.themeEngine.buildApplePassJson(passData, theme);
-    const pkpass = await this.pkpassBuilder.build(passJson, theme.images, credentials.appleCert);
-    const url = await this.storage.store(pkpass);
-    const downloadUrl = await this.downloadLinks.create(url, { expiresIn: '24h' });
-    return { type: 'apple', downloadUrl };
-  }
-}
-
-// Google adapter calls Google Wallet API
-class GoogleWalletAdapter implements WalletPlatformAdapter {
-  async createPass(passData, theme, credentials): Promise<PlatformPassResult> {
-    const client = this.getAuthedClient(credentials.googleServiceAccount);
-    await this.ensurePassClass(client, theme, credentials);
-    const passObject = this.themeEngine.buildGooglePassObject(passData, theme);
-    await client.createPassObject(passObject);
-    const saveUrl = this.buildSaveUrl(passObject, credentials);
-    return { type: 'google', saveUrl };
+// Correct pattern
+for (const item of items) {
+  try {
+    const result = await createPass(db, config, item, tenantId);
+    results.push({ external_id: item.externalId, status: 'ok', ...result });
+  } catch (err) {
+    results.push({ external_id: item.externalId, status: 'error', error: extractError(err) });
   }
 }
 ```
 
-### Pattern 2: Tenant Context Propagation
+### Pattern 2: Cert Alerter as a Fastify Plugin (node-cron)
 
-**What:** Resolve tenant from API key once at the gateway, then propagate tenant context through all layers without re-querying.
-**When:** Every API request.
-**Why:** Tenant isolation is a security boundary. Propagating context ensures every database query, credential lookup, and theme resolution is scoped.
-
-```typescript
-// Middleware resolves tenant from API key
-async function tenantMiddleware(req, res, next) {
-  const apiKey = req.headers['x-api-key'];
-  const tenant = await tenantService.resolveByApiKey(apiKey);
-  if (!tenant) return res.status(401).json({ error: 'Invalid API key' });
-  req.tenant = tenant; // Propagate
-  next();
-}
-
-// All downstream queries are tenant-scoped
-class PassRepository {
-  async findById(tenantId: string, passId: string): Promise<Pass | null> {
-    return db.passes.findOne({ id: passId, tenantId }); // Always scoped
-  }
-}
-```
-
-### Pattern 3: Credential Isolation with Lazy Loading
-
-**What:** Load tenant credentials on-demand, cache briefly in memory, never persist decrypted credentials beyond request scope.
-**When:** Building/signing passes requires certificates and service accounts.
-**Why:** Credentials are the most sensitive data in the system. They must be encrypted at rest and have minimal exposure in memory.
+**What:** Follow the `logCleanupPlugin` pattern exactly — a `fastify-plugin` wrapping a `node-cron` task, registered in `app.ts`, with `onClose` hook to stop the task.
+**Why:** Consistent with the existing codebase. The plugin gets `fastify.db` and `fastify.config` injected by Fastify's DI, avoiding global state.
 
 ```typescript
-class CredentialVault {
-  private cache = new LRU<string, TenantCredentials>({ maxAge: 5 * 60 * 1000 });
-
-  async getCredentials(tenantId: string): Promise<TenantCredentials> {
-    const cached = this.cache.get(tenantId);
-    if (cached) return cached;
-
-    const encrypted = await db.credentials.findOne({ tenantId });
-    const decrypted = await this.decrypt(encrypted);
-    this.cache.set(tenantId, decrypted);
-    return decrypted;
-  }
-}
+// Pattern from log-cleanup.ts — replicate for cert-alert
+const task = cron.schedule('0 4 * * *', async () => {
+  await checkCertExpiration(fastify.db, fastify.config, fastify.log);
+});
+fastify.addHook('onClose', async () => task.stop());
 ```
 
-### Pattern 4: Idempotent Pass Generation
+### Pattern 3: Stateless Alert Delivery
 
-**What:** Make pass creation idempotent using external IDs provided by the SIS.
-**When:** SIS retries on timeout or network failure.
-**Why:** Generating duplicate passes for the same student wastes resources and creates confusion. The SIS should be able to safely retry.
+**What:** The cert alerter does not store alert state in the database. It re-evaluates every run.
+**Why:** Simpler schema, no migration needed. The consequence (daily alerts while in threshold window) is acceptable — cert renewal is urgent and reminders help.
+**Implementation:** If alert fatigue becomes a problem, add `last_alerted_at` to `tenant_credentials.metadata` JSONB in a later iteration. Do not over-engineer for v1.1.
 
-```typescript
-// SIS provides an idempotency key or external student reference
-// POST /api/v1/passes
-// Body: { external_id: "school-123-student-456", ... }
+### Pattern 4: Per-Item Error Isolation in Bulk
 
-async createPass(tenantId: string, data: CreatePassRequest): Promise<Pass> {
-  const existing = await passRepo.findByExternalId(tenantId, data.external_id);
-  if (existing) return existing; // Idempotent return
-  // ... create new pass
-}
-```
+**What:** Each item in a bulk request is processed independently. One item failing does NOT abort the batch.
+**Why:** A school may send 500 student records at school year start. If student #47 has a malformed birthdate, the other 499 must still process.
+**HTTP response:** Always 200 (or 207 Multi-Status) with a results array. Use the `status` field per item to communicate success vs error.
 
-### Pattern 5: Theme Resolution as a Pure Function
+### Pattern 5: Bulk Input Size Limit at Schema Level
 
-**What:** Theme resolution takes (theme JSON + student data) and produces platform-specific pass definitions. No side effects.
-**When:** During pass creation and updates.
-**Why:** Themes are the most complex configuration in the system. Keeping resolution pure makes it testable and debuggable.
+**What:** Enforce a maximum array length in the Fastify JSON Schema (`maxItems: 500`).
+**Why:** Prevents memory exhaustion and unbounded request times. 500 passes × ~2 seconds each = ~16 minutes at pure sequential. With concurrency of 5, ~2 minutes. Set the limit based on acceptable timeout.
+**Implementation:** Set `maxItems` in the AJV schema — Fastify rejects over-limit requests before the handler runs.
 
-```typescript
-// Theme JSON defines field mappings
-interface ThemeDefinition {
-  id: string;
-  name: string;
-  apple: {
-    passType: 'generic'; // Apple pass style
-    headerFields: FieldMapping[];
-    primaryFields: FieldMapping[];
-    secondaryFields: FieldMapping[];
-    auxiliaryFields: FieldMapping[];
-    backFields: FieldMapping[];
-    backgroundColor: string;
-    foregroundColor: string;
-    images: { logo: string; icon: string; strip?: string; thumbnail?: string };
-  };
-  google: {
-    cardTitle: string;
-    header: FieldMapping;
-    rows: FieldMapping[][];
-    heroImage?: string;
-    hexBackgroundColor: string;
-  };
-}
-
-// Pure function: data + theme -> platform pass definition
-function resolveApplePass(student: StudentData, theme: ThemeDefinition): ApplePassJson {
-  // Map student fields to pass fields according to theme
-}
-```
+---
 
 ## Anti-Patterns to Avoid
 
-### Anti-Pattern 1: Shared Apple Certificate Across Tenants
+### Anti-Pattern 1: Single Transaction Wrapping the Entire Bulk Batch
 
-**What:** Using a single Apple Pass Type ID certificate to sign all tenants' passes.
-**Why bad:** Apple Pass Type ID certificates are tied to a specific pass type identifier. If the certificate is revoked or expires, ALL tenants' passes break. Also, Apple's terms may restrict this usage. Furthermore, the Pass Type ID appears on the pass itself and in the device registrations, making tenant isolation difficult.
-**Instead:** Each tenant gets their own Apple Pass Type ID and certificate. The architecture should support this from day one, even if a "shared" mode is added later.
+**What:** Wrapping all items in one DB transaction for "atomicity."
+**Why bad:** A failure at item 400 rolls back 399 successful pass creations. The caller has no way to know which succeeded. Pass signing involves external I/O (Google Wallet API, pkpass crypto) that cannot be transactional anyway.
+**Instead:** Per-item try/catch, accumulate results, return summary.
 
-### Anti-Pattern 2: Storing .pkpass Files Permanently
+### Anti-Pattern 2: Decrypting Credentials Inside the Cert Alerter
 
-**What:** Keeping every generated .pkpass file in storage indefinitely.
-**Why bad:** .pkpass files contain personal data (names, birthdates) and become stale immediately after any update. Storing old versions is a privacy liability and storage cost with no benefit.
-**Instead:** Store .pkpass files temporarily (for the download window), then delete. Regenerate on-demand when Apple devices request updates via the callback web service.
+**What:** Decrypting Apple p12 to extract the expiry date during the cert-check cron.
+**Why bad:** Expiry date is already stored in `metadata.expiresAt` (unencrypted JSONB). Decryption is unnecessarily expensive and exposes plaintext credentials for a read-only check.
+**Instead:** Read `metadata->>'expiresAt'` directly via JSONB path operator in SQL.
 
-### Anti-Pattern 3: Synchronous Pass Generation in the API Response
+### Anti-Pattern 3: Implementing a Custom Job Queue
 
-**What:** Building both Apple and Google passes inline during the HTTP request and returning only when both complete.
-**Why bad:** Apple pass signing involves crypto operations and file packaging. Google API calls have external latency. Combined, this makes API response times unpredictable (2-10+ seconds). If one platform fails, the entire request fails.
-**Instead:** Two viable approaches depending on latency requirements:
-- **Option A (simpler, recommended for v1):** Generate both synchronously but with timeouts and partial success handling. Return whatever completed. This is simpler and acceptable if generation takes <3 seconds.
-- **Option B (scalable):** Return immediately with a pass ID, generate asynchronously, provide a status polling endpoint or webhook. More complex but handles scale better.
+**What:** Adding Redis, BullMQ, or a separate worker process for bulk pass processing.
+**Why bad:** Adds significant operational complexity (Redis deployment, worker lifecycle, job visibility). Bulk batches of up to 500 items process in under 2 minutes even sequentially — this does not require a queue.
+**Instead:** Process synchronously in the HTTP request (with a long enough timeout) or use bounded concurrency with `p-limit`. Return a complete result in the response. If async becomes necessary (e.g., 10,000-item batches), revisit with a job status polling pattern in v1.2.
 
-### Anti-Pattern 4: Embedding Tenant Credentials in Configuration Files
+### Anti-Pattern 4: Re-implementing Pass Generation Logic in bulk.service.ts
 
-**What:** Storing Apple certificates and Google service account JSON in config files, environment variables, or the application codebase.
-**Why bad:** Credentials need to be per-tenant, rotatable, and encrypted. Config files do not support dynamic addition of tenants or credential rotation without redeployment.
-**Instead:** Store encrypted credentials in the database with a dedicated credential management API (internal, not exposed to SIS).
+**What:** Copying credential loading, decryption, theme resolution, or signer invocation into bulk.service.ts.
+**Why bad:** Creates two code paths for the same logic. Bugs fixed in `pass.service.ts` won't be fixed in the bulk path.
+**Instead:** `bulk.service.ts` calls `createPass`, `updatePass`, `voidPass` from `pass.service.ts` directly.
 
-### Anti-Pattern 5: Coupling Apple Callback URLs to Application Versioning
+### Anti-Pattern 5: Alerting on Google Credentials
 
-**What:** Including API version or application-specific paths in the Apple Wallet web service URL (e.g., `https://api.example.com/api/v2/apple-callback`).
-**Why bad:** The webServiceURL is baked into every pass ever distributed. If you change API versions or restructure routes, existing passes stop receiving updates. Apple Wallet devices will call the URL that was in the pass at the time of installation.
-**Instead:** Use a dedicated, version-free, stable base URL for Apple callbacks: `https://wallet.example.com`. Route internally to the appropriate handler version.
+**What:** Adding expiration monitoring for Google service account credentials.
+**Why bad:** Google service account keys do not have expiration dates by default. There is no `expiresAt` field in the stored metadata (`GoogleCredentialMeta` has only `clientEmail` and `projectId`). Alerting would require API calls to Google Cloud IAM, which is out of scope.
+**Instead:** Apple-only cert alerting in v1.1. Document Google key rotation as an operational procedure.
 
-## Key Architectural Decisions
+---
 
-### Decision 1: Apple Callback URL Strategy
+## Build Order for Phases
 
-The Apple Wallet web service URL is the single most architecturally constrained decision. It is embedded in every .pkpass file and cannot be changed after distribution.
-
-**Recommendation:** Use a dedicated subdomain (`wallet.yourdomain.com`) that serves only the Apple (and optionally Google) callback endpoints. Keep this URL completely independent from the main API versioning scheme. Internally, the callback service can share code with the main application, but its external URL must be permanent.
-
-### Decision 2: .pkpass File Lifecycle
-
-**Recommendation:** Generate .pkpass files on-demand rather than caching. Store the structured pass data in the database; build the .pkpass at two points:
-1. On initial creation (for the download link)
-2. On Apple device update request (callback GET endpoint)
-
-This avoids storing stale personal data and reduces storage complexity. The generation is fast enough (typically <100ms) to serve synchronously from the callback endpoint.
-
-### Decision 3: Google Wallet Pass Class Management
-
-Google Wallet uses a two-tier model: PassClass (shared template/layout) and PassObject (individual pass instance). A PassClass must exist before PassObjects can reference it.
-
-**Recommendation:** Map each tenant theme to a Google PassClass. Create/update the PassClass when a theme is first used or when the theme changes. Cache the PassClass ID. PassObjects reference the class and contain student-specific data.
-
-### Decision 4: Database Schema Strategy
-
-The multi-tenant pass system has these core entities:
+Dependencies flow strictly from bulk → cert alerting. Neither depends on the other.
 
 ```
-tenants
-  - id, name, api_key_hash, settings, created_at
+Phase 1: Bulk Pass Operations
+  Why first: Higher SIS value, more test surface, no new infra needed.
+  Dependencies: pass.service.ts (existing) — must remain unchanged.
+  New files: passes-bulk.ts, bulk.service.ts
+  Modified: app.ts (register route)
 
-tenant_credentials  (encrypted)
-  - tenant_id, platform (apple|google), encrypted_data, metadata, expires_at
+  Sub-order within Phase 1:
+    1a. bulk.service.ts — core iteration + error isolation logic
+        Test: unit tests with mocked pass.service functions
+    1b. passes-bulk.ts route — schema validation + HTTP wiring
+        Test: integration tests (existing pass.service.test.ts patterns)
+    1c. App registration + end-to-end test
 
-themes
-  - id, tenant_id, name, theme_json, status, created_at
+Phase 2: Certificate Expiration Alerting
+  Why second: Simpler — read-only query + webhook delivery. No DB writes.
+  Dependencies: Phase 1 not required (independent), but Phase 1 completes v1.1 first.
+  New files: cert-alert.service.ts, cert-alert.ts plugin
+  Modified: app.ts (register plugin), config.ts (add CERT_ALERT_WEBHOOK_URL env var)
 
-passes
-  - id, tenant_id, theme_id, external_id, serial_number
-  - student_data (JSONB - first_name, last_name, birthdate, etc.)
-  - apple_pass_type_id, google_pass_class_id, google_pass_object_id
-  - status (active|expired|revoked)
-  - valid_from, valid_until, created_at, updated_at
-
-device_registrations  (Apple-specific)
-  - device_library_id, pass_serial, push_token, tenant_id, registered_at
-
-download_links
-  - token, pass_id, expires_at, accessed_at
+  Sub-order within Phase 2:
+    2a. cert-alert.service.ts — query + threshold logic + webhook delivery
+        Test: unit tests with mock db rows, verify threshold math
+    2b. cert-alert.ts plugin — node-cron wrapper
+        Test: integration test triggering the check function directly
+    2c. Config extension + app registration
 ```
 
-### Decision 5: Multi-Tenant Isolation Model
+**Why this order (not reversed):**
+- Bulk ops deliver user-visible API capability. Cert alerting is operational tooling.
+- Bulk ops have more test surface requiring more iteration.
+- The cert alerter is self-contained and can be added in a single focused session.
 
-**Recommendation:** Use shared database with tenant_id column on every table (row-level isolation). This is the right balance for v1 -- simpler than separate databases, sufficient isolation for the use case. Every query must be tenant-scoped; enforce this at the repository layer, not ad-hoc.
-
-If scale demands it later, sharding by tenant_id is straightforward from this model.
+---
 
 ## Scalability Considerations
 
-| Concern | At 10 schools (100s of passes) | At 100 schools (10K passes) | At 1000+ schools (100K+ passes) |
-|---------|-------------------------------|-----------------------------|---------------------------------|
-| **Pass generation** | Synchronous in request, trivial load | Synchronous still fine, parallel Apple+Google | Consider async queue for burst generation (start-of-school-year) |
-| **Apple callbacks** | Minimal traffic, shared process | Moderate traffic, still shared | Dedicated callback service, possibly separate deployment |
-| **Credential storage** | In-memory cache per-process works | Need proper encrypted vault, cache eviction | External secret manager (Vault, cloud KMS) |
-| **Database** | Single PostgreSQL, no partitioning | Add indexes, monitor query plans | Partition by tenant_id, read replicas |
-| **Object storage** | Local filesystem adequate | S3/MinIO for durability | S3 with lifecycle policies for .pkpass cleanup |
-| **Push notifications (APNs)** | Direct HTTP/2 calls, negligible volume | Connection pooling for APNs | Dedicated push notification worker |
+| Concern | Current scale (v1.0) | v1.1 change | Future consideration |
+|---|---|---|---|
+| Bulk throughput | N/A | 500 items × ~2s = ~16min sequential; ~2min at concurrency 5 | If schools send 5000+ records, add async job + polling endpoint (v1.2) |
+| Cert alerter load | N/A | Daily query across all tenants — negligible | Fine for hundreds of tenants; add pagination if > 10k tenants |
+| Memory per bulk req | N/A | 500 pass results in memory — ~50KB max | No concern at this scale |
+| DB connection pressure | 10-connection pool | Bulk sequential uses 1 connection at a time; concurrency 5 uses 5 | Pool size 10 handles concurrency 5 with headroom |
+| JSONB query for cert dates | N/A | Single table scan on tenant_credentials — fast | Add index on `(platform, status, (metadata->>'expiresAt')::timestamptz)` if needed |
 
-## Suggested Build Order
-
-Build order is dictated by dependencies. Here is the recommended sequence, noting what each component unblocks:
-
-```
-Phase 1: Foundation
-  [Database Schema] -> [Tenant Management] -> [API Key Auth]
-  Rationale: Everything depends on having tenants and auth.
-
-Phase 2: Theme System + Apple Pass Builder
-  [Theme Engine] -> [Apple Pass Builder] -> [Signing Service]
-  Rationale: Apple is the more complex platform. Building it first
-  exercises the theme system and credential vault deeply.
-  The .pkpass format is well-documented and testable locally
-  without any external service dependency.
-
-Phase 3: Google Wallet Integration
-  [Google Wallet Client] -> [Pass Class Management] -> [Pass Object Creation]
-  Rationale: Requires external API access (Google Cloud project setup).
-  Can be built after Apple because the Theme Engine and Pass Service
-  orchestration patterns are already established.
-
-Phase 4: Download Links + CRUD API
-  [Download Link Service] -> [Pass CRUD endpoints]
-  Rationale: Now both platforms work. Wire up the full create/read/
-  update/delete API that the SIS will call.
-
-Phase 5: Apple Callback Web Service
-  [Device Registration] -> [Pass Update Push (APNs)] -> [Pass Delivery]
-  Rationale: This is the Apple-specific protocol. It needs working
-  Apple passes to test against. Build after Apple pass generation
-  is solid.
-
-Phase 6: Google Callbacks + Lifecycle
-  [Google Webhooks] -> [Pass Expiry/Renewal] -> [Pass Revocation]
-  Rationale: Complete the lifecycle management for both platforms.
-```
-
-**Key dependency insight:** The Apple Callback Web Service (Phase 5) should be considered part of the core MVP, not an afterthought. Without it, Apple passes cannot be updated after initial installation, which makes the yearly validity extension requirement impossible to fulfill.
+---
 
 ## Sources
 
-- Apple Wallet (PassKit) documentation: developer.apple.com/documentation/walletpasses (MEDIUM confidence -- based on training data, not live-verified)
-- Apple Wallet web service reference: developer.apple.com/documentation/walletpasses/adding-a-web-service-to-update-passes (MEDIUM confidence -- based on training data)
-- Google Wallet API documentation: developers.google.com/wallet (MEDIUM confidence -- based on training data)
-- Google Wallet Generic Passes: developers.google.com/wallet/generic (MEDIUM confidence -- based on training data)
-- Multi-tenant SaaS architecture patterns (general knowledge, HIGH confidence on patterns, MEDIUM on wallet-specific application)
-
-**Note:** Web search and Context7 tools were unavailable during this research session. All findings are based on training data (cutoff ~May 2025). Key claims that should be verified against current documentation before implementation:
-1. The exact set of required Apple Web Service endpoints (the path format may have evolved)
-2. Google Wallet API endpoint URLs and authentication flow
-3. Whether Google Wallet now supports generic pass types for student IDs (it did as of 2024)
-4. Current Apple Wallet pass.json schema version and supported fields
+- Existing codebase (HIGH confidence — read directly):
+  - `src/services/pass.service.ts` — createPass, updatePass, voidPass signatures and internal flow
+  - `src/services/credential.service.ts` — AppleCredentialMeta type with expiresAt field
+  - `src/plugins/log-cleanup.ts` — node-cron plugin pattern to replicate
+  - `src/plugins/database.ts` — withTenant wrapper, RLS mechanism
+  - `src/lib/encryption.ts` — decryptFromDb, confirms expiresAt NOT encrypted
+  - `src/db/schema.ts` — tenantCredentials table structure, metadata JSONB column
+  - `src/app.ts` — plugin registration sequence
+  - `package.json` — node-cron already a dependency (no new packages needed for scheduler)
+- PostgreSQL JSONB path operators: standard SQL feature, HIGH confidence
+- node-cron v4 API: already in use in log-cleanup.ts, HIGH confidence
