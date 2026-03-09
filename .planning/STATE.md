@@ -3,14 +3,14 @@ gsd_state_version: 1.0
 milestone: v1.1
 milestone_name: Bulk Operations + Cert Alerting
 status: planning
-stopped_at: Phase 7 context gathered
-last_updated: "2026-03-09T12:57:55.509Z"
+stopped_at: Completed 07-03-PLAN.md
+last_updated: "2026-03-09T21:06:11.036Z"
 last_activity: 2026-03-07 — v1.1 roadmap created; 10/10 requirements mapped across Phase 6 and Phase 7
 progress:
   total_phases: 2
   completed_phases: 1
-  total_plans: 6
-  completed_plans: 6
+  total_plans: 10
+  completed_plans: 8
   percent: 0
 ---
 
@@ -51,6 +51,8 @@ Progress: [░░░░░░░░░░] 0%
 | Phase 06-bulk-pass-operations P04 | 8 | 2 tasks | 2 files |
 | Phase 06-bulk-pass-operations P05 | 2 | 2 tasks | 2 files |
 | Phase 06-bulk-pass-operations P06 | 8 | 3 tasks | 3 files |
+| Phase 07 P01 | 4 | 2 tasks | 4 files |
+| Phase 07 P03 | 271 | 1 tasks | 2 files |
 
 ## Accumulated Context
 
@@ -72,6 +74,10 @@ Previous milestone decisions preserved in .planning/milestones/v1.0-ROADMAP.md.
 - [Phase 06-bulk-pass-operations]: bulk-cleanup cron at 04:00 daily with 24-hour retention (distinct from log-cleanup at 03:00)
 - [Phase 06-bulk-pass-operations]: vi.mocked(withTenant).mockImplementationOnce used for BULK-06 test to simulate RLS returning [] without affecting module-level mock
 - [Phase 06-bulk-pass-operations]: pg-boss v12 WorkHandler always receives Job<T>[] — job[0].data is required; job.data does not exist
+- [Phase 07]: SMTP env vars added as optional AppConfig properties (no startup assertion) — absent SMTP triggers log.warn fallback for CERT-04
+- [Phase 07]: Wave 0 test scaffolds use dynamic import inside each it() body to produce module-not-found RED state without try/catch workaround
+- [Phase 07-03]: Route uses full path /v1/credentials/status matching existing project pattern (bulk.ts/passes.ts); registered without prefix
+- [Phase 07-03]: credentialStatusPlugin fp dependencies: ['database'] only — tenant-auth registered inside plugin body, not an external dependency
 
 ### Pending Todos
 
@@ -85,6 +91,6 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-03-09T12:57:55.495Z
-Stopped at: Phase 7 context gathered
-Resume file: .planning/phases/07-certificate-expiration-alerting/07-CONTEXT.md
+Last session: 2026-03-09T21:06:11.032Z
+Stopped at: Completed 07-03-PLAN.md
+Resume file: None

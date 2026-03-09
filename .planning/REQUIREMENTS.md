@@ -18,10 +18,10 @@ Requirements for v1.1 milestone. Each maps to roadmap phases.
 
 ### Certificate Expiration Alerting
 
-- [ ] **CERT-01**: System sends email alert at 60, 30, and 7 days before an Apple p12 certificate expires
-- [ ] **CERT-02**: Each threshold alert fires exactly once per credential (no duplicate emails across daily checks)
-- [ ] **CERT-03**: Operator can view expiry status for all Apple credentials via `GET /v1/credentials/status`
-- [ ] **CERT-04**: Alert email delivery is configurable via SMTP environment variables; falls back to `log.warn` if SMTP is not configured
+- [x] **CERT-01**: System sends email alert at 60, 30, and 7 days before an Apple p12 certificate expires
+- [x] **CERT-02**: Each threshold alert fires exactly once per credential (no duplicate emails across daily checks)
+- [x] **CERT-03**: Operator can view expiry status for all Apple credentials via `GET /v1/credentials/status`
+- [x] **CERT-04**: Alert email delivery is configurable via SMTP environment variables; falls back to `log.warn` if SMTP is not configured
 
 ## v1.2 Requirements
 
@@ -65,10 +65,10 @@ Which phases cover which requirements. Updated during roadmap creation.
 | BULK-04 | Phase 6 | Complete |
 | BULK-05 | Phase 6 | Complete |
 | BULK-06 | Phase 6 | Complete |
-| CERT-01 | Phase 7 | Pending |
-| CERT-02 | Phase 7 | Pending |
-| CERT-03 | Phase 7 | Pending |
-| CERT-04 | Phase 7 | Pending |
+| CERT-01 | Phase 7 | Complete |
+| CERT-02 | Phase 7 | Complete |
+| CERT-03 | Phase 7 | Complete |
+| CERT-04 | Phase 7 | Complete |
 
 **Coverage:**
 - v1.1 requirements: 10 total

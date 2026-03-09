@@ -82,4 +82,4 @@ Plans:
 | 4. Apple Callback Web Service | v1.0 | 3/3 | Complete | 2026-03-06 |
 | 5. Pass Lifecycle + Google Callbacks | v1.0 | 3/3 | Complete | 2026-03-06 |
 | 6. Bulk Pass Operations | 6/6 | Complete   | 2026-03-09 | - |
-| 7. Certificate Expiration Alerting | v1.1 | 0/4 | Not started | - |
+| 7. Certificate Expiration Alerting | 2/4 | In Progress|  | - |
