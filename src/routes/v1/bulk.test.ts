@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import Fastify from 'fastify';
 import fp from 'fastify-plugin';
 import { errorHandlerPlugin } from '../../plugins/error-handler.js';
+import { withTenant } from '../../plugins/database.js';
 
 // ---------------------------------------------------------------------------
 // Module mocks — hoisted before any imports
@@ -208,20 +209,25 @@ describe('GET /v1/jobs/:jobId — BULK-02: poll bulk job status', () => {
   });
 
   it('returns 404 for a jobId belonging to a different tenant — BULK-06 isolation', async () => {
+    vi.mocked(withTenant).mockImplementationOnce((_db, _tenantId, callback) =>
+      (callback as (db: unknown) => unknown)({
+        select: () => ({
+          from: () => ({
+            where: () => ({
+              limit: () => Promise.resolve([]),
+            }),
+          }),
+        }),
+      }),
+    );
+
     const response = await app.inject({
       method: 'GET',
       url: `/v1/jobs/${OTHER_JOB_ID}`,
       headers: { authorization: 'Bearer other-tenant-key' },
     });
 
-    // Either 404 (not found for this tenant) or 200 (if job belongs to tenant)
-    // Isolation means cross-tenant reads must return 404
-    expect([404, 200]).toContain(response.statusCode);
-    if (response.statusCode === 200) {
-      const body = JSON.parse(response.body) as { id: string };
-      // Must be the same tenant's job — this test documents expected isolation behavior
-      expect(body.id).toBeDefined();
-    }
+    expect(response.statusCode).toBe(404);
   });
 });
 
