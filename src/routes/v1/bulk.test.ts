@@ -8,7 +8,8 @@ import { errorHandlerPlugin } from '../../plugins/error-handler.js';
 // ---------------------------------------------------------------------------
 
 vi.mock('../../services/bulk.service.js', () => ({
-  createBulkJob: vi.fn(),
+  insertBulkJob: vi.fn().mockResolvedValue('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa'),
+  createBulkJob: vi.fn().mockResolvedValue(undefined),
   getBulkJob: vi.fn(),
   updateBulkJob: vi.fn(),
   deleteBulkJob: vi.fn(),
@@ -18,6 +19,34 @@ vi.mock('../../workers/bulk.worker.js', () => ({
   processBulkCreate: vi.fn(),
   processBulkUpdate: vi.fn(),
   processBulkDelete: vi.fn(),
+}));
+
+vi.mock('../../plugins/database.js', () => ({
+  withTenant: vi.fn((_db, _tenantId, callback) =>
+    callback({
+      select: () => ({
+        from: () => ({
+          where: () => ({
+            limit: () =>
+              Promise.resolve([
+                {
+                  id: 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
+                  status: 'queued',
+                  operation: 'create',
+                  total: 1,
+                  succeeded: 0,
+                  failed: 0,
+                  pending: 1,
+                  items: [],
+                  createdAt: new Date(),
+                  updatedAt: new Date(),
+                },
+              ]),
+          }),
+        }),
+      }),
+    }),
+  ),
 }));
 
 vi.mock('../../plugins/tenant-auth.js', () => ({
@@ -212,8 +241,18 @@ describe('PATCH /v1/passes/bulk — BULK-04: bulk update passes', () => {
       payload: {
         items: [
           {
-            external_id: 'student-001',
-            school_name: 'Updated School',
+            id: 'cccccccc-cccc-cccc-cccc-cccccccccccc',
+            student: {
+              first_name: 'Jane',
+              last_name: 'Doe',
+              student_shortcode: 'jdoe',
+              birthdate: '2000-01-01',
+              valid_from: '2024-01-01T00:00:00Z',
+              valid_until: '2025-01-01T00:00:00Z',
+              school_name: 'Updated School',
+              school_url: 'https://school.example.com',
+              verification_url: 'https://verify.example.com',
+            },
           },
         ],
       },
@@ -239,7 +278,10 @@ describe('DELETE /v1/passes/bulk — BULK-05: bulk delete/void passes', () => {
       url: '/v1/passes/bulk',
       headers: { authorization: 'Bearer test-api-key' },
       payload: {
-        external_ids: ['student-001', 'student-002'],
+        ids: [
+          'dddddddd-dddd-dddd-dddd-dddddddddddd',
+          'eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee',
+        ],
       },
     });
 

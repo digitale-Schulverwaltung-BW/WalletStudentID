@@ -38,6 +38,10 @@ const schema = {
     APPLE_WALLET_WEB_SERVICE_URL: {
       type: 'string',
     },
+    BULK_MAX_ITEMS: {
+      type: 'number',
+      default: 500,
+    },
     PORT: {
       type: 'number',
       default: 3000,
@@ -63,6 +67,7 @@ export interface AppConfig {
   LINK_SIGNING_SECRET: string;
   GOOGLE_WALLET_ISSUER_ID: string;
   APPLE_WALLET_WEB_SERVICE_URL: string;
+  BULK_MAX_ITEMS: number;
   PORT: number;
   NODE_ENV: 'development' | 'production' | 'test';
   LOG_LEVEL: string;

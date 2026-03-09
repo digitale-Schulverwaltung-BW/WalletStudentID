@@ -22,6 +22,8 @@ import { googleCallbackRoutesPlugin } from './routes/google-wallet/v1/callbacks.
 import { logCleanupPlugin } from './plugins/log-cleanup.js';
 import { queuePlugin } from './plugins/queue.js';
 import { healthPlugin } from './routes/health.js';
+import { bulkRoutesPlugin } from './routes/v1/bulk.js';
+import { registerBulkWorkers } from './workers/bulk.worker.js';
 
 export async function buildApp() {
   // We need to read config before creating the logger, so we do a two-pass:
@@ -170,6 +172,14 @@ export async function buildApp() {
 
   // Log cleanup cron (30-day retention for device_logs)
   await fastify.register(logCleanupPlugin);
+
+  // Register bulk routes (POST/PATCH/DELETE /v1/passes/bulk + GET /v1/jobs/:jobId)
+  await fastify.register(bulkRoutesPlugin);
+
+  // Register bulk workers once the server is ready (pg-boss must be started)
+  fastify.addHook('onReady', async () => {
+    await registerBulkWorkers(fastify);
+  });
 
   return fastify;
 }

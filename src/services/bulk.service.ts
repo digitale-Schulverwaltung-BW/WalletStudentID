@@ -35,7 +35,36 @@ export interface FailedItem {
 export type AnySucceededItem = SucceededCreateItem | SucceededUpdateItem;
 
 // ---------------------------------------------------------------------------
-// insertBulkJob — create a bulk_jobs row and return the new job UUID
+// createBulkJob — create a bulk_jobs row with the provided job UUID
+// ---------------------------------------------------------------------------
+
+export async function createBulkJob(
+  db: Database,
+  jobId: string,
+  tenantId: string,
+  operation: BulkJobOperation,
+  itemCount: number,
+  initialItems: unknown[],
+): Promise<void> {
+  const pendingItems = initialItems.map((_, i) => ({ index: i, status: 'pending' }));
+
+  await withTenant(db, tenantId, async (tx) => {
+    await tx.insert(bulkJobs).values({
+      id: jobId,
+      tenantId,
+      operation,
+      status: 'queued',
+      items: pendingItems,
+      total: itemCount,
+      succeeded: 0,
+      failed: 0,
+      pending: itemCount,
+    });
+  });
+}
+
+// ---------------------------------------------------------------------------
+// insertBulkJob — alias for createBulkJob (backwards compatibility)
 // ---------------------------------------------------------------------------
 
 export async function insertBulkJob(
@@ -45,22 +74,10 @@ export async function insertBulkJob(
   itemCount: number,
   initialItems: unknown[],
 ): Promise<string> {
-  const pendingItems = initialItems.map((_, i) => ({ index: i, status: 'pending' }));
-
-  const inserted = await withTenant(db, tenantId, async (tx) => {
-    return tx.insert(bulkJobs).values({
-      tenantId,
-      operation,
-      status: 'queued',
-      items: pendingItems,
-      total: itemCount,
-      succeeded: 0,
-      failed: 0,
-      pending: itemCount,
-    }).returning({ id: bulkJobs.id });
-  });
-
-  return inserted[0].id;
+  const { randomUUID } = await import('node:crypto');
+  const jobId = randomUUID();
+  await createBulkJob(db, jobId, tenantId, operation, itemCount, initialItems);
+  return jobId;
 }
 
 // ---------------------------------------------------------------------------
@@ -71,7 +88,7 @@ export async function updateJobItem(
   db: Database,
   jobId: string,
   index: number,
-  result: SucceededCreateItem | FailedItem,
+  result: SucceededCreateItem | SucceededUpdateItem | FailedItem,
 ): Promise<void> {
   const isSuccess = result.status === 'succeeded';
 
