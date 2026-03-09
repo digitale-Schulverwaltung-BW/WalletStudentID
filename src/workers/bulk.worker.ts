@@ -140,6 +140,11 @@ export async function processBulkCreate(
 export async function registerBulkWorkers(fastify: FastifyInstance): Promise<void> {
   const db = fastify.db as Database;
 
+  // pg-boss v12 requires queues to exist before workers can subscribe.
+  await fastify.queue.createQueue('bulk-pass-create');
+  await fastify.queue.createQueue('bulk-pass-update');
+  await fastify.queue.createQueue('bulk-pass-delete');
+
   // -------------------------------------------------------------------------
   // bulk-pass-create — fan out createPass per item
   // -------------------------------------------------------------------------
