@@ -3,14 +3,14 @@ gsd_state_version: 1.0
 milestone: v1.1
 milestone_name: Bulk Operations + Cert Alerting
 status: planning
-stopped_at: Phase 6 context gathered
-last_updated: "2026-03-09T06:47:13.350Z"
+stopped_at: Completed 06-01-PLAN.md
+last_updated: "2026-03-09T07:19:22.101Z"
 last_activity: 2026-03-07 — v1.1 roadmap created; 10/10 requirements mapped across Phase 6 and Phase 7
 progress:
   total_phases: 2
   completed_phases: 0
-  total_plans: 0
-  completed_plans: 0
+  total_plans: 4
+  completed_plans: 1
   percent: 0
 ---
 
@@ -45,6 +45,7 @@ Progress: [░░░░░░░░░░] 0%
 |-------|-------|-------|----------|
 | 6. Bulk Pass Operations | TBD | - | - |
 | 7. Cert Expiration Alerting | TBD | - | - |
+| Phase 06 P01 | 197 | 3 tasks | 7 files |
 
 ## Accumulated Context
 
@@ -58,6 +59,8 @@ Previous milestone decisions preserved in .planning/milestones/v1.0-ROADMAP.md.
 - nodemailer@^8 chosen for SMTP — vendor-agnostic, no lock-in
 - Bulk concurrency: p-limit(5) — prevents connection pool exhaustion under large batches
 - Alert deduplication storage: tenant_credentials.metadata JSONB (no migration needed); revisit if audit trail required
+- [Phase 06]: pg-boss@12 chosen for queue; function name collision in queue.ts fixed by renaming inner function to queuePluginFn
+- [Phase 06]: Test scaffolds use try/catch dynamic import to allow running before route implementations exist
 
 ### Pending Todos
 
@@ -71,6 +74,6 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-03-09T06:47:13.341Z
-Stopped at: Phase 6 context gathered
-Resume file: .planning/phases/06-bulk-pass-operations/06-CONTEXT.md
+Last session: 2026-03-09T07:19:22.099Z
+Stopped at: Completed 06-01-PLAN.md
+Resume file: None

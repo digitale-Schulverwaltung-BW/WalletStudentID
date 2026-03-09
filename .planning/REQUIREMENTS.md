@@ -9,12 +9,12 @@ Requirements for v1.1 milestone. Each maps to roadmap phases.
 
 ### Bulk Pass Operations
 
-- [ ] **BULK-01**: Operator can submit up to 500 pass creates in a single `POST /v1/passes/bulk` call and receive a `jobId` immediately (202 Accepted)
-- [ ] **BULK-02**: Operator can poll `GET /v1/jobs/:jobId` to view per-item status (succeeded/failed) and summary counts (total/succeeded/failed/pending)
-- [ ] **BULK-03**: A failed item in a bulk create does not abort other items — each processes independently
-- [ ] **BULK-04**: Operator can update up to 500 existing passes via `PATCH /v1/passes/bulk` with async processing
-- [ ] **BULK-05**: Operator can delete/void up to 500 passes via `DELETE /v1/passes/bulk` with async processing
-- [ ] **BULK-06**: Bulk job status is tenant-isolated — a tenant can only access job records they created
+- [x] **BULK-01**: Operator can submit up to 500 pass creates in a single `POST /v1/passes/bulk` call and receive a `jobId` immediately (202 Accepted)
+- [x] **BULK-02**: Operator can poll `GET /v1/jobs/:jobId` to view per-item status (succeeded/failed) and summary counts (total/succeeded/failed/pending)
+- [x] **BULK-03**: A failed item in a bulk create does not abort other items — each processes independently
+- [x] **BULK-04**: Operator can update up to 500 existing passes via `PATCH /v1/passes/bulk` with async processing
+- [x] **BULK-05**: Operator can delete/void up to 500 passes via `DELETE /v1/passes/bulk` with async processing
+- [x] **BULK-06**: Bulk job status is tenant-isolated — a tenant can only access job records they created
 
 ### Certificate Expiration Alerting
 
@@ -59,12 +59,12 @@ Which phases cover which requirements. Updated during roadmap creation.
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| BULK-01 | Phase 6 | Pending |
-| BULK-02 | Phase 6 | Pending |
-| BULK-03 | Phase 6 | Pending |
-| BULK-04 | Phase 6 | Pending |
-| BULK-05 | Phase 6 | Pending |
-| BULK-06 | Phase 6 | Pending |
+| BULK-01 | Phase 6 | Complete |
+| BULK-02 | Phase 6 | Complete |
+| BULK-03 | Phase 6 | Complete |
+| BULK-04 | Phase 6 | Complete |
+| BULK-05 | Phase 6 | Complete |
+| BULK-06 | Phase 6 | Complete |
 | CERT-01 | Phase 7 | Pending |
 | CERT-02 | Phase 7 | Pending |
 | CERT-03 | Phase 7 | Pending |
