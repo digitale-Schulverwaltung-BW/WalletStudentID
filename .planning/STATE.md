@@ -3,8 +3,8 @@ gsd_state_version: 1.0
 milestone: v1.1
 milestone_name: Bulk Operations + Cert Alerting
 status: planning
-stopped_at: Completed 06-03-PLAN.md
-last_updated: "2026-03-09T07:28:55.710Z"
+stopped_at: Completed 06-02-PLAN.md
+last_updated: "2026-03-09T07:29:00.264Z"
 last_activity: 2026-03-07 — v1.1 roadmap created; 10/10 requirements mapped across Phase 6 and Phase 7
 progress:
   total_phases: 2
@@ -64,6 +64,7 @@ Previous milestone decisions preserved in .planning/milestones/v1.0-ROADMAP.md.
 - [Phase 06]: pg-boss@12 chosen for queue; function name collision in queue.ts fixed by renaming inner function to queuePluginFn
 - [Phase 06]: Test scaffolds use try/catch dynamic import to allow running before route implementations exist
 - [Phase 06]: DELETE /v1/passes/bulk uses { ids: [...uuid] } per Plan 03 spec; processBulkCreate/Update/Delete exported as standalone functions for testability alongside pg-boss workers
+- [Phase 06]: processBulkCreate exported as standalone function to enable unit testing without pg-boss; route generates UUID upfront for deterministic 202 response
 
 ### Pending Todos
 
@@ -77,6 +78,6 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-03-09T07:28:47.671Z
-Stopped at: Completed 06-03-PLAN.md
+Last session: 2026-03-09T07:29:00.262Z
+Stopped at: Completed 06-02-PLAN.md
 Resume file: None
