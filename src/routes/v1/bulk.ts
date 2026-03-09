@@ -143,7 +143,10 @@ async function bulkRoutes(fastify: FastifyInstance): Promise<void> {
   // Register tenantAuth scoped to all bulk routes
   await fastify.register(tenantAuth);
 
-  const BULK_MAX_ITEMS = parseInt(process.env['BULK_MAX_ITEMS'] ?? '500', 10);
+  // Use config value if available (production), fall back to env var or 500 for test contexts
+  const BULK_MAX_ITEMS: number =
+    (fastify.config as { BULK_MAX_ITEMS?: number }).BULK_MAX_ITEMS ??
+    parseInt(process.env['BULK_MAX_ITEMS'] ?? '500', 10);
 
   // -------------------------------------------------------------------------
   // GET /v1/jobs/:jobId — poll bulk job status
