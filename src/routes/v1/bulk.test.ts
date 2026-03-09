@@ -210,15 +210,17 @@ describe('GET /v1/jobs/:jobId — BULK-02: poll bulk job status', () => {
 
   it('returns 404 for a jobId belonging to a different tenant — BULK-06 isolation', async () => {
     vi.mocked(withTenant).mockImplementationOnce((_db, _tenantId, callback) =>
-      (callback as (db: unknown) => unknown)({
-        select: () => ({
-          from: () => ({
-            where: () => ({
-              limit: () => Promise.resolve([]),
+      Promise.resolve(
+        (callback as (db: unknown) => unknown)({
+          select: () => ({
+            from: () => ({
+              where: () => ({
+                limit: () => Promise.resolve([]),
+              }),
             }),
           }),
         }),
-      }),
+      ),
     );
 
     const response = await app.inject({

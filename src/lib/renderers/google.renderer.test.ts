@@ -205,14 +205,14 @@ describe('renderGooglePreview — google_overrides shallow-merged', () => {
       makeConfig({ google_overrides: { state: 'INACTIVE' as const } }),
     );
     // shallow merge: override wins
-    expect((result as Record<string, unknown>)['state']).toBe('INACTIVE');
+    expect((result as unknown as Record<string, unknown>)['state']).toBe('INACTIVE');
   });
 
   it('allows adding arbitrary keys via google_overrides', () => {
     const result = renderGooglePreview(
       makeConfig({ google_overrides: { customField: 'customValue' } }),
     );
-    expect((result as Record<string, unknown>)['customField']).toBe('customValue');
+    expect((result as unknown as Record<string, unknown>)['customField']).toBe('customValue');
   });
 
   it('does not error when google_overrides is absent', () => {
