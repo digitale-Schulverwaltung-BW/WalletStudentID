@@ -56,6 +56,12 @@ const schema = {
       enum: ['fatal', 'error', 'warn', 'info', 'debug', 'trace'],
       default: 'info',
     },
+    SMTP_HOST: { type: 'string' },
+    SMTP_PORT: { type: 'string' },
+    SMTP_USER: { type: 'string' },
+    SMTP_PASS: { type: 'string' },
+    SMTP_FROM: { type: 'string' },
+    CERT_ALERT_EMAIL: { type: 'string' },
   },
 };
 
@@ -71,6 +77,12 @@ export interface AppConfig {
   PORT: number;
   NODE_ENV: 'development' | 'production' | 'test';
   LOG_LEVEL: string;
+  SMTP_HOST?: string;
+  SMTP_PORT?: string;
+  SMTP_USER?: string;
+  SMTP_PASS?: string;
+  SMTP_FROM?: string;
+  CERT_ALERT_EMAIL?: string;
 }
 
 declare module 'fastify' {
