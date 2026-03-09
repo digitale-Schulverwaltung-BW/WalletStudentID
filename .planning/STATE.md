@@ -3,14 +3,14 @@ gsd_state_version: 1.0
 milestone: v1.1
 milestone_name: Bulk Operations + Cert Alerting
 status: planning
-stopped_at: Completed 06-02-PLAN.md
-last_updated: "2026-03-09T07:29:00.264Z"
+stopped_at: Completed 06-04-PLAN.md
+last_updated: "2026-03-09T07:32:29.706Z"
 last_activity: 2026-03-07 — v1.1 roadmap created; 10/10 requirements mapped across Phase 6 and Phase 7
 progress:
   total_phases: 2
-  completed_phases: 0
+  completed_phases: 1
   total_plans: 4
-  completed_plans: 3
+  completed_plans: 4
   percent: 0
 ---
 
@@ -48,6 +48,7 @@ Progress: [░░░░░░░░░░] 0%
 | Phase 06 P01 | 197 | 3 tasks | 7 files |
 | Phase 06-bulk-pass-operations P03 | 396 | 2 tasks | 6 files |
 | Phase 06 P02 | 480 | 2 tasks | 5 files |
+| Phase 06-bulk-pass-operations P04 | 8 | 2 tasks | 2 files |
 
 ## Accumulated Context
 
@@ -65,6 +66,8 @@ Previous milestone decisions preserved in .planning/milestones/v1.0-ROADMAP.md.
 - [Phase 06]: Test scaffolds use try/catch dynamic import to allow running before route implementations exist
 - [Phase 06]: DELETE /v1/passes/bulk uses { ids: [...uuid] } per Plan 03 spec; processBulkCreate/Update/Delete exported as standalone functions for testability alongside pg-boss workers
 - [Phase 06]: processBulkCreate exported as standalone function to enable unit testing without pg-boss; route generates UUID upfront for deterministic 202 response
+- [Phase 06-bulk-pass-operations]: GET /v1/jobs/:jobId uses flat response shape matching test scaffold expectations from Plan 01
+- [Phase 06-bulk-pass-operations]: bulk-cleanup cron at 04:00 daily with 24-hour retention (distinct from log-cleanup at 03:00)
 
 ### Pending Todos
 
@@ -78,6 +81,6 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-03-09T07:29:00.262Z
-Stopped at: Completed 06-02-PLAN.md
+Last session: 2026-03-09T07:32:29.703Z
+Stopped at: Completed 06-04-PLAN.md
 Resume file: None

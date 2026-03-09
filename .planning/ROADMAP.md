@@ -30,7 +30,7 @@ Full phase details: .planning/milestones/v1.0-ROADMAP.md
 - `npm install nodemailer@^8 && npm install -D @types/nodemailer`
 - Add SMTP env vars to `src/config.ts` and `.env.example`
 
-- [ ] **Phase 6: Bulk Pass Operations** - Async bulk create/update/delete via pg-boss job queue with per-item partial success and tenant-isolated status polling
+- [x] **Phase 6: Bulk Pass Operations** - Async bulk create/update/delete via pg-boss job queue with per-item partial success and tenant-isolated status polling (completed 2026-03-09)
 - [ ] **Phase 7: Certificate Expiration Alerting** - Daily cron cert expiry scanner with threshold-based SMTP alerts, deduplication, and ops visibility endpoint
 
 ## Phase Details
@@ -73,5 +73,5 @@ Plans:
 | 3. Dual-Platform Pass Generation | v1.0 | 5/5 | Complete | 2026-03-06 |
 | 4. Apple Callback Web Service | v1.0 | 3/3 | Complete | 2026-03-06 |
 | 5. Pass Lifecycle + Google Callbacks | v1.0 | 3/3 | Complete | 2026-03-06 |
-| 6. Bulk Pass Operations | 3/4 | In Progress|  | - |
+| 6. Bulk Pass Operations | 4/4 | Complete   | 2026-03-09 | - |
 | 7. Certificate Expiration Alerting | v1.1 | 0/TBD | Not started | - |
