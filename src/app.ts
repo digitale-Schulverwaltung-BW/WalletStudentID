@@ -20,6 +20,7 @@ import { deviceLogRoutesPlugin } from './routes/apple-wallet/v1/device-log.js';
 import { adminDeviceLogsRoutesPlugin } from './routes/admin/device-logs.js';
 import { googleCallbackRoutesPlugin } from './routes/google-wallet/v1/callbacks.js';
 import { logCleanupPlugin } from './plugins/log-cleanup.js';
+import { bulkCleanupPlugin } from './plugins/bulk-cleanup.js';
 import { queuePlugin } from './plugins/queue.js';
 import { healthPlugin } from './routes/health.js';
 import { bulkRoutesPlugin } from './routes/v1/bulk.js';
@@ -172,6 +173,9 @@ export async function buildApp() {
 
   // Log cleanup cron (30-day retention for device_logs)
   await fastify.register(logCleanupPlugin);
+
+  // Bulk job cleanup cron (24-hour retention for bulk_jobs)
+  await fastify.register(bulkCleanupPlugin);
 
   // Register bulk routes (POST/PATCH/DELETE /v1/passes/bulk + GET /v1/jobs/:jobId)
   await fastify.register(bulkRoutesPlugin);
