@@ -47,7 +47,7 @@ const MOCK_ROW = {
 
 type DbRow = { id: string; status: 'active'; metadata: { passTypeId: string; expiresAt: string; cert_alerts_sent?: number[] } };
 async function buildApp(dbRows: DbRow[] = [MOCK_ROW]) {
-  const app = Fastify({ logger: { level: 'error' } });
+  const app = Fastify({ logger: false });
 
   const mockSelect = vi.fn().mockReturnValue({
     from: vi.fn().mockReturnValue({
@@ -70,7 +70,7 @@ async function buildApp(dbRows: DbRow[] = [MOCK_ROW]) {
 
   // Dynamic import to avoid top-level import before mocks are set up
   const { credentialStatusPlugin } = await import('./credential-status.js');
-  await app.register(credentialStatusPlugin, { prefix: '/v1' });
+  await app.register(credentialStatusPlugin);
 
   await app.ready();
   return app;
