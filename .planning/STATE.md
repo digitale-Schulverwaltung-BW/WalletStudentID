@@ -3,14 +3,14 @@ gsd_state_version: 1.0
 milestone: v1.1
 milestone_name: Bulk Operations + Cert Alerting
 status: planning
-stopped_at: Completed 06-01-PLAN.md
-last_updated: "2026-03-09T07:19:22.101Z"
+stopped_at: Completed 06-03-PLAN.md
+last_updated: "2026-03-09T07:28:55.710Z"
 last_activity: 2026-03-07 — v1.1 roadmap created; 10/10 requirements mapped across Phase 6 and Phase 7
 progress:
   total_phases: 2
   completed_phases: 0
   total_plans: 4
-  completed_plans: 1
+  completed_plans: 3
   percent: 0
 ---
 
@@ -46,6 +46,8 @@ Progress: [░░░░░░░░░░] 0%
 | 6. Bulk Pass Operations | TBD | - | - |
 | 7. Cert Expiration Alerting | TBD | - | - |
 | Phase 06 P01 | 197 | 3 tasks | 7 files |
+| Phase 06-bulk-pass-operations P03 | 396 | 2 tasks | 6 files |
+| Phase 06 P02 | 480 | 2 tasks | 5 files |
 
 ## Accumulated Context
 
@@ -61,6 +63,7 @@ Previous milestone decisions preserved in .planning/milestones/v1.0-ROADMAP.md.
 - Alert deduplication storage: tenant_credentials.metadata JSONB (no migration needed); revisit if audit trail required
 - [Phase 06]: pg-boss@12 chosen for queue; function name collision in queue.ts fixed by renaming inner function to queuePluginFn
 - [Phase 06]: Test scaffolds use try/catch dynamic import to allow running before route implementations exist
+- [Phase 06]: DELETE /v1/passes/bulk uses { ids: [...uuid] } per Plan 03 spec; processBulkCreate/Update/Delete exported as standalone functions for testability alongside pg-boss workers
 
 ### Pending Todos
 
@@ -74,6 +77,6 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-03-09T07:19:22.099Z
-Stopped at: Completed 06-01-PLAN.md
+Last session: 2026-03-09T07:28:47.671Z
+Stopped at: Completed 06-03-PLAN.md
 Resume file: None
