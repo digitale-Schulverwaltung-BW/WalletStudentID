@@ -3,8 +3,8 @@ gsd_state_version: 1.0
 milestone: v1.1
 milestone_name: Bulk Operations + Cert Alerting
 status: planning
-stopped_at: Completed 07-03-PLAN.md
-last_updated: "2026-03-09T21:06:11.036Z"
+stopped_at: Completed 07-02 — checkCertificates service implemented (3/4 tests GREEN)
+last_updated: "2026-03-09T21:24:12.935Z"
 last_activity: 2026-03-07 — v1.1 roadmap created; 10/10 requirements mapped across Phase 6 and Phase 7
 progress:
   total_phases: 2
@@ -53,6 +53,7 @@ Progress: [░░░░░░░░░░] 0%
 | Phase 06-bulk-pass-operations P06 | 8 | 3 tasks | 3 files |
 | Phase 07 P01 | 4 | 2 tasks | 4 files |
 | Phase 07 P03 | 271 | 1 tasks | 2 files |
+| Phase 07 P02 | 84 | 1 tasks | 1 files |
 
 ## Accumulated Context
 
@@ -78,6 +79,8 @@ Previous milestone decisions preserved in .planning/milestones/v1.0-ROADMAP.md.
 - [Phase 07]: Wave 0 test scaffolds use dynamic import inside each it() body to produce module-not-found RED state without try/catch workaround
 - [Phase 07-03]: Route uses full path /v1/credentials/status matching existing project pattern (bulk.ts/passes.ts); registered without prefix
 - [Phase 07-03]: credentialStatusPlugin fp dependencies: ['database'] only — tenant-auth registered inside plugin body, not an external dependency
+- [Phase 07]: Named createTransport import from nodemailer required for vi.mock named spy test compatibility
+- [Phase 07]: Cert alert dedup rule: skip threshold T if any sent T' <= T (suppresses retroactive alerts after more urgent threshold fired)
 
 ### Pending Todos
 
@@ -91,6 +94,6 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-03-09T21:06:11.032Z
-Stopped at: Completed 07-03-PLAN.md
+Last session: 2026-03-09T21:23:59.700Z
+Stopped at: Completed 07-02 — checkCertificates service implemented (3/4 tests GREEN)
 Resume file: None
