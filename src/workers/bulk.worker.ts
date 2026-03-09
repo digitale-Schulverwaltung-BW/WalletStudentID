@@ -233,10 +233,10 @@ export async function registerBulkWorkers(fastify: FastifyInstance): Promise<voi
   // bulk-pass-delete — fan out voidPass per external_id
   // -------------------------------------------------------------------------
   await fastify.queue.work('bulk-pass-delete', async (job) => {
-    const { jobId, tenantId, externalIds } = job.data as {
+    const { jobId, tenantId, ids } = job.data as {
       jobId: string;
       tenantId: string;
-      externalIds: string[];
+      ids: string[];
     };
 
     await (db as unknown as { execute: (q: unknown) => Promise<unknown> }).execute(
@@ -246,15 +246,15 @@ export async function registerBulkWorkers(fastify: FastifyInstance): Promise<voi
     const limit = pLimit(5);
 
     await Promise.all(
-      externalIds.map((externalId, index) =>
+      ids.map((id, index) =>
         limit(async () => {
           try {
-            await voidPass(db as FastifyInstance['db'], externalId, tenantId, fastify.config);
+            await voidPass(db as FastifyInstance['db'], id, tenantId, fastify.config);
 
             await updateJobItem(db, jobId, index, {
               index,
               status: 'succeeded',
-              passId: externalId,
+              passId: id,
             });
           } catch (err) {
             await updateJobItem(db, jobId, index, {
