@@ -3,14 +3,14 @@ gsd_state_version: 1.0
 milestone: v1.1
 milestone_name: Bulk Operations + Cert Alerting
 status: planning
-stopped_at: Completed 06-05-PLAN.md
-last_updated: "2026-03-09T11:41:02.768Z"
+stopped_at: Completed 06-06-PLAN.md
+last_updated: "2026-03-09T12:18:21.879Z"
 last_activity: 2026-03-07 — v1.1 roadmap created; 10/10 requirements mapped across Phase 6 and Phase 7
 progress:
   total_phases: 2
   completed_phases: 1
-  total_plans: 5
-  completed_plans: 5
+  total_plans: 6
+  completed_plans: 6
   percent: 0
 ---
 
@@ -50,6 +50,7 @@ Progress: [░░░░░░░░░░] 0%
 | Phase 06 P02 | 480 | 2 tasks | 5 files |
 | Phase 06-bulk-pass-operations P04 | 8 | 2 tasks | 2 files |
 | Phase 06-bulk-pass-operations P05 | 2 | 2 tasks | 2 files |
+| Phase 06-bulk-pass-operations P06 | 8 | 3 tasks | 3 files |
 
 ## Accumulated Context
 
@@ -70,6 +71,7 @@ Previous milestone decisions preserved in .planning/milestones/v1.0-ROADMAP.md.
 - [Phase 06-bulk-pass-operations]: GET /v1/jobs/:jobId uses flat response shape matching test scaffold expectations from Plan 01
 - [Phase 06-bulk-pass-operations]: bulk-cleanup cron at 04:00 daily with 24-hour retention (distinct from log-cleanup at 03:00)
 - [Phase 06-bulk-pass-operations]: vi.mocked(withTenant).mockImplementationOnce used for BULK-06 test to simulate RLS returning [] without affecting module-level mock
+- [Phase 06-bulk-pass-operations]: pg-boss v12 WorkHandler always receives Job<T>[] — job[0].data is required; job.data does not exist
 
 ### Pending Todos
 
@@ -83,6 +85,6 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-03-09T11:41:02.767Z
-Stopped at: Completed 06-05-PLAN.md
+Last session: 2026-03-09T12:18:21.877Z
+Stopped at: Completed 06-06-PLAN.md
 Resume file: None
