@@ -20,6 +20,7 @@ import { deviceLogRoutesPlugin } from './routes/apple-wallet/v1/device-log.js';
 import { adminDeviceLogsRoutesPlugin } from './routes/admin/device-logs.js';
 import { googleCallbackRoutesPlugin } from './routes/google-wallet/v1/callbacks.js';
 import { logCleanupPlugin } from './plugins/log-cleanup.js';
+import { queuePlugin } from './plugins/queue.js';
 import { healthPlugin } from './routes/health.js';
 
 export async function buildApp() {
@@ -124,6 +125,9 @@ export async function buildApp() {
 
   // Register database plugin
   await fastify.register(databasePlugin);
+
+  // Register pg-boss queue plugin (depends on database + config)
+  await fastify.register(queuePlugin);
 
   // Register platform admin auth (protects /v1/ routes)
   await fastify.register(adminAuthPlugin);
