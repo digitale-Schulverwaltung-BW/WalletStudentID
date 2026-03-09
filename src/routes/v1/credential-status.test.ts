@@ -21,15 +21,6 @@ vi.mock('../../plugins/tenant-auth.js', () => ({
   }, { name: 'tenant-auth' }),
 }));
 
-vi.mock('drizzle-orm', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('drizzle-orm')>();
-  return {
-    ...actual,
-    eq: vi.fn(actual.eq),
-    and: vi.fn(actual.and),
-  };
-});
-
 // ---------------------------------------------------------------------------
 // Constants
 // ---------------------------------------------------------------------------
@@ -54,8 +45,9 @@ const MOCK_ROW = {
 // App builder
 // ---------------------------------------------------------------------------
 
-async function buildApp(dbRows: typeof MOCK_ROW[] = [MOCK_ROW]) {
-  const app = Fastify({ logger: false });
+type DbRow = { id: string; status: 'active'; metadata: { passTypeId: string; expiresAt: string; cert_alerts_sent?: number[] } };
+async function buildApp(dbRows: DbRow[] = [MOCK_ROW]) {
+  const app = Fastify({ logger: { level: 'error' } });
 
   const mockSelect = vi.fn().mockReturnValue({
     from: vi.fn().mockReturnValue({
