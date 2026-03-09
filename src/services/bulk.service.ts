@@ -1,0 +1,130 @@
+import { sql } from 'drizzle-orm';
+import { bulkJobs } from '../db/schema.js';
+import type { BulkJobOperation } from '../db/schema.js';
+import { withTenant } from '../plugins/database.js';
+import type { Database } from '../plugins/database.js';
+import { AppError } from '../lib/errors.js';
+
+// ---------------------------------------------------------------------------
+// Item result types
+// ---------------------------------------------------------------------------
+
+export interface SucceededCreateItem {
+  index: number;
+  external_id?: string;
+  status: 'succeeded';
+  passId: string;
+  appleDownloadUrl: string | null;
+  googleSaveUrl: string | null;
+}
+
+export interface SucceededUpdateItem {
+  index: number;
+  status: 'succeeded';
+  passId: string;
+}
+
+export interface FailedItem {
+  index: number;
+  external_id?: string;
+  status: 'failed';
+  error: { code: string; message: string };
+  retryable: boolean;
+}
+
+export type AnySucceededItem = SucceededCreateItem | SucceededUpdateItem;
+
+// ---------------------------------------------------------------------------
+// insertBulkJob — create a bulk_jobs row and return the new job UUID
+// ---------------------------------------------------------------------------
+
+export async function insertBulkJob(
+  db: Database,
+  tenantId: string,
+  operation: BulkJobOperation,
+  itemCount: number,
+  initialItems: unknown[],
+): Promise<string> {
+  const pendingItems = initialItems.map((_, i) => ({ index: i, status: 'pending' }));
+
+  const inserted = await withTenant(db, tenantId, async (tx) => {
+    return tx.insert(bulkJobs).values({
+      tenantId,
+      operation,
+      status: 'queued',
+      items: pendingItems,
+      total: itemCount,
+      succeeded: 0,
+      failed: 0,
+      pending: itemCount,
+    }).returning({ id: bulkJobs.id });
+  });
+
+  return inserted[0].id;
+}
+
+// ---------------------------------------------------------------------------
+// updateJobItem — atomically update one item in the JSONB array
+// ---------------------------------------------------------------------------
+
+export async function updateJobItem(
+  db: Database,
+  jobId: string,
+  index: number,
+  result: SucceededCreateItem | FailedItem,
+): Promise<void> {
+  const isSuccess = result.status === 'succeeded';
+
+  await db.execute(sql`
+    UPDATE bulk_jobs
+    SET
+      items = jsonb_set(items, ${`{${index}}`}, ${JSON.stringify(result)}::jsonb),
+      ${isSuccess ? sql`succeeded = succeeded + 1,` : sql`failed = failed + 1,`}
+      pending = pending - 1,
+      updated_at = NOW()
+    WHERE id = ${jobId}
+  `);
+}
+
+// ---------------------------------------------------------------------------
+// finalizeJob — mark a job as completed
+// ---------------------------------------------------------------------------
+
+export async function finalizeJob(
+  db: Database,
+  jobId: string,
+): Promise<void> {
+  await db.execute(sql`
+    UPDATE bulk_jobs
+    SET status = 'completed', updated_at = NOW()
+    WHERE id = ${jobId}
+  `);
+}
+
+// ---------------------------------------------------------------------------
+// extractItemError — normalize any thrown value to { code, message }
+// ---------------------------------------------------------------------------
+
+export function extractItemError(err: unknown): { code: string; message: string } {
+  if (err instanceof AppError) {
+    return { code: err.code, message: err.message };
+  }
+  return { code: 'INTERNAL_ERROR', message: String(err) };
+}
+
+// ---------------------------------------------------------------------------
+// isRetryable — true for transient infrastructure errors only
+// ---------------------------------------------------------------------------
+
+const RETRYABLE_CODES = new Set([
+  'APPLE_SIGNING_TIMEOUT',
+  'APPLE_SIGNING_FAILED',
+  'GOOGLE_WALLET_ERROR',
+]);
+
+export function isRetryable(err: unknown): boolean {
+  if (err instanceof AppError) {
+    return RETRYABLE_CODES.has(err.code);
+  }
+  return false;
+}
