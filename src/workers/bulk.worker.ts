@@ -149,7 +149,7 @@ export async function registerBulkWorkers(fastify: FastifyInstance): Promise<voi
   // bulk-pass-create — fan out createPass per item
   // -------------------------------------------------------------------------
   await fastify.queue.work('bulk-pass-create', async (job) => {
-    const payload = job.data as BulkCreatePayload;
+    const payload = (job[0] as { data: BulkCreatePayload }).data;
     const { jobId } = payload;
 
     await (db as unknown as { execute: (q: unknown) => Promise<unknown> }).execute(
@@ -190,11 +190,7 @@ export async function registerBulkWorkers(fastify: FastifyInstance): Promise<voi
   // bulk-pass-update — fan out updatePass per item
   // -------------------------------------------------------------------------
   await fastify.queue.work('bulk-pass-update', async (job) => {
-    const { jobId, tenantId, items } = job.data as {
-      jobId: string;
-      tenantId: string;
-      items: Array<{ id: string; student: Record<string, unknown> }>;
-    };
+    const { jobId, tenantId, items } = (job[0] as { data: { jobId: string; tenantId: string; items: Array<{ id: string; student: Record<string, unknown> }> } }).data;
 
     await (db as unknown as { execute: (q: unknown) => Promise<unknown> }).execute(
       sql`UPDATE bulk_jobs SET status = 'processing', updated_at = NOW() WHERE id = ${jobId}`,
@@ -238,11 +234,7 @@ export async function registerBulkWorkers(fastify: FastifyInstance): Promise<voi
   // bulk-pass-delete — fan out voidPass per external_id
   // -------------------------------------------------------------------------
   await fastify.queue.work('bulk-pass-delete', async (job) => {
-    const { jobId, tenantId, ids } = job.data as {
-      jobId: string;
-      tenantId: string;
-      ids: string[];
-    };
+    const { jobId, tenantId, ids } = (job[0] as { data: { jobId: string; tenantId: string; ids: string[] } }).data;
 
     await (db as unknown as { execute: (q: unknown) => Promise<unknown> }).execute(
       sql`UPDATE bulk_jobs SET status = 'processing', updated_at = NOW() WHERE id = ${jobId}`,
