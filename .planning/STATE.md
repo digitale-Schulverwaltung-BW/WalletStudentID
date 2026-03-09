@@ -3,14 +3,14 @@ gsd_state_version: 1.0
 milestone: v1.1
 milestone_name: Bulk Operations + Cert Alerting
 status: planning
-stopped_at: Completed 07-02 — checkCertificates service implemented (3/4 tests GREEN)
-last_updated: "2026-03-09T21:24:12.935Z"
+stopped_at: Completed 07-04 — cert-check plugin created, certCheckPlugin and credentialStatusPlugin wired into app.ts
+last_updated: "2026-03-09T21:34:14.681Z"
 last_activity: 2026-03-07 — v1.1 roadmap created; 10/10 requirements mapped across Phase 6 and Phase 7
 progress:
   total_phases: 2
-  completed_phases: 1
+  completed_phases: 2
   total_plans: 10
-  completed_plans: 8
+  completed_plans: 10
   percent: 0
 ---
 
@@ -54,6 +54,7 @@ Progress: [░░░░░░░░░░] 0%
 | Phase 07 P01 | 4 | 2 tasks | 4 files |
 | Phase 07 P03 | 271 | 1 tasks | 2 files |
 | Phase 07 P02 | 84 | 1 tasks | 1 files |
+| Phase 07 P04 | 10 | 2 tasks | 2 files |
 
 ## Accumulated Context
 
@@ -81,6 +82,9 @@ Previous milestone decisions preserved in .planning/milestones/v1.0-ROADMAP.md.
 - [Phase 07-03]: credentialStatusPlugin fp dependencies: ['database'] only — tenant-auth registered inside plugin body, not an external dependency
 - [Phase 07]: Named createTransport import from nodemailer required for vi.mock named spy test compatibility
 - [Phase 07]: Cert alert dedup rule: skip threshold T if any sent T' <= T (suppresses retroactive alerts after more urgent threshold fired)
+- [Phase 07-04]: certCheckPlugin placed after bulkCleanupPlugin — cron plugins grouped at 03:00/04:00/05:00
+- [Phase 07-04]: credentialStatusPlugin registered at /v1 prefix after bulkRoutesPlugin to group credential routes
+- [Phase 07-04]: Single-instance constraint documented in cert-check.ts; pg-boss advisory lock deferred to v1.2
 
 ### Pending Todos
 
@@ -94,6 +98,6 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-03-09T21:23:59.700Z
-Stopped at: Completed 07-02 — checkCertificates service implemented (3/4 tests GREEN)
+Last session: 2026-03-09T21:34:14.678Z
+Stopped at: Completed 07-04 — cert-check plugin created, certCheckPlugin and credentialStatusPlugin wired into app.ts
 Resume file: None

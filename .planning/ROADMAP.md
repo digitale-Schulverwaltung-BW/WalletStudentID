@@ -31,7 +31,7 @@ Full phase details: .planning/milestones/v1.0-ROADMAP.md
 - Add SMTP env vars to `src/config.ts` and `.env.example`
 
 - [x] **Phase 6: Bulk Pass Operations** - Async bulk create/update/delete via pg-boss job queue with per-item partial success and tenant-isolated status polling (completed 2026-03-09)
-- [ ] **Phase 7: Certificate Expiration Alerting** - Daily cron cert expiry scanner with threshold-based SMTP alerts, deduplication, and ops visibility endpoint
+- [x] **Phase 7: Certificate Expiration Alerting** - Daily cron cert expiry scanner with threshold-based SMTP alerts, deduplication, and ops visibility endpoint (completed 2026-03-09)
 
 ## Phase Details
 
@@ -82,4 +82,4 @@ Plans:
 | 4. Apple Callback Web Service | v1.0 | 3/3 | Complete | 2026-03-06 |
 | 5. Pass Lifecycle + Google Callbacks | v1.0 | 3/3 | Complete | 2026-03-06 |
 | 6. Bulk Pass Operations | 6/6 | Complete   | 2026-03-09 | - |
-| 7. Certificate Expiration Alerting | 2/4 | In Progress|  | - |
+| 7. Certificate Expiration Alerting | 4/4 | Complete   | 2026-03-09 | - |
