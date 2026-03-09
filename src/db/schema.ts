@@ -5,6 +5,7 @@ import {
   timestamp,
   jsonb,
   boolean,
+  integer,
   index,
   uniqueIndex,
 } from 'drizzle-orm/pg-core';
@@ -261,6 +262,34 @@ export const deviceLogs = pgTable(
   ],
 );
 
+// ---------------------------------------------------------------------------
+// bulk_jobs — async bulk pass operation tracking with tenant isolation
+// ---------------------------------------------------------------------------
+export type BulkJobStatus = 'queued' | 'processing' | 'completed';
+export type BulkJobOperation = 'create' | 'update' | 'delete';
+
+export const bulkJobs = pgTable(
+  'bulk_jobs',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    tenantId: uuid('tenant_id')
+      .notNull()
+      .references(() => tenants.id, { onDelete: 'cascade' }),
+    operation: text('operation').notNull().$type<BulkJobOperation>(),
+    status: text('status').notNull().default('queued').$type<BulkJobStatus>(),
+    items: jsonb('items').notNull().default([]).$type<unknown[]>(),
+    total: integer('total').notNull().default(0),
+    succeeded: integer('succeeded').notNull().default(0),
+    failed: integer('failed').notNull().default(0),
+    pending: integer('pending').notNull().default(0),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index('idx_bulk_jobs_tenant').on(table.tenantId, table.createdAt),
+  ],
+);
+
 export type Tenant = typeof tenants.$inferSelect;
 export type NewTenant = typeof tenants.$inferInsert;
 export type ApiKey = typeof apiKeys.$inferSelect;
@@ -275,3 +304,5 @@ export type DeviceRegistration = typeof deviceRegistrations.$inferSelect;
 export type NewDeviceRegistration = typeof deviceRegistrations.$inferInsert;
 export type DeviceLog = typeof deviceLogs.$inferSelect;
 export type NewDeviceLog = typeof deviceLogs.$inferInsert;
+export type BulkJob = typeof bulkJobs.$inferSelect;
+export type NewBulkJob = typeof bulkJobs.$inferInsert;
