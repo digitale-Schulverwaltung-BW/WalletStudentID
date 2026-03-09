@@ -45,13 +45,14 @@ Full phase details: .planning/milestones/v1.0-ROADMAP.md
   3. One student record with invalid data causes only that item to fail; all other items in the batch continue processing and complete
   4. Operator can patch existing passes and delete/void passes in bulk via PATCH /v1/passes/bulk and DELETE /v1/passes/bulk, each returning a jobId
   5. A tenant polling a jobId created by a different tenant receives 404, not the other tenant's job data
-**Plans**: 4 plans
+**Plans**: 5 plans
 
 Plans:
 - [ ] 06-01-PLAN.md — DB migration + pg-boss queue plugin + Wave 0 test scaffolds
 - [ ] 06-02-PLAN.md — POST /v1/passes/bulk route + bulk-pass-create worker (BULK-01, BULK-03)
 - [ ] 06-03-PLAN.md — PATCH + DELETE /v1/passes/bulk routes + update/delete workers (BULK-04, BULK-05)
 - [ ] 06-04-PLAN.md — GET /v1/jobs/:jobId status polling + 24-hour cleanup cron (BULK-02, BULK-06)
+- [ ] 06-05-PLAN.md — Gap closure: DELETE worker field name fix + BULK-06 test hardening (BULK-05, BULK-06)
 
 ### Phase 7: Certificate Expiration Alerting
 **Goal**: Operations team receives email at 60, 30, and 7 days before any Apple p12 certificate expires, each threshold fires exactly once per credential, and a single API call shows current expiry status for all tenants
