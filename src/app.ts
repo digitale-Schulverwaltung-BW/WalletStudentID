@@ -21,9 +21,11 @@ import { adminDeviceLogsRoutesPlugin } from './routes/admin/device-logs.js';
 import { googleCallbackRoutesPlugin } from './routes/google-wallet/v1/callbacks.js';
 import { logCleanupPlugin } from './plugins/log-cleanup.js';
 import { bulkCleanupPlugin } from './plugins/bulk-cleanup.js';
+import { certCheckPlugin } from './plugins/cert-check.js';
 import { queuePlugin } from './plugins/queue.js';
 import { healthPlugin } from './routes/health.js';
 import { bulkRoutesPlugin } from './routes/v1/bulk.js';
+import { credentialStatusPlugin } from './routes/v1/credential-status.js';
 import { registerBulkWorkers } from './workers/bulk.worker.js';
 
 export async function buildApp() {
@@ -177,8 +179,14 @@ export async function buildApp() {
   // Bulk job cleanup cron (24-hour retention for bulk_jobs)
   await fastify.register(bulkCleanupPlugin);
 
+  // Certificate expiration alerting cron (daily at 05:00)
+  await fastify.register(certCheckPlugin);
+
   // Register bulk routes (POST/PATCH/DELETE /v1/passes/bulk + GET /v1/jobs/:jobId)
   await fastify.register(bulkRoutesPlugin);
+
+  // Register credential expiry status route (tenant API key auth)
+  await fastify.register(credentialStatusPlugin, { prefix: '/v1' });
 
   // Register bulk workers once the server is ready (pg-boss must be started)
   fastify.addHook('onReady', async () => {
