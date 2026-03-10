@@ -41,12 +41,10 @@ async function makeFastify(
     sendMailMock?: ReturnType<typeof vi.fn>;
   } = {},
 ) {
-  const {
-    dbRows = [],
-    smtpHost = 'smtp.example.com',
-    certAlertEmail = 'admin@example.com',
-    sendMailMock = vi.fn().mockResolvedValue({ messageId: 'id' }),
-  } = overrides;
+  const dbRows = overrides.dbRows ?? [];
+  const smtpHost = 'smtpHost' in overrides ? overrides.smtpHost : 'smtp.example.com';
+  const certAlertEmail = overrides.certAlertEmail ?? 'admin@example.com';
+  const sendMailMock = overrides.sendMailMock ?? vi.fn().mockResolvedValue({ messageId: 'id' });
 
   const updateWhereMock = vi.fn().mockResolvedValue([]);
   const setMock = vi.fn().mockReturnValue({ where: updateWhereMock });
