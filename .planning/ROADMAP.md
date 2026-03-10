@@ -64,13 +64,14 @@ Plans:
   2. Running the daily cert check 60 consecutive days before expiry sends exactly three emails (one at each threshold), not 60
   3. Operator calls GET /v1/credentials/status and sees each Apple credential's tenant, expiry date, and days-remaining in a single response
   4. When SMTP environment variables are not set, cert threshold warnings appear in the application log (log.warn) instead of crashing or silently doing nothing
-**Plans**: 4 plans
+**Plans**: 5 plans
 
 Plans:
 - [ ] 07-01-PLAN.md — nodemailer install + optional SMTP env vars in config + Wave 0 test scaffolds
 - [ ] 07-02-PLAN.md — cert-alert.service.ts: checkCertificates() with threshold loop, deduplication, SMTP fallback (CERT-01, CERT-02, CERT-04)
 - [ ] 07-03-PLAN.md — GET /v1/credentials/status route with tenantAuth (CERT-03)
 - [ ] 07-04-PLAN.md — cert-check cron plugin + wire both into app.ts (CERT-01, CERT-02, CERT-03, CERT-04)
+- [ ] 07-05-PLAN.md — Gap closure: double-prefix fix in app.ts + makeFastify destructuring bug fix (CERT-03, CERT-04)
 
 ## Progress
 
@@ -82,4 +83,4 @@ Plans:
 | 4. Apple Callback Web Service | v1.0 | 3/3 | Complete | 2026-03-06 |
 | 5. Pass Lifecycle + Google Callbacks | v1.0 | 3/3 | Complete | 2026-03-06 |
 | 6. Bulk Pass Operations | 6/6 | Complete   | 2026-03-09 | - |
-| 7. Certificate Expiration Alerting | 4/4 | Complete   | 2026-03-09 | - |
+| 7. Certificate Expiration Alerting | 4/5 | In Progress   | - | - |
