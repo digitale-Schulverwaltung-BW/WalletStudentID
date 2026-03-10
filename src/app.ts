@@ -186,7 +186,7 @@ export async function buildApp() {
   await fastify.register(bulkRoutesPlugin);
 
   // Register credential expiry status route (tenant API key auth)
-  await fastify.register(credentialStatusPlugin, { prefix: '/v1' });
+  await fastify.register(credentialStatusPlugin);
 
   // Register bulk workers once the server is ready (pg-boss must be started)
   fastify.addHook('onReady', async () => {
