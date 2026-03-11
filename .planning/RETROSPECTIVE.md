@@ -58,12 +58,63 @@
 
 ---
 
+## Milestone: v1.1 Bulk Operations + Cert Alerting
+
+**Shipped:** 2026-03-11
+**Phases:** 2 (6-7) | **Plans:** 11
+**Timeline:** 2026-03-03 → 2026-03-10 (7 days, ~43 commits)
+
+### What Was Built
+
+- Async bulk pass operations: POST/PATCH/DELETE /v1/passes/bulk — 202 Accepted + jobId; pg-boss@12 queue fans out to createPass/updatePass/voidPass with p-limit(5) concurrency
+- Per-item partial failure isolation: typed { code, message, retryable } error shape; one failure doesn't abort others
+- Tenant-isolated job status: GET /v1/jobs/:jobId with PostgreSQL RLS on bulk_jobs table; 24h cleanup cron
+- Apple p12 expiry alerting: checkCertificates() cross-tenant admin scan, THRESHOLDS [60,30,7], dedup via tenant credential metadata, SMTP with log.warn fallback
+- GET /v1/credentials/status: authenticated single-call expiry visibility for all tenant Apple credentials
+
+### What Worked
+
+- **Gap-closure plan pattern**: Two gap plans (06-05, 06-06, 07-05) cleanly isolated late-stage rework without touching original plans. Final verification scores went from 11/12 → 12/12 and 6/8 → 8/8.
+- **SMTP-optional design from the start**: Making createTransporter return null rather than throwing when SMTP fields are absent avoided a whole class of startup-crash bugs.
+- **p-limit(5) + per-item try/catch**: Clean fan-out pattern — no inter-item coupling, typed partial failure result, composable with pg-boss.
+- **jsonb_set for atomic item updates**: `UPDATE bulk_jobs SET items = jsonb_set(items, '{N}', $value)` avoids read-modify-write races during concurrent fan-out.
+
+### What Was Inefficient
+
+- **pg-boss named import bug (PgBoss vs { PgBoss })**: The default import vs named import issue caused TypeScript strict mode failures late in phase 6. Should have verified pg-boss import style against TypeScript declarations in plan 01.
+- **job[0].data destructuring (06-06)**: pg-boss v12 queues jobs as an array; accessing `job.data` instead of `job[0].data` silently passed TypeScript but would fail at runtime. This pattern wasn't caught until the TypeScript fix pass in 06-06.
+- **makeFastify test helper destructuring**: The default value pattern `{ smtpHost = 'smtp.example.com' }` swallowed an explicitly-passed `undefined`, breaking test 4 (SMTP fallback). A subtle JS footgun that required its own gap-closure plan step.
+- **Double-prefix registration bug**: `credentialStatusPlugin` registered with `{ prefix: '/v1' }` despite the route already declaring the full internal path — caught only in 07-05. A pattern check against existing plugins (bulkRoutesPlugin) would have prevented this.
+
+### Patterns Established
+
+- pg-boss workers: always use `(job[0] as { data: T }).data` — not `job.data`; pg-boss v12 queues as array
+- SMTP transporter: return `null` (not throw) when config absent; callers null-check before sending
+- Bulk routes: bulk.service.ts helpers (createBulkJob, updateJobItem, finalizeJob) + separate worker fan-out in bulk.worker.ts
+- App.ts plugin registration: plugins with internal full paths (e.g. `/v1/credentials/status`) must NOT receive `{ prefix: '/v1' }` option — check against bulkRoutesPlugin/passRoutesPlugin for consistency
+
+### Key Lessons
+
+- pg-boss v12 workers receive `job[]` (array), not `job` — always destructure `job[0].data` explicitly
+- Default parameters in test helpers swallow `undefined` — use `'key' in overrides ? overrides.key : default` for explicit override-with-undefined patterns
+- Verify route plugin registration style against existing plugins before writing; double-prefix is invisible until a live curl
+- Gap-closure plans are effective when scoped to one problem each; 06-05 (field name), 06-06 (TS errors), 07-05 (double-prefix + test helper) each took one session
+
+### Cost Observations
+
+- Model mix: sonnet throughout
+- Sessions: ~7 active days
+- Notable: 266/266 tests green at ship; two phases each required 2 verification re-runs before passing; audit found tech_debt status (no blockers)
+
+---
+
 ## Cross-Milestone Trends
 
-| Metric | v1.0 |
-|--------|------|
-| Timeline | 4 days |
-| Phases | 5 |
-| Plans | 19 |
-| Tests at ship | 258/258 |
-| Notable bugs | googleapis ESM auth, passkit-generator props clone, icon.png required |
+| Metric | v1.0 | v1.1 |
+|--------|------|------|
+| Timeline | 4 days | 7 days |
+| Phases | 5 | 2 |
+| Plans | 19 | 11 |
+| Tests at ship | 258/258 | 266/266 |
+| Gap closure plans | 0 | 3 (06-05, 06-06, 07-05) |
+| Notable bugs | googleapis ESM auth, passkit-generator props clone, icon.png required | pg-boss array job[0].data, test helper undefined swallow, double-prefix plugin registration |
