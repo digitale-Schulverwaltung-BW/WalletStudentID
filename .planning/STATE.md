@@ -2,15 +2,15 @@
 gsd_state_version: 1.0
 milestone: v1.5
 milestone_name: Admin Web UI
-status: in-progress
-stopped_at: "08-01: Admin workspace bootstrap complete"
-last_updated: "2026-03-13T13:46:45Z"
-last_activity: 2026-03-13 — 08-01 admin workspace + test stubs complete
+status: executing
+stopped_at: Completed 08-02-PLAN.md
+last_updated: "2026-03-13T13:54:51.926Z"
+last_activity: 2026-03-13 — 08-01 admin workspace bootstrap complete
 progress:
   total_phases: 4
-  completed_phases: 0
-  total_plans: 0
-  completed_plans: 1
+  completed_phases: 1
+  total_plans: 2
+  completed_plans: 2
   percent: 35
 ---
 
@@ -45,6 +45,8 @@ Recent decisions affecting v1.5 work:
 - [08-01]: modulePreload: { polyfill: false } object form (not boolean) — boolean form is broken in some Vite versions
 - [08-01]: assetsInlineLimit: 0 prevents any assets being inlined, ensuring full CSP compliance
 - [08-01]: base: '/admin/' so Vite correctly prefixes all asset references for Fastify's /admin prefix routing
+- [Phase 08-infrastructure-plumbing]: wildcard:false on @fastify/static prevents SPA from swallowing API routes — INFRA-02 isolation preserved
+- [Phase 08-infrastructure-plumbing]: Dockerfile copies src/assets/ to ./assets/ to satisfy wwdr-g4.pem runtime path from dist/server.js
 
 ### Pending Todos
 
@@ -59,6 +61,6 @@ None.
 
 ## Session Continuity
 
-Last session: 2026-03-13T13:46:45Z
-Stopped at: Completed 08-01-PLAN.md
-Resume file: .planning/phases/08-infrastructure-plumbing/08-01-SUMMARY.md
+Last session: 2026-03-13T13:54:51.923Z
+Stopped at: Completed 08-02-PLAN.md
+Resume file: None

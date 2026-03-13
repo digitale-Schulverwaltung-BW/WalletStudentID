@@ -12,7 +12,7 @@ Requirements for the Admin Web UI milestone. Each maps to roadmap phases (phases
 - [x] **INFRA-01**: Admin React SPA is built with Vite 6 in a separate `admin/` workspace and served from Fastify at `/admin` via `@fastify/static`
 - [x] **INFRA-02**: `GET /v1/nonexistent` continues to return JSON 404 after static serving is registered (SPA fallback does not leak into API namespace)
 - [x] **INFRA-03**: Admin SPA loads correctly in a production build without CSP violations (`@fastify/helmet` compatibility)
-- [ ] **INFRA-04**: Admin build is included in the Docker image via a multi-stage build step
+- [x] **INFRA-04**: Admin build is included in the Docker image via a multi-stage build step
 
 ### Authentication
 
@@ -86,7 +86,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | INFRA-01 | Phase 8 | Complete |
 | INFRA-02 | Phase 8 | Complete |
 | INFRA-03 | Phase 8 | Complete |
-| INFRA-04 | Phase 8 | Pending |
+| INFRA-04 | Phase 8 | Complete |
 | AUTH-01 | Phase 9 | Pending |
 | AUTH-02 | Phase 9 | Pending |
 | AUTH-03 | Phase 9 | Pending |
