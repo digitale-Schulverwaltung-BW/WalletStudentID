@@ -3,14 +3,14 @@ gsd_state_version: 1.0
 milestone: v1.5
 milestone_name: Admin Web UI
 status: executing
-stopped_at: Phase 9 context gathered
-last_updated: "2026-03-13T21:44:55.476Z"
+stopped_at: Completed 09-01-PLAN.md
+last_updated: "2026-03-13T22:03:10.954Z"
 last_activity: 2026-03-13 — 08-01 admin workspace bootstrap complete
 progress:
   total_phases: 4
   completed_phases: 1
-  total_plans: 2
-  completed_plans: 2
+  total_plans: 5
+  completed_plans: 3
   percent: 35
 ---
 
@@ -47,6 +47,8 @@ Recent decisions affecting v1.5 work:
 - [08-01]: base: '/admin/' so Vite correctly prefixes all asset references for Fastify's /admin prefix routing
 - [Phase 08-infrastructure-plumbing]: wildcard:false on @fastify/static prevents SPA from swallowing API routes — INFRA-02 isolation preserved
 - [Phase 08-infrastructure-plumbing]: Dockerfile copies src/assets/ to ./assets/ to satisfy wwdr-g4.pem runtime path from dist/server.js
+- [Phase 09-admin-authentication]: vi.mock for api-key.service.js used to isolate verifyApiKey in auth route tests without real DB
+- [Phase 09-admin-authentication]: adminSessionPlugin registered with prefix in tests to mirror production registration pattern
 
 ### Pending Todos
 
@@ -61,6 +63,6 @@ None.
 
 ## Session Continuity
 
-Last session: 2026-03-13T21:44:55.396Z
-Stopped at: Phase 9 context gathered
-Resume file: .planning/phases/09-admin-authentication/09-CONTEXT.md
+Last session: 2026-03-13T22:03:04.569Z
+Stopped at: Completed 09-01-PLAN.md
+Resume file: None

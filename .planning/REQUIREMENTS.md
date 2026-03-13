@@ -16,10 +16,10 @@ Requirements for the Admin Web UI milestone. Each maps to roadmap phases (phases
 
 ### Authentication
 
-- [ ] **AUTH-01**: Platform admin can log in with `PLATFORM_ADMIN_KEY` and receive a role-scoped session JWT
-- [ ] **AUTH-02**: Tenant admin can log in with a tenant API key and receive a role-scoped session JWT
-- [ ] **AUTH-03**: Raw API key is exchanged for a session JWT at login — the raw key is never stored in browser memory or storage
-- [ ] **AUTH-04**: Unauthenticated requests to `/admin/api/` return 401
+- [x] **AUTH-01**: Platform admin can log in with `PLATFORM_ADMIN_KEY` and receive a role-scoped session JWT
+- [x] **AUTH-02**: Tenant admin can log in with a tenant API key and receive a role-scoped session JWT
+- [x] **AUTH-03**: Raw API key is exchanged for a session JWT at login — the raw key is never stored in browser memory or storage
+- [x] **AUTH-04**: Unauthenticated requests to `/admin/api/` return 401
 - [ ] **AUTH-05**: Session role (platform admin vs tenant admin) gates which screens are accessible after login
 
 ### Platform Admin — Tenants
@@ -87,10 +87,10 @@ Which phases cover which requirements. Updated during roadmap creation.
 | INFRA-02 | Phase 8 | Complete |
 | INFRA-03 | Phase 8 | Complete |
 | INFRA-04 | Phase 8 | Complete |
-| AUTH-01 | Phase 9 | Pending |
-| AUTH-02 | Phase 9 | Pending |
-| AUTH-03 | Phase 9 | Pending |
-| AUTH-04 | Phase 9 | Pending |
+| AUTH-01 | Phase 9 | Complete |
+| AUTH-02 | Phase 9 | Complete |
+| AUTH-03 | Phase 9 | Complete |
+| AUTH-04 | Phase 9 | Complete |
 | AUTH-05 | Phase 9 | Pending |
 | PLAT-01 | Phase 10 | Pending |
 | PLAT-02 | Phase 10 | Pending |
