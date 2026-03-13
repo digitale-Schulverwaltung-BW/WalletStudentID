@@ -32,14 +32,20 @@ When a school management system creates a pass, the student receives working dow
 - ✓ Bulk create/update/delete passes in a single API call with async processing — v1.1
 - ✓ Certificate expiration alerting at 60/30/7 day thresholds — v1.1
 
-### Active (v1.2 — TBD)
+### Active (v1.5 — Admin Web UI)
 
-_(Next milestone requirements to be defined via `/gsd:new-milestone`)_
+- [ ] React + Vite admin UI served from Fastify at /admin
+- [ ] Platform admin login (PLATFORM_ADMIN_KEY) and tenant admin login (tenant API key)
+- [ ] Platform admin: full CRUD for tenants, view active pass counts and cert health
+- [ ] Platform admin: credential management (Apple p12 + Google SA) and API key management per tenant
+- [ ] Platform admin: bulk job monitoring across all tenants
+- [ ] Tenant admin: searchable, sortable, paginated pass list with view/delete/reissue actions
+- [ ] Tenant admin: pass detail view (student fields, status, timestamps)
 
 ### Out of Scope
 
 - Webhook notifications to SIS on lifecycle events — deferred (uncertain benefit; revisit after v1.1)
-- Admin web UI for pass database — deferred to v1.5
+- Admin web UI themes / live preview — deferred to v2.0 (theme creator)
 - Theme editor with live preview — deferred to v2.0
 - Location/beacon functionality — explicitly not needed (student IDs)
 - QR code verification endpoint — system embeds external URL only
@@ -95,5 +101,15 @@ _(Next milestone requirements to be defined via `/gsd:new-milestone`)_
 | CERT-02 dedup: `.some(sent => sent <= threshold)` | Prevents higher-threshold re-fires if a lower one was already sent | ⚠️ Revisit — deviates from `.includes(threshold)` spec; retroactive suppression may surprise operators |
 | bulkRoutesPlugin as bare async function (no fp()) | Consistent with passRoutesPlugin convention in codebase | ⚠️ Revisit — safety relies on registration order; fragile for future refactors |
 
+## Current Milestone: v1.5 Admin Web UI
+
+**Goal:** Operational admin web UI embedded in the Fastify server — platform admins manage tenants and credentials, tenant admins manage their passes.
+
+**Target features:**
+- React + Vite SPA served at /admin via @fastify/static
+- Bearer-token-based login (PLATFORM_ADMIN_KEY = platform admin, tenant API key = tenant admin)
+- Platform admin: tenant CRUD, credential management, API key management, cert health, bulk job monitoring
+- Tenant admin: searchable/sortable pass list with view, delete, and reissue-download-links actions
+
 ---
-*Last updated: 2026-03-11 after v1.1 milestone*
+*Last updated: 2026-03-13 after v1.5 milestone start*
