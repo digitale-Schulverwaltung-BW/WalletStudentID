@@ -4,9 +4,12 @@
   "description": "Multi-tenant digital student ID wallet service",
   "main": "dist/server.js",
   "type": "module",
+  "workspaces": ["admin"],
   "scripts": {
     "dev": "tsx watch src/server.ts",
-    "build": "tsup src/server.ts --format esm --dts",
+    "build:server": "tsup src/server.ts --format esm --dts",
+    "build:admin": "npm run build -w admin",
+    "build:all": "npm run build:server && npm run build:admin",
     "start": "node dist/server.js",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
