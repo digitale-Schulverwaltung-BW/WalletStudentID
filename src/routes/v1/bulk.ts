@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { tenantAuth } from '../../plugins/tenant-auth.js';
 import { withTenant } from '../../plugins/database.js';
@@ -27,9 +27,9 @@ const studentSchema = {
     first_name:        { type: 'string', minLength: 1 },
     last_name:         { type: 'string', minLength: 1 },
     student_shortcode: { type: 'string', minLength: 1 },
-    birthdate:         { type: 'string', format: 'date' },
-    valid_from:        { type: 'string', format: 'date-time' },
-    valid_until:       { type: 'string', format: 'date-time' },
+    birthdate:         { type: 'string', format: 'date', description: 'Date of birth (YYYY-MM-DD)', examples: ['2000-01-15'] },
+    valid_from:        { type: 'string', format: 'date-time', description: 'Pass validity start (ISO 8601)', examples: ['2025-09-01T00:00:00Z'] },
+    valid_until:       { type: 'string', format: 'date-time', description: 'Pass expiry (ISO 8601)', examples: ['2026-08-31T23:59:59Z'] },
     school_name:       { type: 'string', minLength: 1 },
     school_url:        { type: 'string', format: 'uri' },
     verification_url:  { type: 'string', format: 'uri' },
@@ -55,18 +55,8 @@ const bulkCreateSchema = {
         items: {
           type: 'object',
           properties: {
-            external_id:       { type: 'string', minLength: 1, maxLength: 255 },
-            student:           studentSchema,
-            // Flat student fields (convenience / test scaffold compatibility)
-            first_name:        { type: 'string' },
-            last_name:         { type: 'string' },
-            student_shortcode: { type: 'string' },
-            birthdate:         { type: 'string' },
-            valid_from:        { type: 'string' },
-            valid_until:       { type: 'string' },
-            school_name:       { type: 'string' },
-            school_url:        { type: 'string' },
-            verification_url:  { type: 'string' },
+            external_id: { type: 'string', minLength: 1, maxLength: 255 },
+            student:     studentSchema,
           },
         },
       },
@@ -76,8 +66,15 @@ const bulkCreateSchema = {
 } as const;
 
 // ---------------------------------------------------------------------------
-// Bulk update schema
+// Bulk update schema — student fields are all optional (partial patch)
 // ---------------------------------------------------------------------------
+
+const partialStudentSchema = {
+  type: 'object',
+  minProperties: 1,
+  properties: studentSchema.properties,
+  additionalProperties: false,
+} as const;
 
 const bulkUpdateSchema = {
   body: {
@@ -89,11 +86,10 @@ const bulkUpdateSchema = {
         minItems: 1,
         items: {
           type: 'object',
+          required: ['id', 'student'],
           properties: {
-            external_id: { type: 'string', minLength: 1, maxLength: 255 },
-            id:          { type: 'string', format: 'uuid' },
-            school_name: { type: 'string' },
-            // Allow any student field for partial updates
+            id:      { type: 'string', format: 'uuid' },
+            student: partialStudentSchema,
           },
         },
       },
@@ -162,7 +158,7 @@ async function bulkRoutes(fastify: FastifyInstance): Promise<void> {
         return (tx as unknown as { select: FastifyInstance['db']['select'] })
           .select()
           .from(bulkJobs)
-          .where(eq(bulkJobs.id, jobId))
+          .where(and(eq(bulkJobs.id, jobId), eq(bulkJobs.tenantId, tenantId)))
           .limit(1);
       }) as Array<typeof bulkJobs.$inferSelect>;
 
