@@ -36,7 +36,7 @@ Full phase details: .planning/milestones/v1.1-ROADMAP.md
 **Milestone Goal:** Operational admin web UI embedded in the Fastify server — platform admins manage tenants and credentials, tenant admins manage their passes.
 
 - [x] **Phase 8: Infrastructure Plumbing** - Wire React SPA into Fastify with correct namespace isolation, CSP compatibility, and Docker build pipeline (completed 2026-03-13)
-- [ ] **Phase 9: Admin Authentication** - Login endpoint + session JWT issuance + role-gated routing in the SPA (planned 2026-03-13)
+- [x] **Phase 9: Admin Authentication** - Login endpoint + session JWT issuance + role-gated routing in the SPA (planned 2026-03-13) (completed 2026-03-13)
 - [ ] **Phase 10: Platform Admin Features** - Tenant CRUD, credential management, API key management, bulk job monitoring
 - [ ] **Phase 11: Tenant Admin Features** - Searchable paginated pass list with detail view, delete, and reissue actions
 
@@ -109,6 +109,6 @@ Plans:
 | 6. Bulk Pass Operations | v1.1 | 6/6 | Complete | 2026-03-09 |
 | 7. Certificate Expiration Alerting | v1.1 | 5/5 | Complete | 2026-03-10 |
 | 8. Infrastructure Plumbing | 2/2 | Complete    | 2026-03-13 | - |
-| 9. Admin Authentication | 2/3 | In Progress|  | - |
+| 9. Admin Authentication | 3/3 | Complete   | 2026-03-13 | - |
 | 10. Platform Admin Features | v1.5 | 0/? | Not started | - |
 | 11. Tenant Admin Features | v1.5 | 0/? | Not started | - |

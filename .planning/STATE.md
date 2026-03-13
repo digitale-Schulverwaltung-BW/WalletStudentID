@@ -3,14 +3,14 @@ gsd_state_version: 1.0
 milestone: v1.5
 milestone_name: Admin Web UI
 status: executing
-stopped_at: Completed 09-02-PLAN.md
-last_updated: "2026-03-13T22:08:11.979Z"
+stopped_at: Completed 09-03-PLAN.md
+last_updated: "2026-03-13T22:16:14.676Z"
 last_activity: 2026-03-13 — 08-01 admin workspace bootstrap complete
 progress:
   total_phases: 4
-  completed_phases: 1
+  completed_phases: 2
   total_plans: 5
-  completed_plans: 4
+  completed_plans: 5
   percent: 35
 ---
 
@@ -51,6 +51,9 @@ Recent decisions affecting v1.5 work:
 - [Phase 09-admin-authentication]: adminSessionPlugin registered with prefix in tests to mirror production registration pattern
 - [Phase 09-admin-authentication]: adminSessionPlugin uses fp() with URL-prefix filter — plain function inside a prefixed register() scope does not apply hooks to sibling-registered routes
 - [Phase 09-admin-authentication]: JWT_ADMIN_SECRET required at startup (minLength: 32) — server fails to start if absent
+- [Phase 09-admin-authentication]: shadcn/ui installed manually (component files hand-crafted) rather than via interactive CLI — avoids CI/CD issues with prompts
+- [Phase 09-admin-authentication]: Tailwind v4 @theme CSS variables used instead of v3 :root HSL custom properties — v4 does not support @apply with CSS variable tokens
+- [Phase 09-admin-authentication]: routeTree.gen.ts committed to git — required for tsc -b to succeed in CI/CD builds without dev server
 
 ### Pending Todos
 
@@ -65,6 +68,6 @@ None.
 
 ## Session Continuity
 
-Last session: 2026-03-13T22:08:11.976Z
-Stopped at: Completed 09-02-PLAN.md
+Last session: 2026-03-13T22:16:14.673Z
+Stopped at: Completed 09-03-PLAN.md
 Resume file: None
