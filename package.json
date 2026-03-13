@@ -4,7 +4,9 @@
   "description": "Multi-tenant digital student ID wallet service",
   "main": "dist/server.js",
   "type": "module",
-  "workspaces": ["admin"],
+  "workspaces": [
+    "admin"
+  ],
   "scripts": {
     "dev": "tsx watch src/server.ts",
     "build:server": "tsup src/server.ts --format esm --dts",
@@ -28,6 +30,7 @@
     "@fastify/helmet": "^13.0.2",
     "@fastify/multipart": "^9.4.0",
     "@fastify/rate-limit": "^10.3.0",
+    "@fastify/static": "^9.0.0",
     "@fastify/swagger": "^9.7.0",
     "@node-rs/argon2": "^2.0.2",
     "@parse/node-apn": "^7.1.0",

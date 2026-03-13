@@ -26,6 +26,7 @@ import { queuePlugin } from './plugins/queue.js';
 import { healthPlugin } from './routes/health.js';
 import { bulkRoutesPlugin } from './routes/v1/bulk.js';
 import { credentialStatusPlugin } from './routes/v1/credential-status.js';
+import { adminSpaPlugin } from './routes/admin-spa.js';
 import { registerBulkWorkers } from './workers/bulk.worker.js';
 
 export async function buildApp() {
@@ -187,6 +188,10 @@ export async function buildApp() {
 
   // Register credential expiry status route (tenant API key auth)
   await fastify.register(credentialStatusPlugin);
+
+  // Register admin SPA last — after all /v1/* routes and callbacks.
+  // The plugin is a no-op if dist/admin/index.html doesn't exist (dev mode).
+  await fastify.register(adminSpaPlugin);
 
   // Register bulk workers once the server is ready (pg-boss must be started)
   fastify.addHook('onReady', async () => {
