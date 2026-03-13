@@ -1,0 +1,23 @@
+import { getToken, clearToken } from './auth';
+
+export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
+  const token = getToken();
+  const response = await fetch(path, {
+    ...init,
+    headers: {
+      'Content-Type': 'application/json',
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...init?.headers,
+    },
+  });
+  if (response.status === 401) {
+    clearToken();
+    window.location.href = '/admin/login';
+    throw new Error('Session expired');
+  }
+  if (!response.ok) {
+    const body = await response.json().catch(() => ({})) as { error?: { message?: string } };
+    throw new Error(body.error?.message ?? 'Request failed');
+  }
+  return response.json() as Promise<T>;
+}
