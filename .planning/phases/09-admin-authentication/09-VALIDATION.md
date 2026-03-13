@@ -1,0 +1,77 @@
+---
+phase: 9
+slug: admin-authentication
+status: draft
+nyquist_compliant: false
+wave_0_complete: false
+created: 2026-03-13
+---
+
+# Phase 9 — Validation Strategy
+
+> Per-phase validation contract for feedback sampling during execution.
+
+---
+
+## Test Infrastructure
+
+| Property | Value |
+|----------|-------|
+| **Framework** | Vitest 4.x |
+| **Config file** | vitest.config.ts (root workspace) |
+| **Quick run command** | `vitest run src/routes/admin-api` |
+| **Full suite command** | `vitest run` |
+| **Estimated runtime** | ~10 seconds |
+
+---
+
+## Sampling Rate
+
+- **After every task commit:** Run `vitest run src/routes/admin-api`
+- **After every plan wave:** Run `vitest run`
+- **Before `/gsd:verify-work`:** Full suite must be green
+- **Max feedback latency:** 15 seconds
+
+---
+
+## Per-Task Verification Map
+
+| Task ID | Plan | Wave | Requirement | Test Type | Automated Command | File Exists | Status |
+|---------|------|------|-------------|-----------|-------------------|-------------|--------|
+| 9-W0-01 | 01 | 0 | AUTH-01, AUTH-02, AUTH-03 | unit | `vitest run src/routes/admin-api/auth.test.ts` | ❌ W0 | ⬜ pending |
+| 9-W0-02 | 01 | 0 | AUTH-04 | unit | `vitest run src/plugins/admin-session.test.ts` | ❌ W0 | ⬜ pending |
+| 9-01-01 | 01 | 1 | AUTH-01, AUTH-02, AUTH-03 | unit | `vitest run src/routes/admin-api/auth.test.ts` | ❌ W0 | ⬜ pending |
+| 9-01-02 | 01 | 1 | AUTH-04 | unit | `vitest run src/plugins/admin-session.test.ts` | ❌ W0 | ⬜ pending |
+| 9-02-01 | 02 | 2 | AUTH-05 | manual | n/a | manual-only | ⬜ pending |
+
+*Status: ⬜ pending · ✅ green · ❌ red · ⚠️ flaky*
+
+---
+
+## Wave 0 Requirements
+
+- [ ] `src/routes/admin-api/auth.test.ts` — stubs for AUTH-01, AUTH-02, AUTH-03
+- [ ] `src/plugins/admin-session.test.ts` — stubs for AUTH-04 (onRequest hook excludes login, rejects missing/invalid JWT)
+
+*Pattern to follow: existing `src/routes/admin/device-logs.test.ts` (Fastify.inject + mock-db)*
+
+---
+
+## Manual-Only Verifications
+
+| Behavior | Requirement | Why Manual | Test Instructions |
+|----------|-------------|------------|-------------------|
+| Platform admin JWT gates /admin/tenants; tenant JWT redirected to /admin/passes | AUTH-05 | TanStack Router `beforeLoad` guards use sessionStorage + window.location — not available in Vitest jsdom without excessive setup | 1. Log in with PLATFORM_ADMIN_KEY → verify landing URL is /admin/tenants. 2. Log in with tenant API key → verify landing URL is /admin/passes. 3. While logged in as tenant admin, navigate to /admin/tenants → verify redirect to /admin/passes. |
+
+---
+
+## Validation Sign-Off
+
+- [ ] All tasks have `<automated>` verify or Wave 0 dependencies
+- [ ] Sampling continuity: no 3 consecutive tasks without automated verify
+- [ ] Wave 0 covers all MISSING references
+- [ ] No watch-mode flags
+- [ ] Feedback latency < 15s
+- [ ] `nyquist_compliant: true` set in frontmatter
+
+**Approval:** pending
