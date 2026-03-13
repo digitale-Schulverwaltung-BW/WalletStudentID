@@ -85,6 +85,9 @@
 - **job[0].data destructuring (06-06)**: pg-boss v12 queues jobs as an array; accessing `job.data` instead of `job[0].data` silently passed TypeScript but would fail at runtime. This pattern wasn't caught until the TypeScript fix pass in 06-06.
 - **makeFastify test helper destructuring**: The default value pattern `{ smtpHost = 'smtp.example.com' }` swallowed an explicitly-passed `undefined`, breaking test 4 (SMTP fallback). A subtle JS footgun that required its own gap-closure plan step.
 - **Double-prefix registration bug**: `credentialStatusPlugin` registered with `{ prefix: '/v1' }` despite the route already declaring the full internal path — caught only in 07-05. A pattern check against existing plugins (bulkRoutesPlugin) would have prevented this.
+- **UAT caught two bugs missed by automated tests (2026-03-13):**
+  - *Partial PATCH validation*: `bulkUpdateSchema` reused `studentSchema` (all fields required), so `PATCH /v1/passes/bulk` with a partial student payload failed with `VALIDATION_ERROR`. Fixed by introducing `partialStudentSchema` (no `required`, `minProperties: 1`). The service layer already handled partial merges correctly — only the schema was wrong.
+  - *Tenant isolation gap in GET /v1/jobs/:jobId*: WHERE clause only filtered by `jobId`, not `tenantId`. RLS was bypassed because the DB user has `BYPASSRLS`. Tenant B could read tenant A's job. Fixed by adding explicit `eq(bulkJobs.tenantId, tenantId)` to the WHERE clause. The unit tests mocked `withTenant` and never exercised cross-tenant isolation in practice.
 
 ### Patterns Established
 
@@ -117,4 +120,5 @@
 | Plans | 19 | 11 |
 | Tests at ship | 258/258 | 266/266 |
 | Gap closure plans | 0 | 3 (06-05, 06-06, 07-05) |
+| UAT bugs found | 0 | 2 (partial PATCH schema, tenantId missing from WHERE clause) |
 | Notable bugs | googleapis ESM auth, passkit-generator props clone, icon.png required | pg-boss array job[0].data, test helper undefined swallow, double-prefix plugin registration |
