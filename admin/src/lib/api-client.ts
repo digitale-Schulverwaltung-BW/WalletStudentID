@@ -12,7 +12,9 @@ export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> 
   });
   if (response.status === 401) {
     clearToken();
-    window.location.href = '/admin/login';
+    if (!window.location.pathname.endsWith('/login')) {
+      window.location.href = '/admin/login';
+    }
     throw new Error('Session expired');
   }
   if (!response.ok) {
