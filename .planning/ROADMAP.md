@@ -51,7 +51,11 @@ Full phase details: .planning/milestones/v1.1-ROADMAP.md
   2. `GET /v1/nonexistent` returns a JSON 404 — not HTML — after static serving is registered
   3. The admin SPA loads without CSP violations when Helmet is active (production build)
   4. Running `docker build` produces an image that includes the compiled `dist/admin/` output
-**Plans**: TBD
+**Plans**: 2 plans
+
+Plans:
+- [ ] 08-01-PLAN.md — Admin workspace setup: Vite 6 + React 19 npm workspace, CSP-safe build config, test stubs (RED)
+- [ ] 08-02-PLAN.md — Fastify integration + Docker/CI: adminSpaPlugin, app.ts wiring, Dockerfile, GitLab CI update
 
 ### Phase 9: Admin Authentication
 **Goal**: Admins can log in — platform admin with `PLATFORM_ADMIN_KEY`, tenant admin with a tenant API key — and receive a role-scoped session JWT that gates which screens they can access
@@ -99,7 +103,7 @@ Full phase details: .planning/milestones/v1.1-ROADMAP.md
 | 5. Pass Lifecycle + Google Callbacks | v1.0 | 3/3 | Complete | 2026-03-06 |
 | 6. Bulk Pass Operations | v1.1 | 6/6 | Complete | 2026-03-09 |
 | 7. Certificate Expiration Alerting | v1.1 | 5/5 | Complete | 2026-03-10 |
-| 8. Infrastructure Plumbing | v1.5 | 0/? | Not started | - |
+| 8. Infrastructure Plumbing | v1.5 | 0/2 | Not started | - |
 | 9. Admin Authentication | v1.5 | 0/? | Not started | - |
 | 10. Platform Admin Features | v1.5 | 0/? | Not started | - |
 | 11. Tenant Admin Features | v1.5 | 0/? | Not started | - |
