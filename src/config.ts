@@ -11,6 +11,7 @@ const schema = {
     'LINK_SIGNING_SECRET',
     'GOOGLE_WALLET_ISSUER_ID',
     'APPLE_WALLET_WEB_SERVICE_URL',
+    'JWT_ADMIN_SECRET',
   ],
   properties: {
     DATABASE_URL: {
@@ -62,6 +63,7 @@ const schema = {
     SMTP_PASS: { type: 'string' },
     SMTP_FROM: { type: 'string' },
     CERT_ALERT_EMAIL: { type: 'string' },
+    JWT_ADMIN_SECRET: { type: 'string', minLength: 32 },
   },
 };
 
@@ -83,6 +85,7 @@ export interface AppConfig {
   SMTP_PASS?: string;
   SMTP_FROM?: string;
   CERT_ALERT_EMAIL?: string;
+  JWT_ADMIN_SECRET: string;
 }
 
 declare module 'fastify' {
