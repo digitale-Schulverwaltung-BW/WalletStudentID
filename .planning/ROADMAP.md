@@ -36,7 +36,7 @@ Full phase details: .planning/milestones/v1.1-ROADMAP.md
 **Milestone Goal:** Operational admin web UI embedded in the Fastify server — platform admins manage tenants and credentials, tenant admins manage their passes.
 
 - [x] **Phase 8: Infrastructure Plumbing** - Wire React SPA into Fastify with correct namespace isolation, CSP compatibility, and Docker build pipeline (completed 2026-03-13)
-- [ ] **Phase 9: Admin Authentication** - Login endpoint + session JWT issuance + role-gated routing in the SPA
+- [ ] **Phase 9: Admin Authentication** - Login endpoint + session JWT issuance + role-gated routing in the SPA (planned 2026-03-13)
 - [ ] **Phase 10: Platform Admin Features** - Tenant CRUD, credential management, API key management, bulk job monitoring
 - [ ] **Phase 11: Tenant Admin Features** - Searchable paginated pass list with detail view, delete, and reissue actions
 
@@ -67,7 +67,12 @@ Plans:
   3. Unauthenticated requests to `/admin/api/` return 401 — no admin data is accessible without a valid session JWT
   4. A raw API key typed into the login form is never written to `localStorage` or any browser storage — only the resulting JWT is retained (in memory)
   5. Visiting a platform-admin-only screen as a tenant admin redirects to the tenant admin view
-**Plans**: TBD
+**Plans**: 3 plans
+
+Plans:
+- [ ] 09-01-PLAN.md — Wave 0: failing test stubs for backend auth (RED)
+- [ ] 09-02-PLAN.md — Backend: admin-session plugin + login route + config + app.ts wiring
+- [ ] 09-03-PLAN.md — Frontend: TanStack Router + auth helpers + login form + role-gated shells
 
 ### Phase 10: Platform Admin Features
 **Goal**: A platform admin can manage every operational concern across all tenants from the UI — tenant lifecycle, credentials, API keys, and bulk job monitoring
