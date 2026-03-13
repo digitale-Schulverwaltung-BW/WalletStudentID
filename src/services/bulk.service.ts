@@ -126,7 +126,17 @@ export function extractItemError(err: unknown): { code: string; message: string 
   if (err instanceof AppError) {
     return { code: err.code, message: err.message };
   }
-  return { code: 'INTERNAL_ERROR', message: String(err) };
+  // Sanitize DB/internal errors — don't leak SQL, params, or stack traces
+  if (err instanceof Error) {
+    // DrizzleQueryError wraps a postgres error — prefer the cause message
+    const cause = (err as Error & { cause?: unknown }).cause;
+    if (cause instanceof Error) {
+      return { code: 'INTERNAL_ERROR', message: cause.message };
+    }
+    // Strip everything after the first newline (SQL dump follows)
+    return { code: 'INTERNAL_ERROR', message: err.message.split('\n')[0] };
+  }
+  return { code: 'INTERNAL_ERROR', message: 'An unexpected error occurred' };
 }
 
 // ---------------------------------------------------------------------------

@@ -1,4 +1,3 @@
-import fp from 'fastify-plugin';
 import type { FastifyInstance } from 'fastify';
 import { eq, and } from 'drizzle-orm';
 import { tenantCredentials } from '../../db/schema.js';
@@ -63,7 +62,4 @@ async function credentialStatus(fastify: FastifyInstance): Promise<void> {
   });
 }
 
-export const credentialStatusPlugin = fp(credentialStatus, {
-  name: 'credential-status',
-  dependencies: ['database'],
-});
+export const credentialStatusPlugin = credentialStatus;

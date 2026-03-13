@@ -20,6 +20,10 @@ async function adminAuth(fastify: FastifyInstance): Promise<void> {
       return;
     }
 
+    if (request.url.startsWith('/v1/jobs')) {
+      return;
+    }
+
     // Apple Wallet download endpoint uses HMAC token auth (not admin key)
     if (request.url.includes('/apple.pkpass')) {
       return;
