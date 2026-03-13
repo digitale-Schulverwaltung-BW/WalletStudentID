@@ -1,372 +1,589 @@
 # Architecture Patterns
 
-**Domain:** Multi-tenant wallet pass generation — v1.1 bulk operations + cert expiration alerting
-**Researched:** 2026-03-07
-**Scope:** Integration architecture for new components into the existing v1.0 Fastify 5 / PostgreSQL / Drizzle API
+**Domain:** Admin Web UI embedded in Fastify 5 — React + Vite SPA
+**Researched:** 2026-03-13
+**Scope:** Integration architecture for v1.5 admin UI into the existing Fastify 5 / TypeScript / Drizzle server
 
 ---
 
-## Context: What v1.0 Already Provides
+## Context: What Exists and Must Be Preserved
 
-The existing codebase is well-structured. Before designing new components, note what already exists and must be preserved:
-
-| Existing component | Location | v1.1 impact |
+| Existing component | Location | v1.5 impact |
 |---|---|---|
-| `pass.service.ts` — `createPass`, `updatePass`, `voidPass` | `src/services/pass.service.ts` | Bulk ops delegate to these unchanged |
-| `credential.service.ts` — `getCredentialStatus`, upload, activate | `src/services/credential.service.ts` | Cert alerting reads `metadata.expiresAt` from here |
-| `withTenant(db, tenantId, cb)` — RLS context | `src/plugins/database.ts` | All bulk DB writes must use this |
-| `decryptFromDb(record)` — AES-256-GCM decrypt | `src/lib/encryption.ts` | Not used by cert alerting (metadata.expiresAt is unencrypted) |
-| `logCleanupPlugin` — node-cron pattern | `src/plugins/log-cleanup.ts` | Template for cert-check scheduler |
-| `tenantAuth` plugin — API key → tenantId | `src/plugins/tenant-auth.ts` | Bulk routes use same auth |
-| `adminAuthPlugin` — platform admin key | `src/plugins/admin-auth.ts` | Cert alerting scheduler uses server-internal db access |
-| RLS via `set_config('app.tenant_id', ...)` | `withTenant` wrapper | Bulk ops must set tenant context per-item |
+| `adminAuthPlugin` — global `onRequest` hook, guards `/v1/` paths | `src/plugins/admin-auth.ts` | Must be amended or scoped to exclude `/admin/api/` from its blanket `/v1/` check — OR admin API lives outside `/v1/` entirely |
+| `tenantAuth` — fp() plugin, used per route group | `src/plugins/tenant-auth.ts` | Reusable for tenant-scoped admin API endpoints |
+| `@fastify/helmet` — registered globally, strips CSP for `/docs` | `src/app.ts` lines 104-113 | Same pattern needed for `/admin` to allow React's inline scripts |
+| `@fastify/rate-limit` — per-IP or per-tenant keying | `src/app.ts` lines 115-129 | Admin UI traffic should be excluded from tenant-scoped rate limiting |
+| `src/routes/admin/device-logs.ts` — existing admin route at `/admin/device-logs` | `src/routes/admin/` | Route collision risk: new admin API must not re-register `/admin/` paths |
+| Fastify `type: module` (ESM), tsup build, tsx dev | `package.json` | Vite build must output CJS-compatible static files — no issue, it outputs plain HTML/JS/CSS |
+| `@fastify/swagger` + Scalar at `/docs` | `src/app.ts` lines 70-101 | Admin API routes should be tagged separately or excluded from swagger |
 
-**Key constraint from the code:** `apple` credential `metadata.expiresAt` is stored as a plain Date in the JSONB `metadata` column (see `credential.service.ts` line 84–88). It is NOT encrypted. The cert alerting scheduler can query it directly without decryption.
+**Key constraint from `admin-auth.ts`:** The global `adminAuthPlugin` only guards requests where `request.url.startsWith('/v1/')`. Admin UI API routes MUST use a different prefix (`/admin/api/`) to avoid the global hook treating them as platform admin actions. The existing `/admin/device-logs` route handles its own auth inline — a pattern the new admin API should formalize into a plugin.
 
 ---
 
-## Recommended Architecture for v1.1
+## Recommended Architecture for v1.5
 
 ### Overview
 
 ```
-                    SIS (caller)
-                        |
-              POST /v1/passes/bulk
-              PATCH /v1/passes/bulk
-              DELETE /v1/passes/bulk
-                        |
-              [Bulk Route Handler]        (new: src/routes/v1/passes-bulk.ts)
-              tenantAuth + input validate
-                        |
-              [Bulk Service]              (new: src/services/bulk.service.ts)
-              splits items, calls pass.service per item,
-              accumulates results
-                        |
-              [pass.service.ts]           (existing, unchanged)
-              createPass / updatePass / voidPass
-                        |
-              [PostgreSQL / RLS]          (existing, unchanged)
-
-
-                  [Cert Alerting Scheduler]   (new: src/plugins/cert-alert.ts)
-                  node-cron daily at 04:00
-                        |
-                  SELECT all active Apple credentials
-                  WHERE metadata->>'expiresAt' is within threshold
-                        |
-                  [Alert Delivery]            (new: src/services/cert-alert.service.ts)
-                  POST to CERT_ALERT_WEBHOOK_URL (configurable)
-                  with tenant info + cert metadata
+Browser
+  |
+  |-- GET /admin             → Fastify: redirect to /admin/
+  |-- GET /admin/            → Fastify: serve dist/admin/index.html
+  |-- GET /admin/assets/*    → Fastify: serve dist/admin/assets/* (hashed filenames)
+  |-- GET /admin/tenants     → Fastify: serve dist/admin/index.html  (React Router)
+  |-- GET /admin/*           → Fastify: serve dist/admin/index.html  (React Router catch-all)
+  |
+  |-- POST /admin/api/auth/login       → Fastify: validate key, return token
+  |-- GET  /admin/api/tenants          → Fastify: platform admin or tenant admin data
+  |-- GET  /admin/api/passes           → Fastify: tenant-scoped pass list
+  |-- ...
+  |
+  |-- GET /v1/...            → Existing SIS API (unchanged)
+  |-- GET /apple-wallet/...  → Existing Apple callbacks (unchanged)
+  |-- GET /google-wallet/... → Existing Google callbacks (unchanged)
+  |-- GET /admin/device-logs → Existing admin debug endpoint (unchanged)
 ```
 
 ### Component Boundaries
 
-| Component | Responsibility | Communicates With |
+| Component | Responsibility | Location |
 |---|---|---|
-| `passes-bulk.ts` (new route) | Accept bulk array, validate schema, call bulk.service, return summary response | `bulk.service.ts`, `tenantAuth` plugin |
-| `bulk.service.ts` (new service) | Iterate items sequentially or with bounded concurrency; call existing `createPass` / `updatePass` / `voidPass`; accumulate per-item success/error into result array | `pass.service.ts` (existing) |
-| `cert-alert.ts` (new plugin) | node-cron scheduler, registered in `app.ts`; fires daily; queries credentials; calls cert-alert.service | `cert-alert.service.ts`, `fastify.db`, `fastify.config` |
-| `cert-alert.service.ts` (new service) | Given a list of expiring credentials (with tenant context), send alert notification (webhook POST or console.warn fallback); idempotent per run | External webhook URL or log output |
+| `adminSpaPlugin` | Register @fastify/static for `dist/admin/`, set wildcard:false, add /admin/* not-found handler serving index.html, strip CSP for /admin routes | `src/plugins/admin-spa.ts` (new) |
+| `adminApiPlugin` | Encapsulated plugin registered at prefix `/admin/api`, contains auth hook that validates PLATFORM_ADMIN_KEY or tenant API key, mounts all admin API route sub-plugins | `src/routes/admin/api/index.ts` (new) |
+| `admin-api/auth.ts` | POST /admin/api/auth/login — accepts key, determines role (platform vs tenant), returns a session token (the raw key echoed as bearer, or a short-lived signed token) | `src/routes/admin/api/auth.ts` (new) |
+| `admin-api/tenants.ts` | Platform-admin-only CRUD for tenants | `src/routes/admin/api/tenants.ts` (new) |
+| `admin-api/passes.ts` | Tenant-admin-scoped paginated pass list, delete, reissue | `src/routes/admin/api/passes.ts` (new) |
+| `admin/` (React SPA) | Vite + React + React Router project at repo root, builds to `dist/admin/` | `admin/` (new workspace) |
 
 ### Data Flow
 
-#### Bulk Create Flow
+#### Static File Serving
 
 ```
-POST /v1/passes/bulk
-Body: { passes: [ { theme_id, external_id, student, ...images }, ... ] }
-Max items: 500 (recommended limit — enforce at schema level)
-
-1. Bulk route handler validates array shape with Fastify JSON Schema
-2. bulk.service receives array + tenantId + config
-3. For each item in array:
-   a. Call createPass(db, config, item, tenantId) — existing function
-   b. Capture result (success) or caught error (failure)
-   c. Append to results array: { external_id, status: 'ok'|'error', ... }
-4. Return 200 with:
-   {
-     total: N,
-     succeeded: M,
-     failed: K,
-     results: [ { external_id, status, id?, apple_pass_url?, google_save_url?, error? }, ... ]
-   }
-
-Concurrency model: process items with bounded parallelism (e.g., p-limit at 5)
-because each item calls both apple.signer and google.signer (external I/O).
-Sequential is safer for initial implementation — revisit if throughput is needed.
+1. Browser: GET /admin/tenants
+2. Fastify adminSpaPlugin: no static file matches → setNotFoundHandler fires
+3. Handler: reply.sendFile('index.html')  (from dist/admin/)
+4. Browser receives index.html, loads /admin/assets/index-[hash].js
+5. React Router renders <TenantListPage> for route /admin/tenants
 ```
 
-#### Bulk Update Flow
+#### Admin API Login
 
 ```
-PATCH /v1/passes/bulk
-Body: { passes: [ { id, student }, ... ] }
-Same pattern: call updatePass per item, accumulate results.
-Note: updatePass already fires APNs and Google walletPatch fire-and-forget internally.
-Bulk caller does not change this — fire-and-forget side effects remain per-item.
+1. Browser: POST /admin/api/auth/login  { key: "sk_..." }
+2. adminApiPlugin onRequest hook: this is the /login endpoint itself — skip auth
+3. auth.ts handler:
+   a. Try PLATFORM_ADMIN_KEY comparison (timingSafeEqual) → role: 'platform'
+   b. Else try verifyApiKey(db, key) → role: 'tenant', tenantId
+   c. If neither matches → 401
+4. Return: { role: 'platform'|'tenant', tenantId?: string, token: key }
+   (The key IS the token — bearer auth on subsequent calls)
+5. Browser: store token in React state / context (in-memory, NOT localStorage)
 ```
 
-#### Bulk Delete (Void) Flow
+#### Admin API Data Request
 
 ```
-DELETE /v1/passes/bulk
-Body: { ids: [ uuid, ... ] }
-Call voidPass per item. voidPass is idempotent (already-voided returns early).
+1. Browser: GET /admin/api/tenants  (Authorization: Bearer <key>)
+2. adminApiPlugin onRequest hook:
+   a. Extract bearer token
+   b. Compare to PLATFORM_ADMIN_KEY → role: 'platform'
+   c. OR call verifyApiKey → role: 'tenant', tenantId
+   d. Set request.adminRole and request.tenantId
+3. Route handler checks request.adminRole — returns 403 if tenant tries platform endpoint
+4. Data fetched from DB, returned as JSON
 ```
-
-#### Cert Expiration Check Flow
-
-```
-Daily at 04:00 (node-cron, same pattern as log-cleanup plugin):
-
-1. Query tenant_credentials WHERE:
-   - platform = 'apple'
-   - status = 'active'
-   - (metadata->>'expiresAt')::timestamptz <= NOW() + INTERVAL '60 days'
-
-   Use raw SQL or Drizzle sql`` tag — Drizzle does not have native JSONB path operators.
-
-2. For each matching credential row:
-   - Compute days_until_expiry = floor((expiresAt - now) / 86400000)
-   - Determine threshold bucket: 60, 30, or 7 days
-   - Only alert if days_until_expiry is within the CURRENT threshold window
-     (to avoid alerting every day once past 60-day mark)
-     Strategy: alert when days_until_expiry crosses INTO a threshold window
-     Implementation: alert when days_until_expiry <= threshold AND > previous_threshold
-     Thresholds (descending): 60, 30, 7
-     So: alert at [54–60], [24–30], [0–7] — or simpler: alert on any day within window
-
-3. Send alert via webhook POST to CERT_ALERT_WEBHOOK_URL
-   Payload: { tenant_id, tenant_name, credential_id, platform: 'apple',
-              expires_at, days_until_expiry, common_name, pass_type_id }
-
-4. If CERT_ALERT_WEBHOOK_URL is not configured, fall back to fastify.log.warn
-
-5. No alert state stored in DB (stateless approach)
-   Consequence: alerting fires every day the cron runs while cert is in window
-   Recommendation: accept this — admins get daily reminders, not a bad property
-   Alternative (if alert fatigue is a concern): add an alert_sent_at column —
-   but adds schema complexity for v1.1; defer until proven needed
-```
-
-### RLS Interaction for Bulk Operations
-
-The `withTenant` wrapper sets `app.tenant_id` per transaction, activating PostgreSQL RLS policies. In bulk operations:
-
-- Each call to `createPass` / `updatePass` / `voidPass` already calls `withTenant` internally.
-- The bulk service does NOT need a wrapping transaction — individual per-item transactions are correct.
-- Do NOT wrap all items in a single transaction: a failure on item 50 must not roll back items 1–49.
-- The bulk route receives `tenantId` from `request.tenantId` (set by `tenantAuth`). Pass it to each per-item call.
-
-### Credential Metadata Access for Cert Alerting
-
-The cert alerting scheduler accesses credentials WITHOUT going through `withTenant` because:
-1. It is a system-level operation running outside any HTTP request.
-2. It needs to scan ALL tenants, not a single tenant.
-3. The `tenant_credentials.metadata` column is unencrypted JSONB — `expiresAt` is stored in plain text.
-4. The `encryptedData` column is never touched by the alerter.
-
-This means the scheduler uses `fastify.db` directly (not `withTenant`), querying across all tenants. This is consistent with how `logCleanupPlugin` accesses `deviceLogs` directly without tenant scoping.
-
-```
-// Alerter query pattern (Drizzle + raw sql for JSONB path):
-const expiringCreds = await fastify.db
-  .select({ ...credFields, tenantName: tenants.name, tenantEmail: tenants.contactEmail })
-  .from(tenantCredentials)
-  .innerJoin(tenants, eq(tenantCredentials.tenantId, tenants.id))
-  .where(and(
-    eq(tenantCredentials.platform, 'apple'),
-    eq(tenantCredentials.status, 'active'),
-    sql`(metadata->>'expiresAt')::timestamptz <= now() + interval '60 days'`,
-  ));
-```
-
-**Google credentials have no expiration date** — Google service account keys do not expire unless manually revoked. Cert alerting is Apple-only in v1.1.
 
 ---
 
-## New Components: File Locations
+## Integration Points with Existing Server
+
+### 1. @fastify/static — SPA Serving
+
+The SPA serving must be wrapped in an **encapsulated plugin** (not fp()-wrapped) registered at the `/admin` prefix. This is critical: `setNotFoundHandler` is scoped per encapsulation boundary. An fp()-wrapped plugin's not-found handler would apply globally.
+
+```typescript
+// src/plugins/admin-spa.ts
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import fastifyStatic from '@fastify/static';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const distAdmin = path.join(__dirname, '../../dist/admin');
+
+// NOT wrapped with fp() — encapsulation required for scoped setNotFoundHandler
+async function adminSpaPlugin(fastify: FastifyInstance): Promise<void> {
+  await fastify.register(fastifyStatic, {
+    root: distAdmin,
+    prefix: '/admin/',
+    wildcard: false,   // glob filesystem on startup, not wildcard route
+    index: ['index.html'],
+    decorateReply: false,  // avoid conflict if @fastify/static registered elsewhere
+  });
+
+  // Catch all /admin/* paths not matched by static files → serve index.html
+  fastify.setNotFoundHandler((_request, reply) => {
+    return reply.type('text/html').sendFile('index.html');
+  });
+}
+
+// Register in app.ts with prefix:
+// await fastify.register(adminSpaPlugin, { prefix: '/admin' });
+```
+
+**Why `wildcard: false`:** With `wildcard: true`, @fastify/static adds a catch-all route which conflicts with the ability to use `setNotFoundHandler` within the encapsulated context. With `wildcard: false`, it registers discrete routes for known files; unknown paths fall through to the not-found handler, which returns `index.html` — the correct SPA behavior.
+
+**Confidence:** MEDIUM — the `wildcard: false` + `setNotFoundHandler` pattern is confirmed by the @fastify/static README and Fastify help issues; exact TypeScript shape requires verification during implementation.
+
+### 2. Helmet CSP — Relaxing for /admin
+
+React's Vite-built bundles do not require inline scripts (they use module scripts with hashed filenames). However, React DevTools and some Vite dev-mode features inject inline scripts. The existing pattern in `app.ts` removes CSP for `/docs` routes. The same pattern applies to `/admin`.
+
+```typescript
+// In app.ts — extend the existing onSend hook:
+fastify.addHook('onSend', async (request, reply) => {
+  if (request.url.startsWith('/docs') || request.url.startsWith('/admin')) {
+    reply.raw.removeHeader('content-security-policy');
+  }
+});
+```
+
+In production, a narrower CSP is preferable. After the initial implementation stabilises, replace the header removal with an explicit CSP that allows `self` and the hashed asset filenames. For v1.5 scope, removing CSP for `/admin` is acceptable.
+
+**Confidence:** HIGH — existing `/docs` pattern in app.ts is identical; confirmed working.
+
+### 3. Route Namespace: /admin/api/ vs /v1/
+
+The existing `adminAuthPlugin` globally hooks `onRequest` and only acts on paths starting with `/v1/`. Admin API routes at `/admin/api/` are therefore NOT guarded by that existing plugin — they need their own auth hook.
+
+The new `adminApiPlugin` is registered as an encapsulated plugin at prefix `/admin/api`. It installs its own `onRequest` hook inside the encapsulation. This hook runs for all `/admin/api/*` routes only.
+
+```typescript
+// src/routes/admin/api/index.ts
+async function adminApiPlugin(fastify: FastifyInstance): Promise<void> {
+  fastify.addHook('onRequest', async (request, reply) => {
+    // Skip auth for the login endpoint itself
+    if (request.url === '/admin/api/auth/login') return;
+
+    const authHeader = request.headers['authorization'];
+    if (!authHeader?.startsWith('Bearer ')) {
+      return reply.code(401).send({ error: 'Unauthorized' });
+    }
+    const key = authHeader.slice(7);
+
+    // Check platform admin key first
+    const adminBuf = Buffer.from(fastify.config.PLATFORM_ADMIN_KEY, 'utf8');
+    const keyBuf = Buffer.from(key, 'utf8');
+    if (adminBuf.length === keyBuf.length && timingSafeEqual(adminBuf, keyBuf)) {
+      (request as AdminRequest).adminRole = 'platform';
+      return;
+    }
+
+    // Check tenant API key
+    const tenant = await verifyApiKey(fastify.db, key);
+    if (tenant) {
+      (request as AdminRequest).adminRole = 'tenant';
+      request.tenantId = tenant.tenantId;
+      return;
+    }
+
+    return reply.code(401).send({ error: 'Unauthorized' });
+  });
+
+  await fastify.register(authRoutes);
+  await fastify.register(tenantAdminRoutes);
+  await fastify.register(passAdminRoutes);
+  // ...
+}
+
+// Register in app.ts:
+// await fastify.register(adminApiPlugin, { prefix: '/admin/api' });
+```
+
+**Important:** Do NOT wrap `adminApiPlugin` with fp(). fp() breaks encapsulation, causing the hook to apply globally. This is consistent with the existing `bulkRoutesPlugin` (which is also not fp()-wrapped).
+
+**Existing `/admin/device-logs` conflict:** The existing route at `/admin/device-logs` uses a bare async function with inline auth. It will continue to work unchanged. The new `/admin/api/*` namespace avoids collision. No changes needed to the existing device-logs route.
+
+**Confidence:** HIGH — Fastify prefix encapsulation is documented behavior; the fp() encapsulation break is explicitly noted in fastify-plugin docs.
+
+### 4. Auth Strategy: Token in Memory
+
+The admin UI uses the API key (PLATFORM_ADMIN_KEY or tenant API key) directly as the bearer token. There is no JWT generation or refresh token infrastructure needed — the raw key is the credential.
+
+**Storage decision: in-memory React state (React Context), NOT localStorage.**
+
+Rationale for this project:
+- The admin UI is an internal operational tool, not a public-facing app. Risk surface is lower.
+- The keys are long-lived (PLATFORM_ADMIN_KEY is a static env var; tenant API keys are DB-stored). There is no token expiry mechanism, so a refresh token pattern adds no security benefit.
+- Storing in memory means the session is lost on page refresh. For an internal admin tool used by operators, this tradeoff is acceptable. The operator re-enters their key on each session.
+- XSS risk in localStorage is real and there is no benefit (no refresh token to protect).
+
+**Token persistence across React re-renders:** Store in a React Context provider at the app root. On page refresh, the context is lost — show the login form again.
+
+```typescript
+// admin/src/contexts/AuthContext.tsx
+interface AuthState {
+  token: string | null;
+  role: 'platform' | 'tenant' | null;
+  tenantId: string | null;
+}
+
+// Axios/fetch interceptor injects token:
+// Authorization: Bearer ${authState.token}
+```
+
+**Confidence:** HIGH — in-memory storage is Auth0's documented recommendation for admin tools without refresh token infrastructure.
+
+### 5. Vite Configuration
+
+The SPA lives in an `admin/` subdirectory at the repo root. It is a separate Vite project — not part of the Fastify TypeScript compilation.
 
 ```
-src/
-  routes/
-    v1/
-      passes-bulk.ts           (new) — bulk route handler plugin
-  services/
-    bulk.service.ts            (new) — per-item orchestration
-    cert-alert.service.ts      (new) — alert delivery (webhook / log)
-  plugins/
-    cert-alert.ts              (new) — node-cron scheduler plugin
+walletstudentid/
+  admin/                  ← new: React + Vite SPA
+    src/
+      main.tsx
+      App.tsx
+      pages/
+      components/
+      contexts/
+        AuthContext.tsx
+    index.html
+    vite.config.ts
+    package.json
+    tsconfig.json
+  src/                    ← existing Fastify server
+  dist/
+    admin/                ← Vite build output (new)
+    server.js             ← tsup build output (existing)
+  package.json            ← root package (Fastify server)
 ```
 
-**Modified files:**
-```
-src/app.ts                     — register certAlertPlugin (one line)
-src/config.ts                  — add CERT_ALERT_WEBHOOK_URL (optional env var)
-src/routes/v1/passes-bulk.ts   — register in app.ts alongside passRoutesPlugin
+The Vite `base` path must be `/admin/` to ensure all asset URLs are rooted correctly.
+
+```typescript
+// admin/vite.config.ts
+import { defineConfig } from 'vite';
+import react from '@vitejs/plugin-react';
+
+export default defineConfig({
+  plugins: [react()],
+
+  base: '/admin/',   // Critical: all asset URLs become /admin/assets/...
+
+  build: {
+    outDir: '../dist/admin',   // Output into server's dist/ directory
+    emptyOutDir: true,
+  },
+
+  server: {
+    port: 5173,
+    proxy: {
+      // In dev: proxy /admin/api/* to Fastify running on port 3000
+      '/admin/api': {
+        target: 'http://localhost:3000',
+        changeOrigin: true,
+      },
+    },
+  },
+});
 ```
 
-**Untouched files:**
+**React Router configuration:** Because the base path is `/admin/`, React Router's `<BrowserRouter>` needs `basename="/admin"`:
+
+```tsx
+// admin/src/main.tsx
+import { BrowserRouter } from 'react-router-dom';
+
+ReactDOM.createRoot(document.getElementById('root')!).render(
+  <BrowserRouter basename="/admin">
+    <App />
+  </BrowserRouter>
+);
 ```
-src/services/pass.service.ts   — no changes needed
-src/services/credential.service.ts  — no changes needed
-src/lib/signers/apple.signer.ts     — no changes needed
-src/lib/signers/google.signer.ts    — no changes needed
-src/plugins/database.ts        — no changes needed
-src/db/schema.ts               — no schema changes needed for v1.1
+
+With `basename="/admin"`, React Router generates links as `/admin/tenants` (absolute) but matches against the path relative to basename internally. This aligns with Fastify serving `index.html` for all `/admin/*` paths.
+
+**Confidence:** HIGH — `base` in Vite config is documented; `basename` in BrowserRouter is documented React Router v6+ behavior.
+
+### 6. Build Pipeline Integration
+
+Add a build script to the root `package.json` that runs both builds:
+
+```json
+{
+  "scripts": {
+    "build:admin": "cd admin && npm run build",
+    "build": "npm run build:admin && tsup src/server.ts --format esm --dts",
+    "dev:server": "tsx watch src/server.ts",
+    "dev:admin": "cd admin && vite",
+    "dev": "concurrently \"npm run dev:server\" \"npm run dev:admin\""
+  }
+}
+```
+
+In Docker:
+```dockerfile
+# Stage 1: build admin SPA
+FROM node:22-alpine AS admin-builder
+WORKDIR /app/admin
+COPY admin/package*.json ./
+RUN npm ci
+COPY admin/ ./
+RUN npm run build          # outputs to ../dist/admin (mapped to /app/dist/admin)
+
+# Stage 2: build server
+FROM node:22-alpine AS server-builder
+WORKDIR /app
+COPY package*.json ./
+RUN npm ci --omit=dev
+COPY src/ ./src/
+COPY tsconfig.json ./
+COPY --from=admin-builder /app/dist/admin ./dist/admin
+RUN npm run build:server    # tsup produces dist/server.js
+
+# Stage 3: runtime
+FROM node:22-alpine
+WORKDIR /app
+COPY --from=server-builder /app/dist ./dist
+COPY --from=server-builder /app/node_modules ./node_modules
+CMD ["node", "dist/server.js"]
+```
+
+---
+
+## New vs Modified Files
+
+### New Files
+
+```
+admin/                           — new Vite workspace
+  package.json
+  tsconfig.json
+  vite.config.ts
+  index.html
+  src/
+    main.tsx
+    App.tsx
+    contexts/AuthContext.tsx
+    pages/
+      LoginPage.tsx
+      TenantsPage.tsx        (platform admin)
+      TenantDetailPage.tsx   (platform admin)
+      PassesPage.tsx         (tenant admin)
+      PassDetailPage.tsx     (tenant admin)
+    components/
+      Layout.tsx
+      ProtectedRoute.tsx
+
+src/plugins/admin-spa.ts         — @fastify/static plugin for /admin/
+src/routes/admin/api/index.ts    — encapsulated admin API plugin (not fp())
+src/routes/admin/api/auth.ts     — POST /admin/api/auth/login
+src/routes/admin/api/tenants.ts  — tenant CRUD (platform admin)
+src/routes/admin/api/credentials.ts  — credential management (platform admin)
+src/routes/admin/api/api-keys.ts     — API key management (platform admin)
+src/routes/admin/api/passes.ts       — pass list / delete / reissue (tenant admin)
+src/routes/admin/api/jobs.ts         — bulk job monitoring (platform admin)
+```
+
+### Modified Files
+
+```
+src/app.ts
+  — Register adminSpaPlugin (before API routes, with prefix: '/admin')
+  — Register adminApiPlugin (with prefix: '/admin/api')
+  — Extend onSend CSP-strip hook to cover /admin paths
+
+src/config.ts
+  — No changes needed (PLATFORM_ADMIN_KEY already exists)
+
+package.json (root)
+  — Add build:admin script
+  — Add concurrently dev dependency for parallel dev mode
+
+.gitignore
+  — Add admin/node_modules, dist/admin
+
+Dockerfile (if exists)
+  — Add admin build stage
+```
+
+### Untouched Files
+
+```
+src/plugins/admin-auth.ts    — guards /v1/ only; no changes needed
+src/routes/admin/device-logs.ts  — existing endpoint; namespace doesn't collide
+src/services/pass.service.ts     — reused by admin API passes.ts
+src/services/api-key.service.ts  — verifyApiKey reused by admin auth hook
+src/db/schema.ts                 — no schema changes needed for v1.5 base features
 ```
 
 ---
 
 ## Patterns to Follow
 
-### Pattern 1: Reuse Existing Service Functions Unchanged
+### Pattern 1: Encapsulated Plugin Without fp() for Scoped Hooks
 
-**What:** Bulk operations are thin orchestration wrappers around `createPass`, `updatePass`, `voidPass` — not reimplementations.
-**Why:** The existing functions handle idempotency checks, credential loading, decryption, signer calls, APNs push, and DB writes. Rewriting this logic in a bulk context introduces divergence and bugs.
-**Implementation:** `bulk.service.ts` iterates items and calls the existing functions with try/catch per item.
+**What:** Admin SPA plugin and admin API plugin are registered as plain async functions (not wrapped with fp()). This preserves Fastify's encapsulation boundary, which is required for `setNotFoundHandler` to apply only to `/admin` paths.
 
-```typescript
-// Correct pattern
-for (const item of items) {
-  try {
-    const result = await createPass(db, config, item, tenantId);
-    results.push({ external_id: item.externalId, status: 'ok', ...result });
-  } catch (err) {
-    results.push({ external_id: item.externalId, status: 'error', error: extractError(err) });
-  }
-}
-```
+**Why:** fp() exports the plugin's decorators/hooks to the parent scope, breaking the isolation needed for a scoped not-found handler. The existing `bulkRoutesPlugin` uses this same approach.
 
-### Pattern 2: Cert Alerter as a Fastify Plugin (node-cron)
+**When to use fp():** Only when the plugin must share decorators with the rest of the application (e.g., `databasePlugin` shares `fastify.db`). Auth plugins that work by side-effecting request lifecycle hooks within a scope should NOT use fp().
 
-**What:** Follow the `logCleanupPlugin` pattern exactly — a `fastify-plugin` wrapping a `node-cron` task, registered in `app.ts`, with `onClose` hook to stop the task.
-**Why:** Consistent with the existing codebase. The plugin gets `fastify.db` and `fastify.config` injected by Fastify's DI, avoiding global state.
+### Pattern 2: Reuse verifyApiKey for Admin Auth
 
-```typescript
-// Pattern from log-cleanup.ts — replicate for cert-alert
-const task = cron.schedule('0 4 * * *', async () => {
-  await checkCertExpiration(fastify.db, fastify.config, fastify.log);
-});
-fastify.addHook('onClose', async () => task.stop());
-```
+**What:** The admin API auth hook calls `verifyApiKey(fastify.db, key)` from the existing `api-key.service.ts`, which handles LRU cache + Argon2 verification.
 
-### Pattern 3: Stateless Alert Delivery
+**Why:** Avoids duplicating the key verification logic and benefits from the LRU cache. The cache hit means the UI's per-request auth overhead is negligible after the first request.
 
-**What:** The cert alerter does not store alert state in the database. It re-evaluates every run.
-**Why:** Simpler schema, no migration needed. The consequence (daily alerts while in threshold window) is acceptable — cert renewal is urgent and reminders help.
-**Implementation:** If alert fatigue becomes a problem, add `last_alerted_at` to `tenant_credentials.metadata` JSONB in a later iteration. Do not over-engineer for v1.1.
+### Pattern 3: Vite Proxy in Dev, Static Serving in Prod
 
-### Pattern 4: Per-Item Error Isolation in Bulk
+**What:** During development, the Vite dev server runs on port 5173 and proxies `/admin/api/*` to the Fastify server on port 3000. In production, Fastify serves both the static SPA files and the API from the same origin.
 
-**What:** Each item in a bulk request is processed independently. One item failing does NOT abort the batch.
-**Why:** A school may send 500 student records at school year start. If student #47 has a malformed birthdate, the other 499 must still process.
-**HTTP response:** Always 200 (or 207 Multi-Status) with a results array. Use the `status` field per item to communicate success vs error.
+**Why:** This avoids CORS issues in development (same origin proxied) and in production (truly same origin). No CORS configuration needed on the Fastify server for the admin UI.
 
-### Pattern 5: Bulk Input Size Limit at Schema Level
+**Implementation note:** This is only possible because `base: '/admin/'` means the dev server and prod server use identical absolute URL paths. The Vite proxy transparently bridges the dev gap.
 
-**What:** Enforce a maximum array length in the Fastify JSON Schema (`maxItems: 500`).
-**Why:** Prevents memory exhaustion and unbounded request times. 500 passes × ~2 seconds each = ~16 minutes at pure sequential. With concurrency of 5, ~2 minutes. Set the limit based on acceptable timeout.
-**Implementation:** Set `maxItems` in the AJV schema — Fastify rejects over-limit requests before the handler runs.
+### Pattern 4: Role-Based Guard at the Route Handler Level
+
+**What:** The admin API auth hook sets `request.adminRole = 'platform' | 'tenant'`. Individual route handlers check this and return 403 if the role is insufficient.
+
+**Why:** A tenant admin logging in with a tenant API key should be able to access `/admin/api/passes` but not `/admin/api/tenants`. The hook establishes identity; the route enforces authorization.
 
 ---
 
 ## Anti-Patterns to Avoid
 
-### Anti-Pattern 1: Single Transaction Wrapping the Entire Bulk Batch
+### Anti-Pattern 1: Wrapping adminSpaPlugin with fp()
 
-**What:** Wrapping all items in one DB transaction for "atomicity."
-**Why bad:** A failure at item 400 rolls back 399 successful pass creations. The caller has no way to know which succeeded. Pass signing involves external I/O (Google Wallet API, pkpass crypto) that cannot be transactional anyway.
-**Instead:** Per-item try/catch, accumulate results, return summary.
+**What goes wrong:** `setNotFoundHandler` inside the plugin leaks to the global scope, causing ALL 404s on the server (including `/v1/nonexistent`) to return `index.html` as HTML instead of a JSON 404.
 
-### Anti-Pattern 2: Decrypting Credentials Inside the Cert Alerter
+**Why it happens:** fp() breaks encapsulation by design. When a plugin is fp()-wrapped, Fastify treats it as if registered in the parent context.
 
-**What:** Decrypting Apple p12 to extract the expiry date during the cert-check cron.
-**Why bad:** Expiry date is already stored in `metadata.expiresAt` (unencrypted JSONB). Decryption is unnecessarily expensive and exposes plaintext credentials for a read-only check.
-**Instead:** Read `metadata->>'expiresAt'` directly via JSONB path operator in SQL.
+**Instead:** Register `adminSpaPlugin` as a plain async function. Accept that Fastify's encapsulation is the correct mechanism here.
 
-### Anti-Pattern 3: Implementing a Custom Job Queue
+### Anti-Pattern 2: Using /admin/api/v1/ as the Admin API Namespace
 
-**What:** Adding Redis, BullMQ, or a separate worker process for bulk pass processing.
-**Why bad:** Adds significant operational complexity (Redis deployment, worker lifecycle, job visibility). Bulk batches of up to 500 items process in under 2 minutes even sequentially — this does not require a queue.
-**Instead:** Process synchronously in the HTTP request (with a long enough timeout) or use bounded concurrency with `p-limit`. Return a complete result in the response. If async becomes necessary (e.g., 10,000-item batches), revisit with a job status polling pattern in v1.2.
+**What goes wrong:** The path `/admin/api/v1/` is visually similar to `/v1/` and causes confusion. More critically, if a future refactor moves things under `/v1/`, the global `adminAuthPlugin` would catch it.
 
-### Anti-Pattern 4: Re-implementing Pass Generation Logic in bulk.service.ts
+**Instead:** Use `/admin/api/` (no version segment). The admin UI is internal tooling — API versioning is not needed. If breaking changes occur, increment the SPA and API together.
 
-**What:** Copying credential loading, decryption, theme resolution, or signer invocation into bulk.service.ts.
-**Why bad:** Creates two code paths for the same logic. Bugs fixed in `pass.service.ts` won't be fixed in the bulk path.
-**Instead:** `bulk.service.ts` calls `createPass`, `updatePass`, `voidPass` from `pass.service.ts` directly.
+### Anti-Pattern 3: Storing the Admin Token in localStorage
 
-### Anti-Pattern 5: Alerting on Google Credentials
+**What goes wrong:** Any XSS vulnerability in the React app (including from npm dependencies) gives the attacker permanent access to the PLATFORM_ADMIN_KEY or a tenant API key. These are long-lived credentials without expiry.
 
-**What:** Adding expiration monitoring for Google service account credentials.
-**Why bad:** Google service account keys do not have expiration dates by default. There is no `expiresAt` field in the stored metadata (`GoogleCredentialMeta` has only `clientEmail` and `projectId`). Alerting would require API calls to Google Cloud IAM, which is out of scope.
-**Instead:** Apple-only cert alerting in v1.1. Document Google key rotation as an operational procedure.
+**Instead:** Store in React Context (in-memory). The operator re-authenticates on each page load. This is acceptable for an internal operational tool.
 
----
+### Anti-Pattern 4: Registering @fastify/static Globally for /admin
 
-## Build Order for Phases
+**What goes wrong:** If `@fastify/static` is registered at the root with `prefix: '/admin/'` but NOT in an encapsulated plugin, the `setNotFoundHandler` must be global, conflicting with the existing JSON 404 handler for API routes.
 
-Dependencies flow strictly from bulk → cert alerting. Neither depends on the other.
+**Instead:** Always register the SPA static plugin inside an encapsulated child context via `fastify.register(adminSpaPlugin, { prefix: '/admin' })`. The prefix option on `fastify.register` creates the encapsulation boundary.
 
-```
-Phase 1: Bulk Pass Operations
-  Why first: Higher SIS value, more test surface, no new infra needed.
-  Dependencies: pass.service.ts (existing) — must remain unchanged.
-  New files: passes-bulk.ts, bulk.service.ts
-  Modified: app.ts (register route)
+### Anti-Pattern 5: Building Admin UI into src/public/ Inside the Server Workspace
 
-  Sub-order within Phase 1:
-    1a. bulk.service.ts — core iteration + error isolation logic
-        Test: unit tests with mocked pass.service functions
-    1b. passes-bulk.ts route — schema validation + HTTP wiring
-        Test: integration tests (existing pass.service.test.ts patterns)
-    1c. App registration + end-to-end test
+**What goes wrong:** Mixing React/Vite build tooling into the Fastify TypeScript workspace forces tsup or tsc to deal with `.tsx` files, JSX transforms, and Vite-specific imports. It also bloats the server's `node_modules` with React + Vite + hundreds of frontend-only packages.
 
-Phase 2: Certificate Expiration Alerting
-  Why second: Simpler — read-only query + webhook delivery. No DB writes.
-  Dependencies: Phase 1 not required (independent), but Phase 1 completes v1.1 first.
-  New files: cert-alert.service.ts, cert-alert.ts plugin
-  Modified: app.ts (register plugin), config.ts (add CERT_ALERT_WEBHOOK_URL env var)
-
-  Sub-order within Phase 2:
-    2a. cert-alert.service.ts — query + threshold logic + webhook delivery
-        Test: unit tests with mock db rows, verify threshold math
-    2b. cert-alert.ts plugin — node-cron wrapper
-        Test: integration test triggering the check function directly
-    2c. Config extension + app registration
-```
-
-**Why this order (not reversed):**
-- Bulk ops deliver user-visible API capability. Cert alerting is operational tooling.
-- Bulk ops have more test surface requiring more iteration.
-- The cert alerter is self-contained and can be added in a single focused session.
+**Instead:** Keep the admin SPA in its own `admin/` directory with its own `package.json`. The only coupling point is the `dist/admin/` output directory.
 
 ---
 
 ## Scalability Considerations
 
-| Concern | Current scale (v1.0) | v1.1 change | Future consideration |
-|---|---|---|---|
-| Bulk throughput | N/A | 500 items × ~2s = ~16min sequential; ~2min at concurrency 5 | If schools send 5000+ records, add async job + polling endpoint (v1.2) |
-| Cert alerter load | N/A | Daily query across all tenants — negligible | Fine for hundreds of tenants; add pagination if > 10k tenants |
-| Memory per bulk req | N/A | 500 pass results in memory — ~50KB max | No concern at this scale |
-| DB connection pressure | 10-connection pool | Bulk sequential uses 1 connection at a time; concurrency 5 uses 5 | Pool size 10 handles concurrency 5 with headroom |
-| JSONB query for cert dates | N/A | Single table scan on tenant_credentials — fast | Add index on `(platform, status, (metadata->>'expiresAt')::timestamptz)` if needed |
+| Concern | Current (v1.5) | Future |
+|---|---|---|
+| Static file serving | @fastify/static serves from disk; fine for a single Docker replica | If replicated across nodes, dist/admin/ must be part of the container image (it is — same Docker image) |
+| Admin API concurrency | Admin UI has 1-2 concurrent users (operators, not end users) | Not a scalability concern; existing DB pool handles it trivially |
+| SPA bundle size | Vite tree-shakes; expected < 500KB gzipped for admin tool scope | Code-split routes with React.lazy() if bundle grows beyond ~2MB |
+| CSP in production | CSP stripped for /admin in v1.5 | Harden post-stabilisation: explicit CSP with script-src 'self' and integrity hashes |
+
+---
+
+## Build Order for Phases
+
+```
+Phase 1: Infrastructure
+  1a. Create admin/ Vite workspace (vite.config.ts, package.json, tsconfig.json)
+      Empty SPA that renders "WalletStudentID Admin"
+      Verify dist/admin/ is produced by npm run build
+  1b. src/plugins/admin-spa.ts — register @fastify/static at /admin
+      Verify: GET /admin/ returns index.html in dev (tsx) and prod (dist/)
+      Verify: GET /admin/any-path returns index.html (not 404)
+      Verify: GET /v1/nonexistent returns JSON 404 (not index.html)
+  1c. Extend onSend CSP hook in app.ts
+      Verify: /admin routes have no CSP header; /v1/ routes still have CSP
+
+Phase 2: Admin API Authentication
+  2a. src/routes/admin/api/index.ts — encapsulated plugin with auth hook
+  2b. src/routes/admin/api/auth.ts — POST /admin/api/auth/login
+      Unit test: PLATFORM_ADMIN_KEY → role: platform; tenant key → role: tenant; bad key → 401
+  2c. Verify: hook does NOT interfere with /v1/ routes or /admin/ static serving
+
+Phase 3: React Login Flow
+  3a. admin/src/contexts/AuthContext.tsx — token storage in memory
+  3b. admin/src/pages/LoginPage.tsx — key entry form, POST to /admin/api/auth/login
+  3c. admin/src/components/ProtectedRoute.tsx — redirect unauthenticated users to /admin/login
+
+Phase 4: Platform Admin Features (depends on Phase 2 + 3)
+  4a. Tenant list + create + edit + delete → GET/POST/PATCH/DELETE /admin/api/tenants
+  4b. Credential management → GET/POST /admin/api/credentials
+  4c. API key management → GET/POST/DELETE /admin/api/api-keys
+  4d. Cert health summary → GET /admin/api/credentials (reuse, add health field)
+  4e. Bulk job monitoring → GET /admin/api/jobs
+
+Phase 5: Tenant Admin Features (depends on Phase 2 + 3)
+  5a. Pass list (paginated, sortable, searchable) → GET /admin/api/passes
+  5b. Pass detail view → GET /admin/api/passes/:id
+  5c. Delete pass → DELETE /admin/api/passes/:id
+  5d. Reissue download links → POST /admin/api/passes/:id/reissue-links
+
+Phase 6: Polish + Docker
+  6a. Dockerfile multi-stage build (admin build stage + server build stage)
+  6b. Build script integration in root package.json
+  6c. Production CSP hardening for /admin routes
+```
+
+**Rationale for this order:**
+- Phase 1 first: verify the serving plumbing works before building UI features. Discovering that `setNotFoundHandler` leaks globally is a blocking issue — find it early.
+- Phase 2 before Phase 3: admin API auth must be stable before the UI can interact with it.
+- Phase 4 and 5 in parallel after Phase 3: they share the auth infrastructure but are independent feature areas.
 
 ---
 
 ## Sources
 
 - Existing codebase (HIGH confidence — read directly):
-  - `src/services/pass.service.ts` — createPass, updatePass, voidPass signatures and internal flow
-  - `src/services/credential.service.ts` — AppleCredentialMeta type with expiresAt field
-  - `src/plugins/log-cleanup.ts` — node-cron plugin pattern to replicate
-  - `src/plugins/database.ts` — withTenant wrapper, RLS mechanism
-  - `src/lib/encryption.ts` — decryptFromDb, confirms expiresAt NOT encrypted
-  - `src/db/schema.ts` — tenantCredentials table structure, metadata JSONB column
-  - `src/app.ts` — plugin registration sequence
-  - `package.json` — node-cron already a dependency (no new packages needed for scheduler)
-- PostgreSQL JSONB path operators: standard SQL feature, HIGH confidence
-- node-cron v4 API: already in use in log-cleanup.ts, HIGH confidence
+  - `src/app.ts` — plugin registration sequence, CSP strip hook, helmet setup
+  - `src/plugins/admin-auth.ts` — confirms global hook guards `/v1/` only; namespace constraint
+  - `src/plugins/tenant-auth.ts` — fp() wrapped; reusable verifyApiKey pattern
+  - `src/plugins/database.ts` — (not re-read but known) withTenant wrapper
+  - `src/routes/admin/device-logs.ts` — existing `/admin/*` route; no collision with `/admin/api/`
+  - `src/config.ts` — PLATFORM_ADMIN_KEY already defined; no new env vars needed
+  - `package.json` — type: module (ESM); no @fastify/static in current deps (needs adding)
+
+- @fastify/static README (MEDIUM confidence — web search + search result summaries):
+  - `wildcard: false` + `setNotFoundHandler` pattern confirmed for SPA index.html fallback
+  - `prefix` option on `fastify.register()` creates encapsulation boundary
+  - Source: https://github.com/fastify/fastify-static
+
+- Fastify encapsulation docs (HIGH confidence — documented core behavior):
+  - `setNotFoundHandler` is scoped per encapsulation boundary
+  - fp() breaks encapsulation — decorators and hooks escape to parent
+  - Source: https://fastify.dev/docs/latest/Reference/Plugins/
+
+- Vite configuration (HIGH confidence — official docs):
+  - `base` config option controls asset URL prefix
+  - `server.proxy` for dev-time API proxying
+  - `build.outDir` for output location
+  - Source: https://vite.dev/config/
+
+- React Router v6+ BrowserRouter `basename` (HIGH confidence — official docs):
+  - `basename="/admin"` required when app is served from a non-root path
+  - Source: https://reactrouter.com/
+
+- Token storage (HIGH confidence — Auth0 official guidance + multiple security sources):
+  - In-memory (React Context) is recommended for admin tools without refresh tokens
+  - localStorage is vulnerable to XSS; no advantage for long-lived API keys
+  - Source: https://auth0.com/docs/secure/security-guidance/data-security/token-storage

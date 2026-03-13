@@ -1,191 +1,212 @@
 # Project Research Summary
 
 **Project:** WalletStudentID
-**Domain:** Multi-tenant Apple/Google Wallet pass generation API — v1.1 milestone (bulk operations + cert expiration alerting)
-**Researched:** 2026-03-07
-**Confidence:** HIGH (stack/pitfalls code-verified; features/architecture HIGH-MEDIUM)
+**Domain:** Admin Web UI for multi-tenant Apple Wallet + Google Wallet pass management (v1.5 milestone)
+**Researched:** 2026-03-13
+**Confidence:** HIGH
 
 ## Executive Summary
 
-WalletStudentID v1.1 extends a well-built Fastify 5 / PostgreSQL / Drizzle API with two independent capabilities: bulk pass operations for semester-scale SIS onboarding, and Apple p12 certificate expiration alerting. Both features integrate cleanly into the existing architecture without requiring new infrastructure beyond two net-new npm packages. The bulk operations path is thin orchestration layered on top of the already-validated `pass.service.ts` — no new signing logic, and no new database schema for basic functionality. The cert alerting path is even simpler: a node-cron scheduler (already installed) querying an already-populated `metadata.expiresAt` JSONB field and delivering outbound alerts via nodemailer.
+WalletStudentID v1.5 adds a React + Vite admin SPA to an already-complete Fastify 5 / TypeScript / Drizzle / PostgreSQL API. The existing backend (v1.0 pass generation, v1.1 bulk jobs and cert alerting) requires zero new backend features for the admin UI — only a new login endpoint and a handful of cross-tenant query adaptations. The recommended approach is a separate `admin/` npm workspace that builds to `dist/admin/`, served by `@fastify/static` under the existing Fastify process. This keeps frontend tooling out of the production Docker image and avoids introducing a second server process. The React stack is well-established and version-verified: React 19.2.3, Vite 6, TanStack Query v5.90, Zustand v5, shadcn/ui + Tailwind 4, React Router v7.
 
-The recommended approach keeps the stack minimal. pg-boss provides the job queue using PostgreSQL SKIP LOCKED — no Redis, no separate worker process, no new infrastructure. nodemailer handles SMTP delivery with no vendor lock-in. All other v1.1 needs — scheduling (node-cron 4.2.1), cert parsing (node-forge 1.3.3), Google auth — are already installed in the project. The architecture research is unusually strong because it was performed directly against the existing codebase, so component boundaries, file locations, and integration points are concrete rather than speculative. The four new files and three modified files are identified by name.
+The most important architectural constraint is Fastify's plugin encapsulation model. The admin SPA fallback (`setNotFoundHandler` returning `index.html`) and the admin API auth hook must both live inside encapsulated child plugins (not fp()-wrapped) scoped to the `/admin` prefix. Violating this causes the SPA's HTML 200 response to leak into the existing `/v1/` API namespace — a silent failure that returns HTML to JSON API clients. The auth design also requires careful treatment: tenant API keys (used by SIS systems for automated calls) must never be stored raw in the browser; the login endpoint exchanges the raw key for a short-lived session JWT, which is then stored in memory (React context) only.
 
-The two most dangerous failure modes are both silent: the cert-alert cron returning zero rows because PostgreSQL RLS blocks the cross-tenant query (no error, just no alerts), and duplicate alerts firing every day without threshold deduplication state. Both must be addressed from day one, not retrofitted. An additional prerequisite is upgrading node-forge to >= 1.3.2 to patch CVE-2025-12816 before any new cert-parsing code ships. Beyond those pre-conditions, both phases have clear, well-understood implementation paths with low uncertainty.
+The primary risks are all in the integration seams, not in the feature logic. Phase 1 must validate three things before any UI feature is built: (1) `GET /v1/nonexistent` still returns JSON 404 after static serving is registered, (2) unauthenticated `GET /admin/api/tenants` returns 401, and (3) `GET /admin/` in a production build with Helmet active returns a functional HTML page without CSP violations. The backend RLS policy bypasses for admin queries mean that tenant-scoped admin views must apply explicit `WHERE tenant_id = ?` clauses in every query — RLS does not provide the safety net it does on the SIS API routes.
+
+---
 
 ## Key Findings
 
 ### Recommended Stack
 
-See `.planning/research/STACK.md` for full alternatives considered and installation commands.
+See `.planning/research/STACK.md` for full alternatives considered, version verification, and installation commands.
 
-The v1.0 stack is validated and unchanged. V1.1 adds exactly two net-new production dependencies: `pg-boss@^10` (PostgreSQL-native job queue) and `nodemailer@^8` (SMTP delivery). All other v1.1 needs are already installed. Redis, BullMQ, and separate worker processes are explicitly excluded because the load profile (hundreds of passes per batch, daily cert checks) does not justify the operational cost.
+The backend stack is unchanged from v1.1. Two net-new server packages are added: `@fastify/static` v9.0.0 (verified on npm, Fastify 5 compatible) for SPA file serving, and `@fastify/cookie` for httpOnly cookie support if the auth design moves away from in-memory bearer. The existing `jsonwebtoken` package is reused for session JWT signing — no new auth library is needed.
 
 **Core technologies:**
-- **pg-boss@^10:** job queue — PostgreSQL SKIP LOCKED, exactly-once delivery, no new infra; reuses existing DATABASE_URL
-- **nodemailer@^8:** alert email delivery — SMTP-agnostic, works with any provider, avoids vendor lock-in
-- **node-cron (existing, 4.2.1):** daily cert check scheduler — already installed; replicate the `logCleanupPlugin` pattern exactly
-- **node-forge (existing, 1.3.3):** Apple p12 cert expiry extraction — `cert.validity.notAfter` is a JS Date; JSONB round-trip converts it to a string (see Pitfall 3 below)
-- **passkit-generator (existing, 3.5.7):** Apple .pkpass generation — bulk path calls this via existing `pass.service.ts` unchanged
 
-**Version note:** pg-boss v12 (latest, 12.14.0) requires Node >= 22.12.0. Pin to `^10` until the Docker base image Node patch version is confirmed. The API is identical between v10 and v12 for queue/worker/fetch patterns.
+- **React 19.2.3** — UI framework; `useActionState` reduces form boilerplate; compatible with TanStack Query v5 and shadcn/ui
+- **Vite 6** — build tool; chosen over Vite 7/8 for maximum ecosystem compatibility; Vite 6 is the stable community baseline for shadcn/ui scaffolding and TanStack docs
+- **TanStack Query v5.90** — server state management; handles caching, background refetch, pagination, and `refetchInterval` for bulk job polling
+- **Zustand v5** — minimal client state (auth token, role); Redux/Toolkit is overkill for this surface area
+- **shadcn/ui + Tailwind CSS 4** — copy-paste model means no dependency drift; ships DataTable on TanStack Table v8 for the paginated pass list
+- **React Router v7** — SPA routing with `basename="/admin"`; TanStack Router's type-generation overhead is not justified for 5-8 routes
+- **@fastify/static v9** — SPA file serving inside an encapsulated Fastify plugin at prefix `/admin`
+- **@fastify/cookie** — required if httpOnly cookie storage is chosen for admin session JWT
 
 ### Expected Features
 
-See `.planning/research/FEATURES.md` for full feature map, complexity ratings, and the MVP priority order.
+See `.planning/research/FEATURES.md` for the full feature table with complexity ratings and the MVP priority order.
 
 **Must have (table stakes):**
-- `POST /v1/passes/bulk` returning `202 Accepted` + jobId immediately — SIS expects a non-blocking response for large batches
-- `GET /v1/jobs/:jobId` with per-item status array and summary counts — makes the 202 actionable; required for SIS error handling
-- Per-item partial success (non-transactional) — a bad student record must not abort 499 others
-- Input validation before enqueue — catch schema errors synchronously, return 422 immediately
-- Idempotency-Key header support — SIS will retry on timeout; must not double-create passes
-- Tenant isolation on job records — job status only accessible by the creating tenant
-- Apple p12 cert alerting at 60/30/7-day thresholds — silent cert expiry is an operational catastrophe for a school
-- Alert deduplication per threshold per credential — prevents 60 identical alert emails over the warning window
+- Login form with role detection (platform admin vs tenant admin) and in-memory token storage
+- Tenant list with cert health badge (green/yellow/red) and active pass count — primary platform admin view
+- Credential upload (Apple p12 + passphrase, Google service account JSON) with days-remaining indicator
+- API key list, generate, and revoke; show full key value once after generation, masked thereafter
+- Paginated pass list with server-side search, sort, and filter; URL-synced state (`?page=&sort=&status=`)
+- Pass detail view with download link reissue and single-pass delete with confirmation
+- Bulk job monitoring with auto-refresh via `refetchInterval` while job status is active
 
 **Should have (differentiators):**
-- Bulk update `PATCH /v1/passes/bulk` — semester data refresh and yearly validity extension use cases
-- Bulk delete `DELETE /v1/passes/bulk` — end-of-year cohort cleanup
-- Summary statistics in status response (`{ total, succeeded, failed, pending }`)
-- Per-item `retryable` flag in failure response — helps SIS triage permanent vs transient failures
-- `GET /v1/credentials/status` endpoint — ops visibility into cert expiry dates across all tenants
+- Cert expiry timeline across all tenants ("which schools need attention this month?")
+- Progress bar for active bulk jobs (succeeded + failed / total)
+- API key labels and last-used timestamps
 
-**Defer to v1.2+:**
-- Webhook alert channel (per-tenant configurable) — build email first; webhook adds config complexity
-- Google service account key age alerting — policy-based; no built-in expiry field in service account JSON; deferred
-- Automatic server-side item retry — expose `retryable` flag; let SIS resubmit a follow-up batch
-- Streaming/SSE job progress — polling every 2-5 seconds is sufficient
-- Daily re-send alerts during the 7-day critical window
+**Defer to v2+:**
+- CSV export of filtered pass list
+- Dark mode (shadcn/ui supports it trivially; no UX requirement identified)
+- Bulk select + bulk delete from pass list view
+- Tenant impersonation / login-as-tenant
+
+**Confirmed backend gaps to resolve before UI build starts:**
+1. `POST /admin/api/auth/login` does not exist yet — new endpoint required in Phase 2
+2. Does `GET /v1/jobs` support cross-tenant access for platform admin role?
+3. Does `GET /v1/credentials/status` return server-computed days-remaining, or raw dates?
+4. Is there a tenant summary endpoint returning aggregated cert health + pass count, or must the UI make multiple calls?
 
 ### Architecture Approach
 
-See `.planning/research/ARCHITECTURE.md` for full component diagrams, data flow sequences, and file-level mapping.
+See `.planning/research/ARCHITECTURE.md` for full component diagrams, data flow sequences, and the integration point analysis against the existing codebase.
 
-The v1.1 architecture adds four new files and modifies three existing ones. All new code lives in identified extension points that follow existing codebase patterns. Bulk operations delegate entirely to existing `pass.service.ts` functions — no new signing logic, no credential handling. The cert alerter queries `tenant_credentials` directly via Drizzle + raw `sql` tag for JSONB path operators, bypassing `withTenant()` to scan all tenants as a system operation (the same approach used by `logCleanupPlugin`).
+The integration follows Fastify's plugin encapsulation model throughout. `adminSpaPlugin` is a plain async function (not fp()-wrapped) registered at prefix `/admin` — this scopes `setNotFoundHandler` to `/admin` paths only. `adminApiPlugin` is similarly encapsulated at prefix `/admin/api` with its own `onRequest` auth hook that verifies either `PLATFORM_ADMIN_KEY` or a tenant API key via the existing `verifyApiKey` service. Neither plugin interferes with `/v1/` routes. In development, Vite runs on port 5173 with a proxy to Fastify on port 3000; in production, Fastify serves both the API and static assets from the same origin, eliminating all CORS complexity.
 
 **Major components:**
-1. `src/services/bulk.service.ts` (new) — iterates items with bounded concurrency via p-limit, calls `createPass`/`updatePass`/`voidPass` per item, accumulates per-item results with try/catch isolation; never wraps the whole batch in a single transaction
-2. `src/routes/v1/passes-bulk.ts` (new) — validates schema (maxItems: 500 at AJV level), enqueues job via pg-boss, returns 202 + jobId; delegates status polling to a companion endpoint
-3. `src/plugins/cert-alert.ts` (new) — node-cron at 04:00 UTC daily following `logCleanupPlugin` template exactly; gets `fastify.db` and `fastify.config` injected; registers `onClose` hook to stop the task
-4. `src/services/cert-alert.service.ts` (new) — evaluates threshold windows against deduplication state, sends SMTP via nodemailer, falls back to `fastify.log.warn` if SMTP is not configured
 
-**Untouched:** `pass.service.ts`, `apple.signer.ts`, `google.signer.ts`, `database.ts`, `schema.ts`.
+1. **`src/plugins/admin-spa.ts`** (new) — registers `@fastify/static` at `/admin/`, `wildcard: false`, with SPA fallback `setNotFoundHandler`; extends the existing Helmet CSP-strip `onSend` hook to cover `/admin` paths
+2. **`src/routes/admin/api/index.ts`** (new) — encapsulated admin API plugin with Bearer/JWT auth hook; mounts auth, tenant, credential, API key, pass, and job sub-routes
+3. **`admin/` workspace** (new) — React 19 SPA; `AuthContext` for in-memory JWT; TanStack Query for all server state; Zustand for auth/UI state; React Router with `basename="/admin"`
 
 ### Critical Pitfalls
 
-See `.planning/research/PITFALLS.md` for all 13 pitfalls with detection strategies and phase-specific warnings.
+See `.planning/research/PITFALLS.md` for all 15 pitfalls with detection strategies and a phase-specific warning matrix.
 
-1. **RLS blocks the cross-tenant cert-alert query (Critical)** — `withTenant()` sets `app.tenant_id` which activates RLS on `tenant_credentials`. A cross-tenant cron job that uses `withTenant()` or omits the context gets zero rows silently — not an error. Fix: use `fastify.db` directly without `withTenant()`, relying on the database role having BYPASSRLS or the admin role exemption. Write an integration test that seeds multiple tenants and asserts non-zero rows returned.
+1. **`@fastify/static` SPA fallback leaks into API namespace** — Registering static serving or `setNotFoundHandler` outside an encapsulated plugin causes `/v1/nonexistent` to return HTML 200 instead of JSON 404. Prevention: always register `adminSpaPlugin` as a plain async function with `wildcard: false`; verify with a deliberate typo API request before writing any UI code.
 
-2. **Duplicate alert firing without deduplication (Critical)** — without tracking which threshold has already fired per credential, every daily cron run that finds a cert inside the 60-day window generates a fresh alert. Result: 60 identical emails, operators tune them out, the 7-day critical alert disappears in the noise. Fix: store `alertsSent: { d60, d30, d7 }` in `tenant_credentials.metadata` JSONB (no migration needed) or a dedicated `cert_alert_log` table from day one.
+2. **Admin API routes unprotected by the existing `adminAuthPlugin`** — The global auth hook only guards paths starting with `/v1/`. New `/admin/api/` routes get no auth unless explicitly added. Prevention: add auth as a local `onRequest` hook inside `adminApiPlugin`; write an unauthenticated smoke test for every admin endpoint in Phase 1.
 
-3. **`metadata.expiresAt` is a string after JSONB round-trip (Critical)** — `AppleCredentialMeta.expiresAt` is typed as `Date` but PostgreSQL JSONB serialization converts it to an ISO string on read-back. String-vs-Date comparison with `<` silently evaluates to the wrong result; every credential appears non-expiring, no alerts fire. Fix: always coerce with `new Date(credential.metadata.expiresAt as string)` before any date arithmetic in the cert-alert scanner.
+3. **Tenant-scoped admin queries expose cross-tenant data (RLS bypassed for admin DB role)** — The admin DB role has `BYPASSRLS`. Every admin route that filters by `tenantId` must include an explicit `WHERE tenant_id = :tenantId` derived from the verified session token, never from user-controlled URL input. Prevention: write cross-tenant isolation tests before any tenant admin feature ships.
 
-4. **Connection pool exhaustion under bulk load (Critical)** — `Promise.all` across 500 items destroys the max:10 pool; other tenants' requests time out. Fix: use `p-limit` with concurrency 5 in `bulk.service.ts`. The async job model (202 + poll) also eliminates HTTP client timeout failures at large batch sizes.
+4. **Raw API key stored in browser (localStorage)** — Tenant API keys are long-lived SIS credentials permanently extractable via XSS if stored in localStorage. Prevention: exchange the raw key for a short-lived session JWT at login; store only the JWT in React context (in-memory); the raw key is never stored in the browser.
 
-5. **node-forge CVE-2025-12816 (Pre-work)** — versions <= 1.3.1 have an ASN.1 validation bypass in the Apple p12 parsing path. Upgrade to >= 1.3.2 before writing any new cert-parsing code. Run the existing test suite against certificate parsing after upgrading.
+5. **Helmet CSP blocks Vite-built React app in production** — Helmet's default CSP breaks module scripts in a way that is invisible during development (no Helmet on Vite dev server) and only appears after the first production deploy. Prevention: extend the existing CSP-strip `onSend` hook to cover `/admin` paths; test with a full production build before considering Phase 1 done.
+
+---
 
 ## Implications for Roadmap
 
-Both phases are independent from a code standpoint. The ordering below prioritizes user-visible value and iteration cost.
+V1.5 decomposes cleanly into 6 sequential phases. The sequencing comes directly from ARCHITECTURE.md's `Build Order for Phases` section, grounded in the integration risks identified in PITFALLS.md.
 
-### Phase 1: Bulk Pass Operations
+### Phase 1: Infrastructure Plumbing
 
-**Rationale:** Highest SIS value — unblocks the semester onboarding use case that requires creating hundreds of student passes at once. Reuses existing `pass.service.ts` entirely with no new signing logic. More test surface than cert alerting, so it front-loads the uncertainty. pg-boss is the only new infrastructure and it runs on the existing PostgreSQL database.
+**Rationale:** Three integration risks (SPA fallback leak, auth gap, CSP breakage) can only be detected once the static serving wiring exists. Discovering them mid-feature doubles the cost to fix. Phase 1 is validation-first.
+**Delivers:** A buildable admin workspace; `GET /admin/` serves `index.html` in production; `GET /v1/nonexistent` returns JSON 404; Helmet does not break the admin page; `.gitignore` updated (admin/dist, admin/node_modules); Dockerfile build pipeline wired; dev-mode ENOENT guard for missing dist directory.
+**Avoids:** Pitfalls 2 (SPA fallback leak), 6 (CSP breakage), 10 (missing Docker build step), 13 (dist committed to git), 14 (ENOENT on dev server start)
 
-**Delivers:** `POST /v1/passes/bulk` (async, 202 + jobId), `GET /v1/jobs/:jobId` (per-item results with summary), `PATCH /v1/passes/bulk`, `DELETE /v1/passes/bulk`. Full async job lifecycle via pg-boss.
+### Phase 2: Admin API Authentication
 
-**Addresses:** All bulk operation table stakes from FEATURES.md — partial success, idempotency via Idempotency-Key header, tenant isolation on job records, per-item error codes, summary statistics.
+**Rationale:** Auth is the dependency for every admin API route. Building features before auth is stable means rewriting them when auth changes. This phase also establishes the centralized `apiFetch` wrapper that handles 401 redirects — a pattern all subsequent data-fetching code inherits.
+**Delivers:** `POST /admin/api/auth/login` (validates raw key, returns role-scoped short-lived JWT); `adminApiPlugin` encapsulated auth hook; unauthenticated 401 tests for all future admin endpoint paths; centralized `apiFetch` wrapper with 401 redirect and session-expiry warning logic.
+**Uses:** `jsonwebtoken` (existing), `verifyApiKey` service (existing), `LINK_SIGNING_SECRET` or new `ADMIN_JWT_SECRET` for signing
+**Avoids:** Pitfalls 3 (unprotected routes), 5 (localStorage token), 9 (silent 401 mid-workflow), 11 (raw API key in browser)
 
-**Avoids:**
-- Pool exhaustion (Pitfall 4): bounded concurrency via p-limit from the start
-- Cross-tenant mutation (Pitfall 3 in PITFALLS.md): `withTenant()` per item, explicit `eq(table.tenantId, tenantId)` in all batch queries
-- ExternalId race condition (Pitfall 9 in PITFALLS.md): `INSERT ON CONFLICT DO NOTHING` pattern throughout bulk create
-- HTTP timeout failures (Pitfall 12 in PITFALLS.md): async job model decouples HTTP response from processing time
-- APNs flood on bulk update (Pitfall 8 in PITFALLS.md): collect all successful passIds, batch push after all DB writes complete
+### Phase 3: React Login Flow
 
-**Research flag:** Standard patterns — well-documented async job + polling approach; `pass.service.ts` integration is code-verified against the existing codebase. No additional research phase needed.
+**Rationale:** Depends on the Phase 2 auth endpoint. No other screen can render without a working login flow and role-based routing in place.
+**Delivers:** Login page (key entry form, inline error on 401); role-based redirect after login (platform admin to tenant list, tenant admin to pass list); `ProtectedRoute` component enforcing redirect for unauthenticated access; `AuthContext` provider.
+**Implements:** `LoginPage`, `ProtectedRoute`, `AuthContext`, `Layout` components
 
-### Phase 2: Certificate Expiration Alerting
+### Phase 4: Platform Admin Features
 
-**Rationale:** Operationally critical — silent Apple p12 cert expiry breaks pass signing for an entire school with no warning. Simpler than bulk ops (read-only DB query + outbound delivery, no DB writes to pass records). Self-contained; can be built in a single focused session after Phase 1 is complete. The `logCleanupPlugin` provides an exact template to follow.
+**Rationale:** Platform admin features share the same auth role and have no dependencies on Phase 5 tenant admin features. They can be built as a cohesive group. Must apply explicit tenant WHERE clauses in all tenant-detail queries since RLS is bypassed for the admin DB role.
+**Delivers:** Tenant list + create + edit + deactivate/delete with confirmation modal; credential upload (p12 + passphrase, Google JSON) with expiry badge; API key list/generate/revoke (show full value once); bulk job monitoring with `refetchInterval` auto-refresh.
+**Addresses:** Feature areas 2, 3, 4, 7 from FEATURES.md
+**Avoids:** Pitfall 4 (cross-tenant data exposure — tenantId must come from verified JWT token, not URL param); Pitfall 15 (TanStack Query `invalidateQueries` on all mutations)
 
-**Delivers:** Daily cron cert-alert scheduler, SMTP email alerts at 60/30/7-day thresholds with deduplication, alert deduplication state in `tenant_credentials.metadata`, `GET /v1/credentials/status` endpoint for ops visibility, nodemailer configuration via SMTP env vars.
+### Phase 5: Tenant Admin Features
 
-**Addresses:** All cert alerting table stakes from FEATURES.md — per-tenant scoping, threshold deduplication, expired-while-offline catch, outbound email channel.
+**Rationale:** Depends on Phase 2 (tenant role JWT) and Phase 3 (routing). Independent of Phase 4 platform features — can begin in parallel if two workstreams are available. Keyset pagination must be designed before writing the list endpoint to avoid a subsequent migration.
+**Delivers:** Paginated pass list (server-side search/sort/filter, URL-synced state); pass detail view (all fields, status history, platform links); delete pass with confirmation; reissue download links modal with copy-to-clipboard.
+**Addresses:** Feature areas 5, 6 from FEATURES.md
+**Avoids:** Pitfall 8 (OFFSET pagination — use keyset pagination with composite index `(tenant_id, created_at DESC, id DESC)` from day one); Pitfall 4 (tenant isolation verified by JWT, never by URL param)
 
-**Avoids:**
-- RLS zero-row trap (Pitfall 1 in PITFALLS.md): use `fastify.db` directly, integration test with multi-tenant seed
-- Duplicate alerts (Pitfall 2 in PITFALLS.md): deduplication record in metadata JSONB from day one
-- String/Date comparison failure (Pitfall 5 in PITFALLS.md): `new Date(metadata.expiresAt)` coercion in the scanner
-- Google credential crash (Pitfall 6 in PITFALLS.md): Apple-only alerting in v1.1; Google key age alerting deferred to v1.2
-- Multi-instance duplicate sends (Pitfall 13 in PITFALLS.md): document single-instance constraint for v1.1; add distributed DB advisory lock if horizontal scaling is needed
+### Phase 6: Polish and Production Hardening
 
-**Uses:** node-cron (existing), node-forge (existing), nodemailer (net-new), `logCleanupPlugin` as exact template.
-
-**Research flag:** JSONB `expiresAt` coercion and RLS bypass pattern are code-verified against the existing implementation. nodemailer integration is straightforward. No additional research phase needed.
-
-### Pre-work (before Phase 1)
-
-- Upgrade node-forge to >= 1.3.2 (CVE-2025-12816 patch); run existing test suite
-- `npm install pg-boss@^10`
-- `npm install nodemailer && npm install -D @types/nodemailer`
-- Add SMTP env vars to `src/config.ts` and `.env.example`
+**Rationale:** Final integration verification. Addresses concerns that only manifest in a production build: Docker multi-stage correctness, CSP hardening, and Vite proxy vs same-origin path validation.
+**Delivers:** Multi-stage Dockerfile with admin build stage outputting to `dist/admin/`; production CSP hardening for `/admin` routes (replace header removal with explicit `script-src 'self'`); local production build smoke test passing; session expiry warning banner if not completed in Phase 2.
+**Avoids:** Pitfall 7 (CORS from wrong API base URL if `VITE_API_URL` is introduced), Pitfall 10 (missing admin in Docker image)
 
 ### Phase Ordering Rationale
 
-- Bulk ops first: higher user-visible impact, more test surface, higher iteration cost — front-load it
-- Cert alerting second: operationally critical but simpler and self-contained; the scheduler plugin can be added in a single focused session
-- The two phases are technically independent — either could be built in either order — but the priority order above maximizes SIS integration value delivered first
-- Pre-work is short (one upgrade, two installs, one config change) and should not be a separate phase; do it at the start of Phase 1
+- Phase 1 first: all three most dangerous pitfalls can only be exercised once static serving is wired up; finding them in Phase 3 or 4 means rewriting tested code.
+- Phase 2 before Phase 3: the React login form POSTs to the auth endpoint; meaningful testing is impossible without a real endpoint.
+- Phase 4 and Phase 5 can overlap: they share no code paths — platform admin vs tenant admin are fully separated at the API auth layer.
+- Phase 6 last: production hardening (Docker, CSP) depends on all feature work being stable.
 
 ### Research Flags
 
-Phases with well-documented patterns (no research-phase needed):
-- **Phase 1 (Bulk ops):** Architecture is code-verified against the existing codebase. `pass.service.ts` integration patterns are confirmed. pg-boss API is stable with clear documentation. Implementation path is fully specified.
-- **Phase 2 (Cert alerting):** node-cron/logCleanupPlugin template is exact. JSONB query patterns are confirmed. nodemailer is a low-complexity integration. Threshold and deduplication logic is well-defined.
+Phases needing careful validation during planning or implementation:
+
+- **Phase 1:** The `wildcard: false` + `setNotFoundHandler` pattern is confirmed in @fastify/static docs but the exact TypeScript plugin signature needs implementation-time verification. Also verify whether any other route already uses `@fastify/static` — `decorateReply: false` is required if it does.
+- **Phase 2:** Token storage strategy requires a decision before the login endpoint is written. ARCHITECTURE.md recommends in-memory React context; PITFALLS.md recommends `sessionStorage` as a slightly safer alternative. Both are acceptable; the choice affects whether page refresh logs the user out (in-memory: yes; sessionStorage: no).
+- **Phase 4:** Confirm backend gap 4 (tenant summary endpoint) before building the tenant list — a missing endpoint may require a backend addition that is not currently scoped.
+- **Phase 5:** Verify the current `passes` table index structure before writing the list endpoint; the keyset pagination composite index may require a migration that needs to be planned.
+
+Phases with standard patterns (skip research-phase):
+
+- **Phase 3 (React login):** Standard React context + protected route pattern; thoroughly documented in every React auth guide.
+- **Phase 4 platform CRUD** and **Phase 5 tenant CRUD:** Standard TanStack Query mutation + `invalidateQueries` pattern; shadcn/ui DataTable handles list views; no novel implementation challenges.
+- **Phase 6 (Docker/Polish):** Multi-stage Dockerfile for Node + Vite is a well-documented pattern with abundant community examples.
+
+---
 
 ## Confidence Assessment
 
 | Area | Confidence | Notes |
 |------|------------|-------|
-| Stack | HIGH | All v1.0 libs code-verified in package.json. pg-boss and nodemailer versions confirmed on npm 2026-03-07. One uncertainty: pg-boss v10 vs v12 Node version requirement — mitigated by pinning ^10 until Dockerfile is confirmed. |
-| Features | HIGH (bulk) / MEDIUM (cert alerting) | Bulk op patterns (202 + poll + per-item) have strong multi-source agreement from 2026 sources. Cert alerting thresholds are PROJECT.md-mandated. Google key alerting approach is LOW confidence — correctly deferred to v1.2. |
-| Architecture | HIGH | Research performed directly against the existing codebase — component boundaries, file locations, RLS behavior, and JSONB query patterns are all concrete and code-verified, not speculative. |
-| Pitfalls | HIGH | All critical pitfalls are code-verified against the actual implementation. CVE-2025-12816 verified against GitHub Advisory Database. The Date/string coercion bug confirmed by reading the existing validator and credential service code. |
+| Stack | HIGH | All frontend versions web-verified 2026-03-13; backend stack unchanged from proven v1.1; only @fastify/static and @fastify/cookie are net-new server dependencies |
+| Features | HIGH | Admin UI patterns are well-established; feature scope is tightly bounded by the existing backend API surface; four backend gaps identified and documented |
+| Architecture | HIGH | Based directly on existing codebase (admin-auth.ts, app.ts, device-logs.ts read and analyzed); Fastify encapsulation behavior is documented core behavior; only `wildcard: false` + setNotFoundHandler TypeScript shape is MEDIUM |
+| Pitfalls | HIGH | Majority of pitfalls verified against actual project source code; RLS bypass and plugin registration order issues are code-confirmed; fastify-static SPA pattern is MEDIUM (docs-confirmed, not yet exercised in this codebase) |
 
 **Overall confidence:** HIGH
 
 ### Gaps to Address
 
-- **pg-boss v10 vs v12:** Verify the Node 22 patch version in the Docker base image (`node:22-alpine`). If confirmed >= 22.12.0, upgrade to pg-boss ^12 for latest patches. Safe to defer — API is identical between versions.
-- **Bulk concurrency value (p-limit):** 5 concurrent items is the starting recommendation. The right number depends on `pass.service.ts` latency under real credentials with both Apple signing and Google API calls in flight. Tune during integration testing.
-- **Alert deduplication storage location:** Both `tenant_credentials.metadata` JSONB extension and a dedicated `cert_alert_log` table are viable. The JSONB approach requires no migration; the table approach is more auditable. Decide at implementation time based on whether audit trails of alert history are needed.
-- **Google service account key age alerting threshold:** A 300-day rotation reminder is a reasonable default but needs operator input before implementation. Correctly deferred to v1.2.
-- **Horizontal scaling constraint:** For v1.1, document that the cert-alert cron must run on a single instance. Distributed locking via PostgreSQL advisory lock is the correct long-term solution; implement it in v1.2 if horizontal scaling is needed.
+- **Token storage strategy (in-memory vs sessionStorage):** Align before Phase 2 implementation. In-memory: page refresh requires re-login (acceptable for internal tool). sessionStorage: survives DevTools state clear, tab-scoped, not cross-session. Both are significantly safer than localStorage. The decision affects UX (session persistence) more than security.
+- **Backend tenant summary endpoint:** Unclear if a single endpoint returns cert health + pass count aggregated per tenant. Confirm against the existing API before Phase 4 begins; a missing endpoint requires a backend addition.
+- **`POST /admin/api/auth/login` is net-new:** Phase 2 must create this endpoint as its first deliverable before the React login form can be tested end-to-end.
+- **pg-boss v10 vs v12:** Verify the Node 22 patch version in the current Docker base image. If confirmed >= 22.12.0, upgrade pg-boss from ^10 to ^12. No urgency — the v10 API is functionally identical for all queue/worker patterns in use.
+
+---
 
 ## Sources
 
 ### Primary (HIGH confidence)
-- Project source code: `src/services/pass.service.ts`, `src/plugins/database.ts`, `src/plugins/log-cleanup.ts`, `src/db/schema.ts`, `src/lib/encryption.ts`, `src/services/credential.service.ts`, `src/lib/validators/apple-certificate.ts` — architecture and pitfall research baseline
-- package.json — confirmed existing deps: node-cron 4.2.1, node-forge 1.3.3, fastify 5.7.4, drizzle-orm 0.45.1, vitest 4.0.18
-- GitHub Advisory Database GHSA-5gfm-wpxj-wjgq (CVE-2025-12816) — node-forge ASN.1 bypass, fixed in 1.3.2
-- Apple Developer docs — WWDR certificate expiration
-- Google Cloud IAM docs — service account key lifecycle, no built-in expiry by default
-- npm registry (2026-03-07) — pg-boss 12.14.0, nodemailer 8.0.1, @types/nodemailer 7.0.11
+
+- Project source: `src/plugins/admin-auth.ts` — URL allowlist guards only `/v1/`; new admin API paths unprotected by default (code-verified)
+- Project source: `src/app.ts` — registration order, Helmet CSP strip hook, existing plugin structure (code-verified)
+- Project source: `tsconfig.json` — `moduleResolution: "NodeNext"` confirmed incompatible with Vite browser build (code-verified)
+- Project source: `src/routes/admin/device-logs.ts` — OFFSET pagination already in use; confirms the pattern to avoid (code-verified)
+- [npmjs.com: @fastify/static 9.0.0](https://www.npmjs.com/package/@fastify/static) — Fastify 5 compatible, published 2 months ago
+- [github.com/facebook/react releases](https://github.com/facebook/react) — React 19.2.3 stable (Dec 2025)
+- [npmjs.com: @tanstack/react-query 5.90.21](https://www.npmjs.com/package/@tanstack/react-query) — verified current (2026-03-13)
+- [fastify.dev/docs/latest/Reference/Plugins](https://fastify.dev/docs/latest/Reference/Plugins/) — `setNotFoundHandler` encapsulation behavior; fp() breaks encapsulation
+- [auth0.com: token storage guidance](https://auth0.com/docs/secure/security-guidance/data-security/token-storage) — in-memory recommended for admin tools without refresh token infrastructure
 
 ### Secondary (MEDIUM confidence)
-- [pg-boss GitHub](https://github.com/timgit/pg-boss) — SKIP LOCKED design, job state model, v10/v12 Node requirements
-- [oneuptime.com bulk REST API guides (2026-01-27, 2026-02-02)](https://oneuptime.com/blog/) — partial success patterns, 202 + poll pattern
-- [Adidas API Guidelines — batch operations](https://adidas.gitbook.io/api-guidelines/rest-api-guidelines/execution/batch-operations) — bulk HTTP semantics
-- [Bytebase — PostgreSQL RLS footguns](https://www.bytebase.com/blog/postgres-row-level-security-footguns/) — is_local scope behavior
-- [Better Stack — Node.js schedulers comparison](https://betterstack.com/community/guides/scaling-nodejs/best-nodejs-schedulers/)
-- [Alert deduplication — OneUptime](https://oneuptime.com/blog/post/2026-01-30-alert-deduplication/view) — threshold-based dedup patterns
+
+- [github.com/fastify/fastify-static README](https://github.com/fastify/fastify-static) — `wildcard: false` + `setNotFoundHandler` SPA pattern; TypeScript shape needs implementation verification
+- [github.com/timgit/pg-boss](https://github.com/timgit/pg-boss) — v10 vs v12 Node version requirements
+- [vite.dev/config](https://vite.dev/config/) — `base`, `build.outDir`, `server.proxy` options
+- [reactrouter.com](https://reactrouter.com/) — `basename` prop on BrowserRouter for sub-path serving
+- [curity.medium.com: access token storage](https://curity.medium.com/best-practices-for-storing-access-tokens-in-the-browser-6b3d515d9814) — sessionStorage vs in-memory tradeoffs
+- Multi-source: keyset pagination vs OFFSET in PostgreSQL — 17x performance advantage on large datasets confirmed across multiple sources
 
 ### Tertiary (LOW confidence)
-- Google key age alerting threshold (300-day default) — inferred from Google rotation best practices; no official threshold documented; needs operator confirmation before v1.2 implementation
+
+- None — all significant findings have MEDIUM or HIGH confidence backing.
 
 ---
-*Research completed: 2026-03-07*
+
+*Research completed: 2026-03-13*
 *Ready for roadmap: yes*

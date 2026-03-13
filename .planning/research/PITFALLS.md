@@ -1,9 +1,9 @@
 # Domain Pitfalls
 
 **Domain:** Multi-tenant wallet pass generation (Apple Wallet + Google Wallet) for student IDs
-**Milestone focus:** v1.1 — Bulk pass operations + certificate expiration alerting added to existing Fastify + PostgreSQL API
-**Researched:** 2026-03-07
-**Overall confidence:** HIGH (code-verified against actual implementation + web-confirmed)
+**Milestone focus:** v1.5 — Adding React + Vite admin SPA to existing Fastify 5 / TypeScript / Drizzle / PostgreSQL API
+**Researched:** 2026-03-13
+**Overall confidence:** HIGH (code-verified against actual implementation + web-confirmed patterns)
 
 ---
 
@@ -13,123 +13,139 @@ Mistakes that cause rewrites, security incidents, or production failures.
 
 ---
 
-### Pitfall 1: RLS Context Missing in the Cert-Alert Background Job
+### Pitfall 1: tsconfig.json moduleResolution Conflict Between Fastify Backend and Vite Frontend
 
-**What goes wrong:** The existing `withTenant()` helper sets `app.tenant_id` via `set_config(..., TRUE)` (is_local=TRUE) inside a Drizzle transaction. When you write a cron/scheduler job that scans all tenants for expiring credentials, that job must read from `tenant_credentials` across ALL tenants — but the RLS policies on that table filter rows by `current_setting('app.tenant_id')`. If you call the background job without setting a tenant context, the query silently returns zero rows. If you set an arbitrary tenant ID to "work around" this, you introduce a tenant-data-exposure bug.
+**What goes wrong:** The existing `tsconfig.json` uses `"moduleResolution": "NodeNext"` and `"module": "NodeNext"` — the correct settings for a Node.js ESM server built by tsup. Vite requires `"moduleResolution": "bundler"` (or at minimum bundler-compatible settings) for browser builds. If you add a Vite build to the project and point it at the same `tsconfig.json`, Vite's TypeScript integration either errors on import extensions, rejects type definitions from React-ecosystem packages, or emits confusing TS errors because NodeNext requires explicit `.js` extension suffixes on relative imports — which React component files typically omit.
 
-**Why it happens:** The alert scanner is not a per-tenant request. Developers write it outside the normal request/response path and forget that the RLS layer blocks the query entirely — the result set is empty, not an error, so the job appears to succeed while doing nothing.
+**Why it happens:** The natural shortcut is "just add the Vite config at root and reuse the existing tsconfig." This works until you import any React library that ships typings without explicit extensions, at which point TypeScript complains in a way that is hard to diagnose if you don't know the root cause.
 
-**Consequences:** Certificate expiration goes undetected. Passes start failing (Apple signing breaks) with no operator warning. Root-cause is invisible because no exception is thrown.
+**Consequences:** Build errors on the frontend that don't exist in isolation. Developers waste hours chasing fake import errors. Alternatively, they set `skipLibCheck: true` globally — which silences the real error but also disables type checking for all library types, including the Fastify and Drizzle types the backend depends on.
 
 **Prevention:**
-- The cert-alert job must connect using the Drizzle `db` instance (not `withTenant`) and use a DB role that has `BYPASSRLS` or `FORCE ROW LEVEL SECURITY` is not set for the admin role. Alternatively, set `app.tenant_id` to a special sentinel that the RLS policy recognizes as admin.
-- The cleanest approach for this project: do NOT use `withTenant` for the cross-tenant scan. Use the raw Drizzle `db` (which the existing `databasePlugin` registers) directly with a query that joins `tenant_credentials` and `tenants`. The database role used for the app must have `BYPASSRLS` or the RLS policy must have a `USING (true)` exception for admin operations.
-- Write an integration test: call the cert-alert scanner function without a tenant context and assert it returns rows for all seeded tenants.
+- Add a separate `tsconfig.admin.json` at the project root (or `admin/tsconfig.json`) that extends a base config but overrides browser-specific settings: `"module": "ESNext"`, `"moduleResolution": "bundler"`, `"noEmit": true`, `"jsx": "react-jsx"`, `"lib": ["ES2022", "DOM", "DOM.Iterable"]`.
+- Keep the existing `tsconfig.json` exactly as-is for the Fastify backend (NodeNext, outDir: dist, rootDir: src).
+- The `admin/` source tree should be under `admin/src/` (not under `src/`), so the backend's `"rootDir": "src"` never competes with frontend files.
+- Do NOT set `skipLibCheck: true` in `tsconfig.json` to paper over these errors — it hides the real problem and weakens type safety across the backend.
 
-**Detection:** Alert job logs "checked N tenants, 0 credentials found" — if you have any seeded tenants with credentials, zero is the wrong answer.
+**Detection:** TypeScript errors mentioning "relative import paths need explicit file extensions" or "cannot find module ... did you mean to set 'allowImportingTsExtensions'" when the Vite frontend is first compiled.
 
-**Phase relevance:** Phase 1 of v1.1 (cert alerting). This must be verified before any other alerting logic is written.
+**Phase relevance:** Phase 1 of v1.5 (project setup). Must be resolved before any frontend code is written.
 
 ---
 
-### Pitfall 2: Duplicate Alert Firing — No Deduplication Per Threshold
+### Pitfall 2: @fastify/static SPA Fallback Intercepts API Routes
 
-**What goes wrong:** The cert-alert scheduler runs on a cron schedule (e.g., daily at 08:00). The 60/30/7 day thresholds are checked on each run. Without a deduplication record, every daily run that falls within the "60 day window" will fire the 60-day alert again — generating 60 duplicate alerts before the cert actually expires.
+**What goes wrong:** When `@fastify/static` is registered with `wildcard: true` (the default) at the root scope, it adds a `GET /*` wildcard route. When this is combined with a `setNotFoundHandler` that returns `index.html`, every unmatched URL — including typos in API paths like `/v1/passs/` — silently returns the React SPA's HTML instead of a 404 JSON error. API clients get a 200 with an HTML body they cannot parse, which is much harder to debug than a proper 404.
 
-**Why it happens:** Alert logic is straightforward to write as "if daysUntilExpiry <= 60, send alert." The deduplication step (tracking which alerts have already been sent for which credential × threshold) is the missing second step that most implementations skip initially.
+**Why it happens:** The instinct is to register static file serving globally and have the catch-all serve `index.html` for all unmatched routes. This works in a pure SPA server, but this project has dozens of existing API routes that must remain JSON-only.
 
-**Consequences:** Operator alert fatigue — identical emails/Slack messages every day for 60 days. Operators learn to ignore alerts, defeating the purpose entirely. The 7-day final warning becomes invisible in the noise.
+**Consequences:** API clients (SIS systems) that mistype a path receive `200 OK` with HTML. Error handling in the SIS client silently fails. The API now has an undocumented behavior where any unknown path returns HTML — which could expose SPA source maps or internal routing structure.
 
 **Prevention:**
-- Add a `cert_alert_log` table (or a `last_alerted_at` + `last_alerted_threshold` JSONB column on `tenant_credentials.metadata`) to record which threshold was last fired for each credential.
-- Alert logic: for each credential, determine the most urgent un-fired threshold (60, 30, 7 days). Fire only if `days_until_expiry <= threshold AND last_fired_threshold < threshold` (i.e., this specific threshold has not been fired yet).
-- Reset the deduplication record when a new credential replaces the old one (platform + tenant combination gets a new credential row).
-- The `metadata` JSONB column on `tenant_credentials` already exists — you can store `{ ..., alertsSent: { d60: true, d30: false, d7: false } }` without a schema migration, but a dedicated table is cleaner and auditable.
+- Register `@fastify/static` and the SPA fallback in an **encapsulated child plugin** scoped to the `/admin` prefix only:
+  ```typescript
+  fastify.register(async (child) => {
+    child.register(staticPlugin, {
+      root: path.join(__dirname, '../admin/dist'),
+      prefix: '/admin/',
+      wildcard: false,
+    });
+    child.setNotFoundHandler((req, reply) => {
+      return reply.sendFile('index.html');
+    });
+  }, { prefix: '/admin' });
+  ```
+- The `setNotFoundHandler` inside the child scope only fires for paths under `/admin`. The root-level 404 handler (which returns JSON) is unaffected.
+- Test explicitly: `GET /v1/nonexistent` must still return `404 application/json`, not HTML.
+- Vite's `base` config option must be set to `'/admin/'` so all asset paths in the built HTML are prefixed correctly.
 
-**Detection:** Check how many email/notification events are in your logs for the same `credential_id` with the same threshold. More than one per threshold = dedup missing.
+**Detection:** After registering static file serving, make a deliberate typo request to an API route (`GET /v1/passse`). If you get HTML back, the fallback is leaking into the API namespace.
 
-**Phase relevance:** Phase 1 of v1.1 (cert alerting). Bake this in from the start — retrofitting dedup after complaints is embarrassing.
+**Phase relevance:** Phase 1 of v1.5 (Fastify integration). Must be verified before the SPA is wired up.
 
 ---
 
-### Pitfall 3: Bulk Job Ignores RLS — Cross-Tenant Pass Mutation
+### Pitfall 3: Admin Auth Plugin URL Whitelist Fails to Cover New `/admin` Path
 
-**What goes wrong:** A bulk create/update/delete request comes in authenticated as Tenant A. The bulk handler iterates over a list of `{ externalId, studentData }` items and calls the underlying single-pass logic in a loop. If the single-pass logic uses `withTenant(db, tenantId, ...)` correctly, this is safe. But if a developer "optimizes" the bulk path by building a multi-row `INSERT ... VALUES (...)` or `UPDATE ... WHERE externalId IN (...)` without the `withTenant` wrapper, the per-transaction `set_config` is never called. The query runs without RLS and can mutate rows belonging to other tenants if `externalId` values collide across tenants.
+**What goes wrong:** The existing `adminAuthPlugin` in `src/plugins/admin-auth.ts` uses a URL-based allowlist to decide which routes to protect. It currently only guards paths starting with `/v1/`. When the new `/admin/api/` routes are added, the `if (!request.url.startsWith('/v1/'))` guard at the top of the hook **causes those new routes to be skipped entirely** — the admin web API endpoints have no authentication applied.
 
-**Why it happens:** Performance optimization instinct: "calling withTenant in a loop opens a transaction per item — let me batch the inserts." The optimization is correct in spirit but must be implemented as a single transaction with the `set_config` call at the top, not without it.
+**Why it happens:** The guard was written as an early-return for non-API routes. Adding a new route prefix without updating the guard means new routes fall through the hook unprotected. This is the "add a new prefix, forget to update the auth list" failure mode described in multi-tenant security literature.
 
-**Consequences:** Tenant A's bulk delete could void passes belonging to Tenant B if they share `externalId` values (which is legitimate — two schools can both have a student with externalId "12345"). This is a critical multi-tenant isolation failure.
+**Consequences:** Admin web API routes (`/admin/api/tenants`, `/admin/api/passes`) are publicly accessible without any credentials. A platform-admin-only function like tenant deletion is callable by anyone who discovers the URL.
 
 **Prevention:**
-- Any batch query must still use `withTenant(db, tenantId, ...)`. You can batch N inserts inside a single transaction, but the `set_config` must happen first.
-- The existing unique index `idx_passes_tenant_external` on `(tenant_id, external_id)` is a safety net at the DB level, but it protects against insertion collisions, not against incorrect UPDATE/DELETE WHERE clauses that omit `tenant_id`.
-- Code review rule: every query touching `passes`, `tenant_credentials`, `api_keys`, or `themes` must include an explicit `eq(table.tenantId, tenantId)` WHERE clause even inside `withTenant`, because RLS is a defense-in-depth measure, not the first line of defense.
-- Integration test: call the bulk endpoint as Tenant A with an `externalId` that also exists for Tenant B. Verify Tenant B's record is unaffected.
+- Do not add new admin API routes that rely on the global `adminAuthPlugin` URL-filter approach. Instead, add authentication as an encapsulated `onRequest` hook within each new admin route plugin — exactly like `adminDeviceLogsRoutesPlugin` already does.
+- Alternatively, refactor `adminAuthPlugin` to guard `/admin/api/` explicitly and add a test asserting that a request to `/admin/api/tenants` without credentials returns 401.
+- Add an integration test that makes unauthenticated requests to every new admin API endpoint and asserts 401. This test must be written as part of Phase 1 before any Phase 2 admin features are built.
 
-**Detection:** Missing `eq(passes.tenantId, tenantId)` in a bulk query. Static analysis / code review catches this faster than tests.
+**Detection:** Make an unauthenticated `GET /admin/api/tenants` request. If it returns data (or anything other than 401), auth is missing.
 
-**Phase relevance:** Phase 1 of v1.1 (bulk operations). Architectural constraint — must enforce before any bulk endpoint ships.
+**Phase relevance:** Phase 1 of v1.5 (authentication). Foundational security gate — must be verified before any admin API is built.
 
 ---
 
-### Pitfall 4: Connection Pool Exhaustion Under Bulk Load
+### Pitfall 4: Admin API Queries Bypass RLS — Cross-Tenant Data Exposure
 
-**What goes wrong:** The current pool is configured at `max: 10` connections. A bulk request for 500 passes that calls `withTenant` (which opens a transaction per item) in a tight `Promise.all(items.map(...))` will attempt to hold up to 500 concurrent transactions, immediately exhausting all 10 pool connections. Remaining concurrent requests queue against the pool and eventually timeout. Fastify's request timeout fires; the caller gets 503 errors. The in-flight transactions may leave orphaned locks.
+**What goes wrong:** The new admin routes are platform-admin routes — they legitimately need to query across all tenants. Developers write queries against the Drizzle `db` object directly (not via `withTenant`), which is correct for cross-tenant access. However, for tenant-scoped admin views (e.g., "show passes for tenant X"), the `tenantId` comes from a URL parameter (`/admin/api/tenants/:tenantId/passes`). If the admin route handler uses `db` directly without an explicit `WHERE tenant_id = :tenantId` clause, the RLS policies DO NOT automatically filter the results — because the admin database role has `BYPASSRLS` (confirmed: the cert-alert cron already uses this pattern). The query returns data for all tenants.
 
-**Why it happens:** `Promise.allSettled` / `Promise.all` with a large array and no concurrency control is the natural first implementation of "process all items." It works fine in unit tests against in-memory mocks but destroys the pool in staging.
+**Why it happens:** RLS is the safety net for tenant-scoped API key auth. For platform admin routes, RLS is intentionally bypassed. This means the admin route handler must apply tenant scoping **explicitly in the query** for any tenant-specific view. The RLS guard that protects SIS routes does not exist on admin routes.
 
-**Consequences:** All in-flight API requests (not just the bulk one) fail for the duration of pool exhaustion. Other tenants' pass creation requests time out. Docker health check may fail causing a container restart.
+**Consequences:** A platform admin viewing "passes for School A" inadvertently sees all passes across all tenants — or worse, a bug in a tenant admin session exposes another tenant's student data.
 
 **Prevention:**
-- Process bulk items with bounded concurrency: a semaphore or a chunk-based approach (e.g., process 5 items at a time). Libraries: `p-limit` (install once, reuse everywhere in the bulk service).
-- Design the bulk API as fire-and-forget: accept the batch, return a `jobId`, process asynchronously. This decouples the HTTP response from the processing time and avoids holding open HTTP connections.
-- Add a per-bulk-request concurrency limit in the route handler (e.g., reject if a batch > 1000 items).
-- Consider increasing `max` pool connections, but the right fix is bounded concurrency — more connections just shifts the problem to PostgreSQL's process limit.
+- Every admin route handler that accepts a `tenantId` URL parameter must verify the tenant exists and then apply `eq(passes.tenantId, tenantId)` explicitly in the query.
+- For tenant-admin login (tenant API key used to log into the admin UI): the server must resolve the `tenantId` from the API key at login time, store it in the session/token, and every subsequent request must pass `tenantId` to the query — never read `tenantId` from the request body or URL without verifying it matches the authenticated tenant's ID.
+- Pattern: tenant admin gets a scoped token at login (`{ tenantId: "...", role: "tenant-admin" }`). All queries in tenant admin handlers extract `tenantId` from the verified token, never from user-controlled input.
+- Write tests: authenticated as Tenant A, query Tenant B's passes — expect 403 or empty results, never Tenant B's data.
 
-**Detection:** `postgres.js` timeout errors, `ECONNRESET` from the db pool, or `Error: Connection pool exhausted` in logs during bulk operations.
+**Detection:** Make an API request authenticated as Tenant A but with Tenant B's `tenantId` in the URL. If data is returned, tenant isolation is missing at the query layer.
 
-**Phase relevance:** Phase 1 of v1.1 (bulk operations). Must decide on async job vs synchronous bounded concurrency before writing any bulk service code.
+**Phase relevance:** Phase 2 of v1.5 (tenant admin features). Every tenant-scoped admin query is a potential cross-tenant exposure point. Apply this rule before writing any query that filters by URL-supplied tenantId.
 
 ---
 
-### Pitfall 5: Apple p12 Certificate Expiry Date: node-forge Returns a JavaScript Date (Not a String)
+### Pitfall 5: Bearer Token Stored in localStorage — XSS Exfiltration
 
-**What goes wrong:** `signingCert.validity.notAfter` in node-forge is a JavaScript `Date` object constructed by node-forge's internal `asn1.utcTimeToDate` parser. This `Date` is already UTC. However, when this date is stored in the `tenant_credentials.metadata` JSONB column (`metadata: { ..., expiresAt: certMeta.expiresAt }`) and then read back via Drizzle, the JSON serialization/deserialization converts it to an ISO string. When the cert-alert scanner reads `metadata.expiresAt`, it gets back a `string`, not a `Date`. Code that does `new Date(metadata.expiresAt) < someThreshold` works correctly, but code that uses `metadata.expiresAt < someThreshold` compares a string to a Date — which silently evaluates incorrectly in JavaScript.
+**What goes wrong:** The admin SPA stores the platform admin key (or tenant API key) in `localStorage` after login. Any XSS vulnerability — a third-party script, a dependency with a supply chain compromise, a DOM-injection bug in a table column that renders raw HTML — can read `localStorage` and exfiltrate the key. Because this is a static API key (not a short-lived JWT), the compromise is permanent until the key is rotated.
 
-**Why it happens:** JSONB round-trip through Drizzle returns a plain JS object. Dates inside JSONB are strings after the round-trip. The TypeScript type `AppleCredentialMeta.expiresAt: Date` is technically wrong after JSONB serialization — the runtime type is `string`. TypeScript does not catch this.
+**Why it happens:** `localStorage` is the path of least resistance for token storage in a React SPA. The token survives page reloads without any additional work.
 
-**Consequences:** The cert-alert scanner reads `expiresAt` expecting a `Date`, compares it directly (via `<` operator) to a computed Date threshold, and gets `NaN`/`false` because string-vs-Date comparison is not what the code expects. Every credential appears non-expiring. No alerts fire.
+**Consequences:** Compromised platform admin key gives attacker full control over all tenants — credential access, tenant deletion, student data exposure. The key can be reused indefinitely until rotated.
 
 **Prevention:**
-- In the cert-alert scanner, always coerce: `const expiresAt = new Date(credential.metadata.expiresAt as string)` before any date arithmetic.
-- Fix the TypeScript type: `AppleCredentialMeta.expiresAt` should be typed as `string` (ISO 8601) in the metadata interface, since that is what comes back from JSONB. Use `Date` only within the validator function where it is a real `Date`.
-- Add a unit test specifically for the scanner's date parsing: seed a `metadata.expiresAt` as a JSON string, run the scanner logic, assert the alert threshold is computed correctly.
-- The existing `validateAppleP12` already returns `expiresAt` as a real `Date`. The bug only appears downstream when reading back from the database.
+- Do not store raw API keys in the browser at all. At login, exchange the API key for a short-lived session JWT (e.g., 8-hour expiry, signed with `LINK_SIGNING_SECRET`) returned by a `POST /admin/api/auth/login` endpoint. Only the session JWT is stored client-side. The raw API key never leaves the login form.
+- Store the session JWT in `sessionStorage` rather than `localStorage`. `sessionStorage` does not persist across browser sessions and is not accessible to other tabs — it significantly reduces the exposure window and eliminates cross-session leakage. It is still vulnerable to XSS within the same tab, but is the right tradeoff for an internal admin tool.
+- Set a `Content-Security-Policy` header (see Pitfall 6) to reduce XSS attack surface.
+- The existing `LINK_SIGNING_SECRET` is suitable for signing admin session tokens.
 
-**Detection:** Cert-alert scanner returns 0 alerts for credentials that are clearly near expiry. Adding a `console.log(typeof metadata.expiresAt)` will show `"string"`, not `"object"`.
+**Detection:** Open browser DevTools, Application panel, Local Storage. If a token is there after login, it is in the wrong place.
 
-**Phase relevance:** Phase 1 of v1.1 (cert alerting). The existing upload path stores `expiresAt` correctly (node-forge Date → JSON string in JSONB). The scanner must parse it back.
+**Phase relevance:** Phase 1 of v1.5 (authentication design). Architectural decision that affects all subsequent frontend auth code.
 
 ---
 
-### Pitfall 6: Google Service Account Keys Do Not Have a Fixed Expiry (But Org Policy Can Change This)
+### Pitfall 6: @fastify/helmet CSP Breaks Vite-Built React App
 
-**What goes wrong:** A developer implementing cert-alert logic for Google credentials tries to replicate the Apple pattern: read `expiresAt` from metadata, compute days until expiry, alert at thresholds. But Google service account JSON keys have no `expiry_date` field in the JSON itself. By default they never expire. The Google Wallet credential validator (`validateGoogleServiceAccount`) extracts `clientEmail` and `projectId` but no expiry. The alert scanner then fails with a null/undefined `expiresAt` and either crashes or silently skips Google credentials.
+**What goes wrong:** The existing app registers `@fastify/helmet` globally. Helmet sets `Content-Security-Policy: default-src 'self'` by default, which blocks:
+- React's module bootstrap script injected by Vite in the built HTML
+- Any `<style>` tags injected by CSS-in-JS or CSS Modules at runtime
+- Fonts or images loaded from external CDNs referenced in the SPA
 
-**Why it happens:** Google introduced optional key expiry (via organization policy `constraints/iam.serviceAccountKeyExpiryHours`) in 2023, but this is an org-level setting, not present in the key JSON itself. The key JSON file contains no `expiry` field. Without org policy enforcement, keys never expire.
+The result is a blank white screen in the browser with CSP violation errors in the console, but no error in the server logs. This issue is especially deceptive because the Vite dev server runs on a different port without Fastify/Helmet, so the problem only manifests in production or staging.
 
-**Consequences:** Two failure modes: (1) the scanner crashes when trying to parse `undefined` as a date for Google credentials, breaking the alert run for all tenants; (2) the scanner skips Google credentials silently, missing the category entirely.
+**Why it happens:** Helmet is registered before any routes, applying CSP to all responses including the HTML page served for `/admin`. Vite's production build injects `<script type="module">` tags which may trigger CSP enforcement under certain Helmet versions.
+
+**Consequences:** Admin SPA is completely non-functional in production. The issue is invisible during local development (Vite dev server, no Helmet). Only surfaces after the first production deployment.
 
 **Prevention:**
-- Do NOT attempt to read `expiresAt` from Google credential metadata — it does not exist in the default case.
-- For Google credentials, the alert strategy must be different: alert on **key age** (how long since the credential was uploaded/created), not expiry. A 90-day or 180-day key rotation reminder is a reasonable substitute.
-- Store `createdAt` for Google credentials (the `tenant_credentials.createdAt` column already exists). The scanner can alert if `createdAt` is older than a configurable threshold (e.g., "this Google key is 180 days old — consider rotating").
-- Document this distinction clearly in the alert message: Apple alerts say "certificate expires in N days," Google alerts say "service account key is N days old — rotate proactively."
-- Confirm at credential upload time whether org policy expiry is set: the dry-run auth check (`auth.getAccessToken()`) only validates current access, not the key's configured expiry.
+- For the `/admin` HTML route specifically, relax or customize the CSP. Vite's built output uses hashed filenames (`/assets/index-AbCdEf.js`) which are always same-origin — `script-src 'self'` is sufficient for the scripts themselves.
+- Set the CSP for admin routes to: `default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self' data:`.
+- Do NOT globally disable CSP to fix this. Use `@fastify/helmet`'s `contentSecurityPolicy` option with `reportOnly: true` first to audit violations before enforcing.
+- Test the full production build (`npm run build && npm start`) before considering the admin UI done.
 
-**Detection:** Scanner code that does `if (!metadata.expiresAt) return` silently skips Google — add an explicit test asserting Google credentials produce a rotation-age alert, not an expiry alert.
+**Detection:** Open `/admin` in the browser after a production build. Check the browser console for `Content Security Policy` blocked errors. If the page is blank, CSP is the first suspect.
 
-**Phase relevance:** Phase 1 of v1.1 (cert alerting). Must be designed upfront — the alerting model differs per platform.
+**Phase relevance:** Phase 1 of v1.5 (Fastify integration). Test in a Helmet-enabled environment before wiring up any frontend functionality.
 
 ---
 
@@ -137,74 +153,115 @@ Mistakes that cause rewrites, security incidents, or production failures.
 
 ---
 
-### Pitfall 7: Bulk Job Result Reporting — Partial Failure Ambiguity
+### Pitfall 7: Vite Dev Proxy Config Not Matching Production Path — CORS Errors After Deploy
 
-**What goes wrong:** A bulk create request for 200 passes results in 190 successes, 8 credential failures (Apple cert expired for one tenant — impossible if validated on upload, but possible if cert expired between upload and bulk job), and 2 duplicate external IDs. The API returns `HTTP 200` with a summary `{ succeeded: 190, failed: 10 }`. The caller (SIS) interprets `200` as success and moves on. The 10 failed passes are never retried and the affected students have no passes.
+**What goes wrong:** During development, the React admin app runs on `localhost:5173` (Vite dev server) and the Fastify API on `localhost:3000`. The `vite.config.ts` proxy rewrites `/admin/api` to `http://localhost:3000/admin/api`, so development works correctly. In production, both are served from the same origin (Fastify serves the built SPA and the API). A developer who uses an environment variable like `VITE_API_URL` and writes `fetch(\`${baseUrl}/admin/api/...\`)` may configure a cross-origin URL for staging/production — breaking the same-origin assumption and triggering CORS errors.
 
-**Why it happens:** Bulk APIs with partial failure are genuinely hard to model. HTTP semantics don't have a "207 Multi-Status" standard for all frameworks (it's used in WebDAV). Developers default to 200 with a summary because it's simple, but callers need per-item result data to take action.
+**Why it happens:** The dev proxy abstracts away the path. When moving to production (same-origin), developers sometimes carry over the env-var pattern from dev and set it to an absolute URL in production.
 
 **Prevention:**
-- Return per-item results in the response: `{ results: [{ externalId, status: 'success'|'failed', error?: { code, message } }] }`.
-- Use HTTP 207 Multi-Status if the client can handle it, or a flat 200 with a `hasErrors: boolean` field that callers can check programmatically without parsing the full results array.
-- The existing single-pass API already returns `apple_error` and `google_error` per pass — extend this pattern to the bulk response.
-- If the job is async (fire-and-forget), the per-item results must be queryable via a status endpoint using the `jobId`.
+- In the React app, always use relative API paths: `fetch('/admin/api/tenants')` not `fetch(\`${baseUrl}/admin/api/tenants\`)`. The Vite proxy transparently forwards this in development. In production, it goes directly to the same-origin Fastify server.
+- Do not add a `VITE_API_URL` environment variable unless the API will truly be on a different origin in production.
+- Test the production build locally: `npm run build && npm run start` and verify all API calls succeed without the Vite dev server running.
 
-**Phase relevance:** Phase 1 of v1.1 (bulk operations). API contract design decision before implementation.
+**Detection:** Open browser Network tab. If API requests show CORS preflight failures after deployment, an absolute URL is hardcoded in the frontend.
+
+**Phase relevance:** Phase 1 of v1.5 (development environment setup). Establish the API path convention before writing any `fetch` calls.
 
 ---
 
-### Pitfall 8: Bulk Update Triggers N APNs Push Calls Simultaneously
+### Pitfall 8: Admin Pass List OFFSET Pagination Degrades on Large Datasets
 
-**What goes wrong:** The existing `updatePass` fires APNs push as fire-and-forget for each pass update. A bulk update of 300 passes for one tenant fires 300 simultaneous APNs connections from `@parse/node-apn`. The APNs Provider object maintained per-tenant in `apns.service.ts` was designed for occasional per-pass pushes, not 300 concurrent pushes. APNs rate limits the connection; some pushes time out silently; device updates are missed.
+**What goes wrong:** The admin tenant view shows a paginated list of passes for a tenant. An OFFSET-based implementation (`LIMIT 50 OFFSET (page * 50)`) is fast at page 1. At page 200 (10,000 passes), PostgreSQL must read and discard the first 10,000 rows before returning the 50 needed rows. The query becomes slow (100-500ms+) and the user experience degrades as operators scroll through large cohorts. The existing `device-logs` admin route already uses OFFSET pagination as a precedent — it will need the same fix.
 
-**Why it happens:** Fire-and-forget feels correct for single-pass updates (non-blocking, low volume). For bulk updates, the same pattern multiplies the side effect by the batch size.
+**Why it happens:** OFFSET pagination is the obvious first implementation. It works fine for small datasets and is what Drizzle's `.offset()` method directly supports.
 
-**Consequences:** Silent push failures. Devices don't update. Students see stale data on their pass. No error is surfaced to the caller.
+**Consequences:** Admin UI becomes unusable for large schools (1,000+ students across multiple years). The problem only manifests in production with real data — test environments with 50 seed records never expose it.
 
 **Prevention:**
-- Batch APNs pushes after bulk DB updates: collect all `passId`s that updated successfully, then queue a single APNs batch job rather than N individual push calls.
-- `@parse/node-apn` supports sending to multiple tokens from one Provider connection — use this instead of calling `sendPassUpdatesToAllDevices` once per pass.
-- Rate-limit APNs calls: APNs allows 300 concurrent streams per HTTP/2 connection. Do not exceed this.
-- For bulk Google updates, `walletPatch` is also called fire-and-forget per pass — same problem applies. Consider a Google update queue that drains at a controlled rate.
+- Use keyset (cursor) pagination for the pass list: `WHERE (created_at, id) < (:cursor_created_at, :cursor_id) ORDER BY created_at DESC, id DESC LIMIT 50`. The client sends the last-seen `(created_at, id)` pair as a cursor on each page request.
+- Add a composite index on `(tenant_id, created_at DESC, id DESC)` on the passes table. Add this in the Phase 2 migration.
+- Keyset pagination is roughly 17x faster than OFFSET on large datasets and is consistent even when rows are inserted or deleted between page requests.
+- For search queries with an `ILIKE` filter: `ILIKE` with a leading wildcard (`%smith%`) cannot use a B-tree index and causes full table scans on large tenant cohorts. Add a `pg_trgm` GIN trigram index on the relevant `student_data` JSON fields to accelerate pattern matching.
+- The pass list does not need random page access — infinite scroll or "load next page" is sufficient for an admin tool, which is exactly what keyset pagination supports.
 
-**Phase relevance:** Phase 1 of v1.1 (bulk operations). The APNs push path must be redesigned for batch before bulk update ships.
+**Detection:** Run `EXPLAIN ANALYZE` on the pass list query with a large offset. If it shows `Rows Removed by Filter: 9900` or a sequential scan, OFFSET is the bottleneck.
+
+**Phase relevance:** Phase 2 of v1.5 (tenant admin pass list). Design the pagination model before implementing the list endpoint.
 
 ---
 
-### Pitfall 9: Bulk Create Race Condition on `externalId` Uniqueness
+### Pitfall 9: Session Expiry Has No UX — Silent 401 Mid-Workflow
 
-**What goes wrong:** Two bulk create requests from the same tenant arrive concurrently (e.g., a retry from the SIS). Both requests include `externalId: "STU-12345"`. The existing single-pass idempotency check (read → check existence → insert) is a check-then-act pattern — not atomic. Both requests read "not found," both proceed to insert, and one fails with a unique constraint violation on `idx_passes_tenant_external`. The error surfaces as an unhandled DB exception rather than the expected idempotency 200 response.
+**What goes wrong:** The admin SPA issues a short-lived session JWT (see Pitfall 5). After 8 hours, any API call returns 401. If the React app has no global 401 interceptor, the UI silently fails — the pass list shows a spinner forever, or a form submission appears to succeed but the data was never saved.
 
-**Why it happens:** The existing single-pass flow works in practice because single-pass requests are rarely retried simultaneously. Bulk flows, especially with client-side retry logic after a timeout, make concurrent identical requests much more likely.
+**Why it happens:** Each API call is handled by its own component or hook. Without a centralized HTTP client interceptor, 401 handling must be added to every call site — and is inevitably forgotten for some.
 
-**Consequences:** The duplicate bulk request throws a 500 (unhandled Drizzle unique constraint error) rather than returning the existing pass record. SIS marks the entire batch as failed and retries the whole thing, causing further duplicates.
+**Consequences:** An operator spending 10 minutes filling out a tenant configuration form submits it and sees nothing happen. The session expired mid-way through. The work is lost. They have no indication they are logged out.
 
 **Prevention:**
-- Use `INSERT ... ON CONFLICT (tenant_id, external_id) DO NOTHING RETURNING *` (Drizzle: `.onConflictDoNothing()`) for bulk inserts instead of the check-then-insert pattern.
-- After the insert, query any `externalId` values that were NOT returned (conflict = already exists) and build the idempotency response from the existing rows.
-- This is already the correct pattern for bulk upserts — the single-pass check-then-insert is adequate for single-item requests but must not be used in the bulk path.
+- Use a centralized `apiFetch` wrapper (or `@tanstack/query` global error handler) that intercepts 401 responses and redirects to the login page with a "session expired" toast message.
+- Show a session-expiry warning banner 10 minutes before the token expires. The expiry time is in the JWT payload (`exp` claim) — the client can compute `exp - Date.now()` without a network round-trip.
+- The session token should include `exp` in its payload so the client can proactively show the warning.
 
-**Detection:** `UNIQUE_VIOLATION` errors in logs when running concurrent bulk create requests with overlapping `externalId` sets.
+**Detection:** Set the session token expiry to 30 seconds in development. Log in, wait 31 seconds, make any API call. Observe whether the UI handles the 401 gracefully.
 
-**Phase relevance:** Phase 1 of v1.1 (bulk operations). Use `onConflictDoNothing` from the start.
+**Phase relevance:** Phase 1 of v1.5 (authentication). Establish the API client wrapper before writing any data-fetching code in the SPA.
 
 ---
 
-### Pitfall 10: node-forge CVE-2025-12816 — Upgrade Required Before Cert Parsing Expands
+### Pitfall 10: Build Pipeline Not Integrated into Docker — Admin UI Missing in Production
 
-**What goes wrong:** node-forge versions <= 1.3.1 have a critical ASN.1 validation bypass vulnerability (CVE-2025-12816). An attacker who can supply a crafted p12 file (e.g., through the credential upload endpoint) may bypass signature verification in the `validateAppleP12` path. The cert parser would accept a malformed p12 as valid, store it, and later fail at signing time — or worse, accept a forged certificate identity.
+**What goes wrong:** The admin SPA is built separately (`npm run build:admin`) and the output is placed in `admin/dist/`. The Fastify server serves from `admin/dist/` via `@fastify/static`. If the Docker build step does not run `npm run build:admin` before the tsup backend build, the `admin/dist/` directory is empty or absent. The server starts, `@fastify/static` either throws at registration time (if the root directory doesn't exist) or silently serves no files. `GET /admin/` returns a 404.
 
-**Why it happens:** The flaw is in `asn1.validate` — when optional ASN.1 elements fail validation, the parser does not advance correctly, causing subsequent elements to be validated against incorrect data. This desynchronizes the schema validator from the actual data, enabling semantic bypass.
+**Why it happens:** Two separate build tools (tsup + Vite) require two build commands. It is easy to document them as separate steps and forget to wire both into the Docker `RUN` instruction.
 
-**Consequences:** For this project: an adversary who can upload a credential (i.e., has admin access to the tenant credential endpoint) could bypass the certificate validation checks in `validateAppleP12` and store a malformed credential. The practical exploit surface is limited by the fact that credential upload requires existing authenticated admin access, but the vulnerability is rated critical.
+**Consequences:** Admin UI is absent in production. The error is not obvious — the API works fine, only the `/admin` prefix is broken.
 
 **Prevention:**
-- Upgrade node-forge to >= 1.3.2 (patch released). The v1.1 milestone is the correct time to do this, before bulk pass processing (which invokes the same signing paths for many passes) ships.
-- After upgrading, run the full test suite against the certificate parsing paths. The fix changes validator behavior; ensure `validateAppleP12` still correctly rejects expired and malformed certs.
+- Add a single `build` npm script that runs both in sequence: `"build": "vite build --config admin/vite.config.ts && tsup src/server.ts --format esm --dts"`.
+- In the Dockerfile: `RUN npm run build` — this runs both. Do not separate them into two `RUN` instructions that could be reordered.
+- Add `admin/dist/` to `.dockerignore` so the build context does not include stale local builds — force the Docker layer to always build from source.
 
-**Detection:** `npm audit` will flag `node-forge < 1.3.2` with GHSA-5gfm-wpxj-wjgq.
+**Detection:** Run `docker build` and then `GET /admin/` from the container. A 404 or an error about missing root directory means the build step was not integrated.
 
-**Phase relevance:** Pre-work for v1.1. Upgrade before writing any new cert-parsing code.
+**Phase relevance:** Phase 1 of v1.5 (project setup). Wire this up before the first CI/CD run.
+
+---
+
+### Pitfall 11: Tenant Admin Login — Raw API Key Flows Through Browser
+
+**What goes wrong:** The v1.5 plan states that tenant admins log in with their tenant API key. Tenant API keys are also used by the SIS for programmatic pass CRUD. If a school IT administrator authenticates to the admin UI with the same API key the SIS uses for automated calls, that key flows through a browser — where it can be captured in browser history, proxies, network logs, or through XSS. If that key is compromised, both the UI session and the SIS integration are broken simultaneously.
+
+**Why it happens:** The simplest design reuses the existing API key as the admin credential. It works technically but conflates two different credential types.
+
+**Consequences:** A compromised admin UI session also compromises the SIS integration. Key rotation to mitigate the breach also breaks automated pass creation until the SIS is updated with the new key.
+
+**Prevention:**
+- At login, the tenant admin POSTs their API key to `POST /admin/api/auth/login`. The server verifies the key (same Argon2 lookup as SIS auth) and returns a short-lived session JWT scoped to `{ role: "tenant-admin", tenantId }`. The raw API key is never stored in the browser. Subsequent requests use the session JWT only.
+- This means a key compromise through the UI only exposes the session JWT (short-lived), not the underlying API key.
+- Document this limitation: if a school only has one API key, the operator should create a dedicated second key for admin UI access via the platform admin.
+
+**Detection:** Architectural review. Verify that the raw API key (the string the SIS sends in `Authorization: Bearer ...`) is never stored or returned after the initial login POST response is processed.
+
+**Phase relevance:** Phase 1 of v1.5 (authentication design). Decision must be made before the login endpoint is implemented.
+
+---
+
+### Pitfall 12: Admin Route Plugin Accesses `fastify.db` Before databasePlugin Completes
+
+**What goes wrong:** The existing codebase has one acknowledged fragility: `bulkRoutesPlugin` is a bare async function (not wrapped in `fp()`), relying on registration order in `app.ts` to access decorated properties. The new admin API routes will need access to `fastify.db` and `fastify.config`. If an admin plugin is registered before `databasePlugin` completes, Drizzle throws `fastify.db is not a function` at startup.
+
+**Why it happens:** Without `fp()`, a plugin that uses `fastify.db` must be registered after `databasePlugin` in `app.ts`. As the number of plugins grows, this becomes increasingly fragile.
+
+**Prevention:**
+- Wrap all new admin route plugins in `fp()` with explicit `dependencies: ['database']`. This makes the dependency explicit and Fastify enforces the order.
+- Alternatively, register admin plugins after `databasePlugin` and `queuePlugin` in `app.ts` — the same convention as the existing routes.
+- Write a startup smoke test: call `buildApp()` in a test and assert it does not throw. This catches registration order errors before they hit production.
+
+**Detection:** Server startup throws `TypeError: Cannot read properties of undefined (reading 'select')` or similar. The stack trace points to an admin plugin route handler that accessed `fastify.db` before it was decorated.
+
+**Phase relevance:** Phase 1 of v1.5 (project setup). Check the `app.ts` registration order when wiring up the new admin API plugin.
 
 ---
 
@@ -212,76 +269,80 @@ Mistakes that cause rewrites, security incidents, or production failures.
 
 ---
 
-### Pitfall 11: Alert Email/Notification Not Associated with Specific Pass Type ID
+### Pitfall 13: Vite Build Output in `admin/dist/` Accidentally Committed to Git
 
-**What goes wrong:** The cert-alert fires an email saying "A certificate is expiring in 30 days." The operator has 20 tenants, each with one or more Apple credentials. The alert does not include `tenantId`, `tenant.name`, `tenant.slug`, `passTypeId`, or `expiresAt`. The operator cannot tell which school's cert to renew.
+**What goes wrong:** Developers run `npm run build:admin` locally. The `admin/dist/` directory is generated. If `.gitignore` does not exclude it, compiled assets (hashed filenames, minified JS bundles) are committed to git. Future `git diff` becomes noisy, the repository grows large, and CI/CD may use committed stale artifacts rather than rebuilding from source.
 
 **Prevention:**
-- Include in every alert: tenant slug, tenant contact email, passTypeId (from `metadata.passTypeId`), commonName (from `metadata.commonName`), expiresAt (exact date, human-readable), and a link to the credential management page if one exists.
-- Log the full alert payload (without encrypted credential data) so operators can audit which alerts fired.
+- Add `admin/dist/` to `.gitignore` immediately when creating the admin subdirectory. Also add `admin/node_modules/` if the admin uses its own `package.json`.
+- Add `admin/dist/` to `.dockerignore` as well so Docker builds always generate fresh output.
 
-**Phase relevance:** Phase 1 of v1.1 (cert alerting). Alert message design.
+**Phase relevance:** Phase 1 of v1.5 (project setup). Add to `.gitignore` before the first build.
 
 ---
 
-### Pitfall 12: Bulk Endpoint Request Timeout — HTTP Client Times Out Before Job Completes
+### Pitfall 14: @fastify/static `ENOENT` at Registration if `admin/dist/` Does Not Exist
 
-**What goes wrong:** A bulk create of 500 passes takes 45 seconds (5 Apple signings + 5 Google API calls per batch of 5 = 10 external calls per chunk × 10 chunks = 100 external calls, ~4.5 seconds each at 450ms per pass). The SIS HTTP client has a 30-second timeout. The connection drops; the SIS retries; a second in-flight bulk job starts.
-
-**Why it happens:** Synchronous bulk processing is inherently slow because each pass requires 2 external API calls (Apple signing is CPU + crypto; Google is an HTTP round-trip). There is no safe timeout value that accommodates large batches.
+**What goes wrong:** In development, before the admin SPA has been built for the first time, `admin/dist/` does not exist. If `@fastify/static` is registered unconditionally with `root: 'admin/dist'`, the server fails to start with `ENOENT: no such file or directory`. This blocks the backend dev server even when working on API-only features.
 
 **Prevention:**
-- Design bulk as async from the start: `POST /v1/passes/bulk` returns `{ jobId, status: 'queued' }` immediately (< 100ms). The client polls `GET /v1/passes/bulk/:jobId` for status.
-- This eliminates the timeout problem and allows large batches without HTTP connection limits.
-- If synchronous is required for v1.1 simplicity, cap bulk at 50 items and document the limit explicitly.
+- Check for the existence of the dist directory at startup and skip static registration in development if it is absent:
+  ```typescript
+  const adminDistPath = path.join(__dirname, '../admin/dist');
+  if (existsSync(adminDistPath) || fastify.config.NODE_ENV === 'production') {
+    await fastify.register(staticPlugin, { root: adminDistPath, ... });
+  }
+  ```
+- In production (`NODE_ENV=production`), fail hard if the directory is missing — it means the Docker build step failed.
 
-**Phase relevance:** Phase 1 of v1.1 (bulk operations). API design decision — async vs synchronous.
+**Phase relevance:** Phase 1 of v1.5 (Fastify integration). Handle this edge case when wiring up static file serving.
 
 ---
 
-### Pitfall 13: Cert-Alert Cron Runs on Every Horizontal Instance
+### Pitfall 15: Admin UI State Reflects Stale Data — No Cache Invalidation on Mutations
 
-**What goes wrong:** The API is deployed as a Docker container. If horizontal scaling is ever used (multiple container instances), every instance runs its own cron scheduler. The cert-alert job fires simultaneously from all instances, sending N duplicate alerts (one per instance) for each expiring certificate.
-
-**Why it happens:** In-process cron schedulers (e.g., `node-cron`, `fastify-cron`) are per-process. Without distributed locking, all processes fire independently.
+**What goes wrong:** A platform admin deletes a tenant. The React component fires `DELETE /admin/api/tenants/:id` which succeeds. The tenant list page still shows the deleted tenant because the list was fetched earlier and cached in component state. The admin must manually refresh, which is confusing UX.
 
 **Prevention:**
-- Use a database-backed distributed lock (a `SELECT ... FOR UPDATE SKIP LOCKED` advisory lock or a `cron_locks` table) to ensure only one instance runs the cert-alert job at a time.
-- Alternatively, if the deployment is single-instance (one Docker container) for v1.1, document this constraint and add a note to the operations runbook: "Do not scale cert-alert instances without adding distributed locking."
-- The deduplication record from Pitfall 2 provides a second layer of protection — even if two instances fire, they will both see the same alert-sent record after the first one commits.
+- Use `@tanstack/query` for all admin data fetching. On any mutation (create/update/delete), call `queryClient.invalidateQueries({ queryKey: ['tenants'] })` to trigger a background refetch of the affected lists.
+- The `queryKey` design should be hierarchical: `['tenants']` for the list, `['tenants', id]` for a detail view. Invalidating `['tenants']` refreshes both.
 
-**Phase relevance:** Phase 1 of v1.1 (cert alerting). Address if horizontal scaling is planned; document the constraint if not.
+**Phase relevance:** Phase 2 of v1.5 (CRUD features). Establish the TanStack Query pattern in Phase 1 so all subsequent data-fetching follows it consistently.
 
 ---
 
-## Phase-Specific Warnings (v1.1)
+## Phase-Specific Warnings (v1.5)
 
 | Phase Topic | Likely Pitfall | Mitigation |
 |-------------|---------------|------------|
-| Cert-alert cron job | RLS blocks cross-tenant query (zero rows returned) | Use db directly without withTenant; verify admin role bypasses RLS |
-| Cert-alert thresholds | Duplicate alerts firing daily at each threshold | Deduplication record per credential × threshold in metadata or separate table |
-| Apple expiresAt in metadata | JSONB round-trip converts Date to string; comparison fails silently | Always coerce `new Date(metadata.expiresAt)` before arithmetic |
-| Google credential alerting | No expiry field in service account JSON — scanner crashes or skips silently | Alert on key age (createdAt) not expiry; separate alert message |
-| Bulk create | Check-then-insert race condition on concurrent retries | Use `INSERT ON CONFLICT DO NOTHING`; read back existing rows for idempotency response |
-| Bulk update | N simultaneous APNs pushes overwhelm connection; Google walletPatch flood | Collect pass IDs, batch push after all DB updates complete |
-| Bulk async processing | Promise.all without concurrency control exhausts pool (max: 10) | Use p-limit or chunk processing; consider async job model |
-| Bulk endpoint timeout | 500-item synchronous bulk takes > 30s; SIS retries and duplicates | Async job pattern (return jobId, poll for status) or hard cap at 50 items |
-| node-forge CVE | CVE-2025-12816 affects cert parsing in versions <= 1.3.1 | Upgrade to >= 1.3.2 before v1.1 cert code ships |
-| Horizontal deployment | Per-process cron fires cert alerts from every container instance | Distributed lock (db advisory lock) or single-instance constraint |
-| Bulk tenant isolation | Batch query without withTenant bypasses RLS; cross-tenant mutation | Every batch query must include eq(table.tenantId, tenantId) and withTenant wrapper |
+| tsconfig for frontend | NodeNext resolution breaks Vite/React builds | Add `tsconfig.admin.json` with `moduleResolution: "bundler"` before first `vite build` |
+| @fastify/static registration | SPA fallback leaks into API namespace | Use encapsulated child plugin at `/admin` prefix; `wildcard: false` |
+| admin-auth.ts URL filter | New `/admin/api` routes skip auth hook silently | Add auth as local `onRequest` hook per plugin, not relying on global URL filter |
+| Admin query layer | Tenant-scoped admin queries miss explicit `tenantId` WHERE clause (RLS bypassed for admin role) | Every tenant-detail query must include `eq(table.tenantId, tenantId)` from verified token |
+| Token storage | `localStorage` stores API key permanently — XSS-extractable | Exchange API key for short-lived session JWT at login; store in `sessionStorage` only |
+| CSP header | Helmet blocks React SPA module scripts in production | Relax CSP for `/admin` HTML route; test in production mode before first deploy |
+| Vite dev proxy | Relative API paths work in prod; `VITE_API_URL` creates CORS foot-gun | Always use relative paths in `fetch` calls; no absolute base URL env var |
+| Pass list pagination | OFFSET degrades on large tenant cohorts (1,000+ passes) | Keyset pagination + composite index `(tenant_id, created_at DESC, id DESC)` |
+| Session expiry | Silent 401 mid-workflow loses operator work | Centralized API fetch wrapper with 401 redirect; expiry warning banner |
+| Docker build | Two build steps (Vite + tsup) — one omitted = missing admin in production | Single `npm run build` script runs both; `admin/dist/` excluded from git and Docker context |
+| Tenant API key in browser | Raw SIS credential exposed via browser if used as admin login token directly | POST key to `/admin/api/auth/login`; return short-lived JWT; never store raw key |
+| Plugin registration order | Admin plugin accesses `fastify.db` before `databasePlugin` completes | Wrap in `fp()` with dependencies, or register after database/queue plugins in `app.ts` |
 
 ---
 
 ## Sources
 
-- Project source code: `src/plugins/database.ts` — `withTenant` with `set_config('app.tenant_id', ..., TRUE)` (is_local=TRUE, transaction-scoped) — HIGH confidence
-- Project source code: `src/db/schema.ts` — RLS-protected tables, unique indexes, JSONB metadata column — HIGH confidence
-- Project source code: `src/services/credential.service.ts` — `AppleCredentialMeta.expiresAt: Date` stored as JSONB — HIGH confidence
-- Project source code: `src/lib/validators/apple-certificate.ts` — node-forge `validity.notAfter` extraction — HIGH confidence
-- Project source code: `src/services/pass.service.ts` — fire-and-forget APNs/Google per pass; `withTenant` wrapper pattern — HIGH confidence
-- GitHub Advisory Database: [GHSA-5gfm-wpxj-wjgq (CVE-2025-12816)](https://github.com/advisories/GHSA-5gfm-wpxj-wjgq) — node-forge ASN.1 bypass, fixed in 1.3.2 — HIGH confidence
-- Google Cloud IAM Docs: [Create and delete service account keys](https://docs.cloud.google.com/iam/docs/keys-create-delete) — keys do not expire by default — HIGH confidence
-- Google Cloud Blog: [Introducing time-bound key authentication for service accounts](https://cloud.google.com/blog/products/identity-security/introducing-time-bound-key-authentication-for-service-accounts) — org policy optional expiry — MEDIUM confidence
-- [PostgreSQL RLS footguns — Bytebase](https://www.bytebase.com/blog/postgres-row-level-security-footguns/) — superuser bypass, is_local vs session scope — MEDIUM confidence
-- [Alert deduplication — OneUptime](https://oneuptime.com/blog/post/2026-01-30-alert-deduplication/view) — threshold-based dedup patterns — MEDIUM confidence
-- node-forge npm: [https://www.npmjs.com/package/node-forge](https://www.npmjs.com/package/node-forge) — `validity.notAfter` is a JavaScript Date — HIGH confidence (confirmed via code review of existing implementation)
+- Project source code: `src/plugins/admin-auth.ts` — URL-allowlist guard for `/v1/` routes; new admin paths not covered — HIGH confidence
+- Project source code: `src/app.ts` — registration order (databasePlugin, queuePlugin, route plugins); static file serving not yet present — HIGH confidence
+- Project source code: `tsconfig.json` — `moduleResolution: "NodeNext"` confirmed incompatible with Vite browser build — HIGH confidence
+- Project source code: `src/routes/admin/device-logs.ts` — OFFSET pagination pattern already in use — HIGH confidence
+- GitHub: [fastify/fastify-static](https://github.com/fastify/fastify-static) — `wildcard: false` + `setNotFoundHandler` scoped to prefix for SPA fallback — HIGH confidence (official repo)
+- GitHub: [fastify/fastify #1079 — setNotFoundHandler encapsulation](https://github.com/fastify/fastify/issues/1079) — 404 handler scoped by prefix — MEDIUM confidence
+- GitHub: [vitejs/vite #10481 — moduleResolution Node16 errors](https://github.com/vitejs/vite/issues/10481) — NodeNext breaks Vite — HIGH confidence (official issue)
+- TypeScript docs: [moduleResolution: bundler](https://www.typescriptlang.org/tsconfig/moduleResolution.html) — recommended for bundler targets — HIGH confidence
+- WebSearch (multi-source): bearer token storage — `sessionStorage` vs `localStorage` vs memory; OWASP guidance — HIGH confidence
+- WebSearch (multi-source): keyset pagination vs OFFSET in PostgreSQL — 17x performance improvement on large datasets — HIGH confidence
+- Drizzle ORM docs: [PostgreSQL full-text search](https://orm.drizzle.team/docs/guides/postgresql-full-text-search) — `pg_trgm` GIN index for ILIKE acceleration — MEDIUM confidence
+- WebSearch: [Multi-tenant leakage patterns (Medium, Jan 2026)](https://medium.com/@instatunnel/multi-tenant-leakage-when-row-level-security-fails-in-saas-da25f40c788c) — RLS bypass in admin context, missing WHERE clause — MEDIUM confidence
+- WebSearch: [fastify-vite — prefix and static route registration](https://fastify-vite.dev/guide/build-and-deploy) — static asset prefix handling — MEDIUM confidence
+- WebSearch: [Best Practices for Storing Access Tokens in the Browser (Curity/Medium)](https://curity.medium.com/best-practices-for-storing-access-tokens-in-the-browser-6b3d515d9814) — sessionStorage vs localStorage tradeoffs — MEDIUM confidence
