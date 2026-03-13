@@ -3,14 +3,14 @@ gsd_state_version: 1.0
 milestone: v1.5
 milestone_name: Admin Web UI
 status: executing
-stopped_at: Completed 09-01-PLAN.md
-last_updated: "2026-03-13T22:03:10.954Z"
+stopped_at: Completed 09-02-PLAN.md
+last_updated: "2026-03-13T22:08:11.979Z"
 last_activity: 2026-03-13 — 08-01 admin workspace bootstrap complete
 progress:
   total_phases: 4
   completed_phases: 1
   total_plans: 5
-  completed_plans: 3
+  completed_plans: 4
   percent: 35
 ---
 
@@ -49,6 +49,8 @@ Recent decisions affecting v1.5 work:
 - [Phase 08-infrastructure-plumbing]: Dockerfile copies src/assets/ to ./assets/ to satisfy wwdr-g4.pem runtime path from dist/server.js
 - [Phase 09-admin-authentication]: vi.mock for api-key.service.js used to isolate verifyApiKey in auth route tests without real DB
 - [Phase 09-admin-authentication]: adminSessionPlugin registered with prefix in tests to mirror production registration pattern
+- [Phase 09-admin-authentication]: adminSessionPlugin uses fp() with URL-prefix filter — plain function inside a prefixed register() scope does not apply hooks to sibling-registered routes
+- [Phase 09-admin-authentication]: JWT_ADMIN_SECRET required at startup (minLength: 32) — server fails to start if absent
 
 ### Pending Todos
 
@@ -63,6 +65,6 @@ None.
 
 ## Session Continuity
 
-Last session: 2026-03-13T22:03:04.569Z
-Stopped at: Completed 09-01-PLAN.md
+Last session: 2026-03-13T22:08:11.976Z
+Stopped at: Completed 09-02-PLAN.md
 Resume file: None
