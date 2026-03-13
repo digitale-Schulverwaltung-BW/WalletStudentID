@@ -2,15 +2,15 @@
 gsd_state_version: 1.0
 milestone: v1.5
 milestone_name: Admin Web UI
-status: planning
-stopped_at: Phase 8 context gathered
-last_updated: "2026-03-13T13:25:53.782Z"
-last_activity: 2026-03-13 — v1.5 roadmap created (phases 8-11)
+status: in-progress
+stopped_at: "08-01: Admin workspace bootstrap complete"
+last_updated: "2026-03-13T13:46:45Z"
+last_activity: 2026-03-13 — 08-01 admin workspace + test stubs complete
 progress:
   total_phases: 4
   completed_phases: 0
   total_plans: 0
-  completed_plans: 0
+  completed_plans: 1
   percent: 35
 ---
 
@@ -26,9 +26,9 @@ See: .planning/PROJECT.md (updated 2026-03-13)
 ## Current Position
 
 Phase: 8 of 11 (Infrastructure Plumbing)
-Plan: 0 of ? in current phase
-Status: Ready to plan
-Last activity: 2026-03-13 — v1.5 roadmap created (phases 8-11)
+Plan: 1 of ? completed in current phase
+Status: In Progress
+Last activity: 2026-03-13 — 08-01 admin workspace bootstrap complete
 
 Progress: [███████░░░░░░░░░░░░░] 35% (7/11 phases complete across all milestones)
 
@@ -42,6 +42,9 @@ Recent decisions affecting v1.5 work:
 - [v1.5 roadmap]: INFRA-03 (CSP) and INFRA-04 (Docker) kept in Phase 8 — finding these issues mid-feature doubles fix cost
 - [v1.5 roadmap]: Phase 10 and Phase 11 are independent after Phase 9 — can be planned/executed in either order
 - [v1.5 research]: Token storage strategy (in-memory vs sessionStorage) must be decided before Phase 9 — affects whether page refresh requires re-login
+- [08-01]: modulePreload: { polyfill: false } object form (not boolean) — boolean form is broken in some Vite versions
+- [08-01]: assetsInlineLimit: 0 prevents any assets being inlined, ensuring full CSP compliance
+- [08-01]: base: '/admin/' so Vite correctly prefixes all asset references for Fastify's /admin prefix routing
 
 ### Pending Todos
 
@@ -56,6 +59,6 @@ None.
 
 ## Session Continuity
 
-Last session: 2026-03-13T13:25:53.766Z
-Stopped at: Phase 8 context gathered
-Resume file: .planning/phases/08-infrastructure-plumbing/08-CONTEXT.md
+Last session: 2026-03-13T13:46:45Z
+Stopped at: Completed 08-01-PLAN.md
+Resume file: .planning/phases/08-infrastructure-plumbing/08-01-SUMMARY.md
