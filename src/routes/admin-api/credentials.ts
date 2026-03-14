@@ -1,0 +1,125 @@
+import type { FastifyInstance } from 'fastify';
+import multipart from '@fastify/multipart';
+import {
+  uploadAppleCredential,
+  uploadGoogleCredential,
+  activatePendingCredential,
+  deactivateCredential,
+} from '../../services/credential.service.js';
+
+const FILE_SIZE_LIMIT = 10 * 1024 * 1024; // 10 MB
+
+async function adminApiCredentialsPlugin(fastify: FastifyInstance): Promise<void> {
+  // Platform admin only
+  fastify.addHook('onRequest', async (request, reply) => {
+    if (request.adminSession?.role !== 'platform_admin') {
+      return reply.code(403).send({ error: { code: 'FORBIDDEN', message: 'Platform admin required' } });
+    }
+  });
+
+  // Register multipart for this plugin scope only (not global)
+  await fastify.register(multipart, {
+    limits: {
+      fileSize: FILE_SIZE_LIMIT,
+      files: 1,
+    },
+  });
+
+  // ---------------------------------------------------------------------------
+  // POST /tenants/:tenantId/credentials
+  // Upload a credential via multipart/form-data.
+  // Fields: platform ('apple'|'google'), file (binary), passphrase (apple only)
+  // ---------------------------------------------------------------------------
+  fastify.post<{ Params: { tenantId: string } }>(
+    '/tenants/:tenantId/credentials',
+    async (request, reply) => {
+      const { tenantId } = request.params;
+
+      let platform: string | null = null;
+      let passphrase: string | null = null;
+      let fileBuffer: Buffer | null = null;
+
+      const parts = request.parts();
+      for await (const part of parts) {
+        if (part.type === 'file' && part.fieldname === 'file') {
+          const chunks: Buffer[] = [];
+          for await (const chunk of part.file) chunks.push(chunk);
+          fileBuffer = Buffer.concat(chunks);
+        } else if (part.type === 'field') {
+          if (part.fieldname === 'platform') platform = part.value as string;
+          if (part.fieldname === 'passphrase') passphrase = part.value as string;
+        }
+      }
+
+      if (!platform) {
+        return reply.code(400).send({
+          error: { code: 'MISSING_PLATFORM', message: 'platform field is required (apple|google)' },
+        });
+      }
+
+      if (platform !== 'apple' && platform !== 'google') {
+        return reply.code(400).send({
+          error: { code: 'UNKNOWN_PLATFORM', message: 'platform must be "apple" or "google"' },
+        });
+      }
+
+      if (!fileBuffer || fileBuffer.length === 0) {
+        return reply.code(400).send({
+          error: { code: 'MISSING_FILE', message: 'file field is required' },
+        });
+      }
+
+      if (platform === 'apple') {
+        if (!passphrase) {
+          return reply.code(400).send({
+            error: { code: 'MISSING_PASSPHRASE', message: 'passphrase is required for Apple credentials' },
+          });
+        }
+        const credential = await uploadAppleCredential(fastify.db, tenantId, fileBuffer, passphrase);
+        return reply.code(201).send({ credential });
+      }
+
+      // google
+      const credential = await uploadGoogleCredential(fastify.db, tenantId, fileBuffer.toString('utf-8'));
+      return reply.code(201).send({ credential });
+    },
+  );
+
+  // ---------------------------------------------------------------------------
+  // PATCH /tenants/:tenantId/credentials/:credentialId
+  // Toggle credential status. Body: { action: 'activate' | 'deactivate' }
+  // ---------------------------------------------------------------------------
+  fastify.patch<{
+    Params: { tenantId: string; credentialId: string };
+    Body: { action: string };
+  }>(
+    '/tenants/:tenantId/credentials/:credentialId',
+    {
+      schema: {
+        body: {
+          type: 'object',
+          required: ['action'],
+          properties: {
+            action: { type: 'string', enum: ['activate', 'deactivate'] },
+          },
+          additionalProperties: false,
+        },
+      },
+    },
+    async (request, reply) => {
+      const { tenantId, credentialId } = request.params;
+      const { action } = request.body;
+
+      if (action === 'activate') {
+        const credential = await activatePendingCredential(fastify.db, tenantId, credentialId);
+        return reply.code(200).send({ credential });
+      }
+
+      // deactivate
+      await deactivateCredential(fastify.db, tenantId, credentialId);
+      return reply.code(200).send({ message: 'deactivated' });
+    },
+  );
+}
+
+export const adminApiCredentialsRoutes = adminApiCredentialsPlugin;
