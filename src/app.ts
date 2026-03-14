@@ -29,6 +29,7 @@ import { credentialStatusPlugin } from './routes/v1/credential-status.js';
 import { adminSpaPlugin } from './routes/admin-spa.js';
 import { adminSessionPlugin } from './plugins/admin-session.js';
 import { adminApiAuthRoutes } from './routes/admin-api/auth.js';
+import { adminApiJobsRoutes } from './routes/admin-api/jobs.js';
 import { registerBulkWorkers } from './workers/bulk.worker.js';
 
 export async function buildApp() {
@@ -196,6 +197,9 @@ export async function buildApp() {
 
   // Register admin API auth routes (POST /admin/api/auth/login — public login endpoint)
   await fastify.register(adminApiAuthRoutes, { prefix: '/admin/api' });
+
+  // Register admin API jobs routes (GET /admin/api/jobs — platform admin only)
+  await fastify.register(adminApiJobsRoutes, { prefix: '/admin/api' });
 
   // Register admin SPA last — after all /v1/* routes and callbacks.
   // The plugin is a no-op if dist/admin/index.html doesn't exist (dev mode).
