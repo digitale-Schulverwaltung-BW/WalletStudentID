@@ -24,27 +24,27 @@ Requirements for the Admin Web UI milestone. Each maps to roadmap phases (phases
 
 ### Platform Admin — Tenants
 
-- [ ] **PLAT-01**: Platform admin can view a list of all tenants with active pass count and cert health status
-- [ ] **PLAT-02**: Platform admin can create a new tenant (name, slug)
-- [ ] **PLAT-03**: Platform admin can edit a tenant's name
-- [ ] **PLAT-04**: Platform admin can delete a tenant (with confirmation)
+- [x] **PLAT-01**: Platform admin can view a list of all tenants with active pass count and cert health status
+- [x] **PLAT-02**: Platform admin can create a new tenant (name, slug)
+- [x] **PLAT-03**: Platform admin can edit a tenant's name
+- [x] **PLAT-04**: Platform admin can delete a tenant (with confirmation)
 
 ### Platform Admin — Credentials
 
-- [ ] **CRED-01**: Platform admin can upload an Apple p12 certificate (with passphrase) for any tenant
-- [ ] **CRED-02**: Platform admin can upload a Google service account JSON for any tenant
-- [ ] **CRED-03**: Platform admin can activate or deactivate a credential for any tenant
-- [ ] **CRED-04**: Platform admin can view days-remaining until Apple certificate expiry across all tenants
+- [x] **CRED-01**: Platform admin can upload an Apple p12 certificate (with passphrase) for any tenant
+- [x] **CRED-02**: Platform admin can upload a Google service account JSON for any tenant
+- [x] **CRED-03**: Platform admin can activate or deactivate a credential for any tenant
+- [x] **CRED-04**: Platform admin can view days-remaining until Apple certificate expiry across all tenants
 
 ### Platform Admin — API Keys
 
-- [ ] **KEYS-01**: Platform admin can view API keys for any tenant
-- [ ] **KEYS-02**: Platform admin can create a new API key for any tenant (full value shown once after creation)
-- [ ] **KEYS-03**: Platform admin can revoke an API key for any tenant
+- [x] **KEYS-01**: Platform admin can view API keys for any tenant
+- [x] **KEYS-02**: Platform admin can create a new API key for any tenant (full value shown once after creation)
+- [x] **KEYS-03**: Platform admin can revoke an API key for any tenant
 
 ### Platform Admin — Bulk Jobs
 
-- [ ] **JOBS-01**: Platform admin can view recent bulk jobs across all tenants with status and per-item result counts
+- [x] **JOBS-01**: Platform admin can view recent bulk jobs across all tenants with status and per-item result counts
 - [ ] **JOBS-02**: Active bulk jobs auto-refresh (polling) without manual page reload
 
 ### Tenant Admin — Passes
@@ -92,18 +92,18 @@ Which phases cover which requirements. Updated during roadmap creation.
 | AUTH-03 | Phase 9 | Complete |
 | AUTH-04 | Phase 9 | Complete |
 | AUTH-05 | Phase 9 | Complete |
-| PLAT-01 | Phase 10 | Pending |
-| PLAT-02 | Phase 10 | Pending |
-| PLAT-03 | Phase 10 | Pending |
-| PLAT-04 | Phase 10 | Pending |
-| CRED-01 | Phase 10 | Pending |
-| CRED-02 | Phase 10 | Pending |
-| CRED-03 | Phase 10 | Pending |
-| CRED-04 | Phase 10 | Pending |
-| KEYS-01 | Phase 10 | Pending |
-| KEYS-02 | Phase 10 | Pending |
-| KEYS-03 | Phase 10 | Pending |
-| JOBS-01 | Phase 10 | Pending |
+| PLAT-01 | Phase 10 | Complete |
+| PLAT-02 | Phase 10 | Complete |
+| PLAT-03 | Phase 10 | Complete |
+| PLAT-04 | Phase 10 | Complete |
+| CRED-01 | Phase 10 | Complete |
+| CRED-02 | Phase 10 | Complete |
+| CRED-03 | Phase 10 | Complete |
+| CRED-04 | Phase 10 | Complete |
+| KEYS-01 | Phase 10 | Complete |
+| KEYS-02 | Phase 10 | Complete |
+| KEYS-03 | Phase 10 | Complete |
+| JOBS-01 | Phase 10 | Complete |
 | JOBS-02 | Phase 10 | Pending |
 | PASS-01 | Phase 11 | Pending |
 | PASS-02 | Phase 11 | Pending |

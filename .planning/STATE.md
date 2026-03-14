@@ -3,14 +3,14 @@ gsd_state_version: 1.0
 milestone: v1.5
 milestone_name: Admin Web UI
 status: executing
-stopped_at: Phase 10 context gathered
-last_updated: "2026-03-14T22:07:28.687Z"
+stopped_at: Completed 10-platform-admin-features plan 10-01
+last_updated: "2026-03-14T22:31:00.757Z"
 last_activity: 2026-03-13 — 08-01 admin workspace bootstrap complete
 progress:
   total_phases: 4
   completed_phases: 2
-  total_plans: 5
-  completed_plans: 5
+  total_plans: 12
+  completed_plans: 6
   percent: 35
 ---
 
@@ -54,6 +54,8 @@ Recent decisions affecting v1.5 work:
 - [Phase 09-admin-authentication]: shadcn/ui installed manually (component files hand-crafted) rather than via interactive CLI — avoids CI/CD issues with prompts
 - [Phase 09-admin-authentication]: Tailwind v4 @theme CSS variables used instead of v3 :root HSL custom properties — v4 does not support @apply with CSS variable tokens
 - [Phase 09-admin-authentication]: routeTree.gen.ts committed to git — required for tsc -b to succeed in CI/CD builds without dev server
+- [Phase 10-platform-admin-features]: Migration named 0006 (not 0010) to maintain sequential order — existing migrations only go to 0005
+- [Phase 10-platform-admin-features]: deactivateCredential is idempotent (no error when credential not found) — matches deleteTenant pattern
 
 ### Pending Todos
 
@@ -68,6 +70,6 @@ None.
 
 ## Session Continuity
 
-Last session: 2026-03-14T22:07:28.675Z
-Stopped at: Phase 10 context gathered
-Resume file: .planning/phases/10-platform-admin-features/10-CONTEXT.md
+Last session: 2026-03-14T22:31:00.754Z
+Stopped at: Completed 10-platform-admin-features plan 10-01
+Resume file: None
