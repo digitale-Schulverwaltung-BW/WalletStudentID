@@ -77,6 +77,7 @@ export const apiKeys = pgTable(
       .references(() => tenants.id, { onDelete: 'cascade' }),
     name: text('name').notNull(),
     keyPrefix: text('key_prefix').notNull(),
+    keyLast4: text('key_last4').notNull().default(''),
     lookupHash: text('lookup_hash').notNull().unique(),
     keyHash: text('key_hash').notNull(),
     status: text('status')

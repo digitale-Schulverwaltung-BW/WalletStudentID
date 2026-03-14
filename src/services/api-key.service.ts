@@ -86,6 +86,7 @@ export interface CreateApiKeyResult {
   tenantId: string;
   name: string;
   keyPrefix: string;
+  keyLast4: string;
   rawKey: string;
   createdAt: Date;
 }
@@ -105,6 +106,7 @@ export async function createApiKey(
 ): Promise<CreateApiKeyResult> {
   const rawKey = generateApiKey();
   const keyPrefix = rawKey.slice(0, 12); // e.g. "wsi_live_abc"
+  const keyLast4 = rawKey.slice(-4);
 
   const lookupHash = createHash('sha256').update(rawKey).digest('hex');
   const keyHash = await argon2Hash(rawKey);
@@ -115,6 +117,7 @@ export async function createApiKey(
       tenantId,
       name,
       keyPrefix,
+      keyLast4,
       lookupHash,
       keyHash,
       status: 'active',
@@ -124,6 +127,7 @@ export async function createApiKey(
       tenantId: apiKeys.tenantId,
       name: apiKeys.name,
       keyPrefix: apiKeys.keyPrefix,
+      keyLast4: apiKeys.keyLast4,
       createdAt: apiKeys.createdAt,
     });
 
@@ -132,6 +136,7 @@ export async function createApiKey(
     tenantId: row.tenantId,
     name: row.name,
     keyPrefix: row.keyPrefix,
+    keyLast4: row.keyLast4,
     rawKey, // shown exactly once -- caller must relay this to the operator
     createdAt: row.createdAt,
   };
@@ -284,6 +289,7 @@ export interface ApiKeyListItem {
   id: string;
   name: string;
   keyPrefix: string;
+  keyLast4: string;
   status: 'active' | 'revoked';
   lastUsedAt: Date | null;
   createdAt: Date;
@@ -303,6 +309,7 @@ export async function listApiKeys(
       id: apiKeys.id,
       name: apiKeys.name,
       keyPrefix: apiKeys.keyPrefix,
+      keyLast4: apiKeys.keyLast4,
       status: apiKeys.status,
       lastUsedAt: apiKeys.lastUsedAt,
       createdAt: apiKeys.createdAt,
@@ -316,6 +323,7 @@ export async function listApiKeys(
     id: row.id,
     name: row.name,
     keyPrefix: row.keyPrefix,
+    keyLast4: row.keyLast4,
     status: row.status as 'active' | 'revoked',
     lastUsedAt: row.lastUsedAt,
     createdAt: row.createdAt,

@@ -129,3 +129,7 @@ export async function listTenants(db: Database, options?: ListTenantsOptions) {
     total: totalRows[0]?.total ?? 0,
   };
 }
+
+export async function deleteTenant(db: Database, tenantId: string): Promise<void> {
+  await db.delete(tenants).where(eq(tenants.id, tenantId));
+}

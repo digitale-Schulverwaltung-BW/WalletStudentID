@@ -317,6 +317,30 @@ export async function activatePendingCredential(
 }
 
 // ---------------------------------------------------------------------------
+// Deactivate credential
+// ---------------------------------------------------------------------------
+
+/**
+ * Deactivate an active or pending credential by setting its status to 'previous'.
+ * No error is thrown if the credential does not exist (idempotent).
+ */
+export async function deactivateCredential(
+  db: Database,
+  tenantId: string,
+  credentialId: string,
+): Promise<void> {
+  await db
+    .update(tenantCredentials)
+    .set({ status: 'previous' })
+    .where(
+      and(
+        eq(tenantCredentials.id, credentialId),
+        eq(tenantCredentials.tenantId, tenantId),
+      ),
+    );
+}
+
+// ---------------------------------------------------------------------------
 // Upload APNs credential (p8 push key)
 // ---------------------------------------------------------------------------
 
