@@ -30,6 +30,8 @@ import { adminSpaPlugin } from './routes/admin-spa.js';
 import { adminSessionPlugin } from './plugins/admin-session.js';
 import { adminApiAuthRoutes } from './routes/admin-api/auth.js';
 import { adminApiTenantsRoutes } from './routes/admin-api/tenants.js';
+import { adminApiCredentialsRoutes } from './routes/admin-api/credentials.js';
+import { adminApiApiKeysRoutes } from './routes/admin-api/api-keys.js';
 import { adminApiJobsRoutes } from './routes/admin-api/jobs.js';
 import { registerBulkWorkers } from './workers/bulk.worker.js';
 
@@ -201,6 +203,12 @@ export async function buildApp() {
 
   // Register admin API tenant routes (GET/POST/PATCH/DELETE /admin/api/tenants — platform admin only)
   await fastify.register(adminApiTenantsRoutes, { prefix: '/admin/api' });
+
+  // Register admin API credential routes (POST/PATCH /admin/api/tenants/:tenantId/credentials)
+  await fastify.register(adminApiCredentialsRoutes, { prefix: '/admin/api' });
+
+  // Register admin API key routes (GET/POST/DELETE /admin/api/tenants/:tenantId/api-keys)
+  await fastify.register(adminApiApiKeysRoutes, { prefix: '/admin/api' });
 
   // Register admin API jobs routes (GET /admin/api/jobs — platform admin only)
   await fastify.register(adminApiJobsRoutes, { prefix: '/admin/api' });
