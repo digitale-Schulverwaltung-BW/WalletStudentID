@@ -3,14 +3,14 @@ gsd_state_version: 1.0
 milestone: v1.5
 milestone_name: Admin Web UI
 status: executing
-stopped_at: Completed 10-platform-admin-features plan 10-07
-last_updated: "2026-03-14T22:51:12.534Z"
+stopped_at: Completed 10-platform-admin-features plan 10-08
+last_updated: "2026-03-15T20:33:29.815Z"
 last_activity: 2026-03-13 — 08-01 admin workspace bootstrap complete
 progress:
   total_phases: 4
   completed_phases: 3
-  total_plans: 12
-  completed_plans: 12
+  total_plans: 13
+  completed_plans: 13
   percent: 35
 ---
 
@@ -58,6 +58,7 @@ Recent decisions affecting v1.5 work:
 - [Phase 10-platform-admin-features]: deactivateCredential is idempotent (no error when credential not found) — matches deleteTenant pattern
 - [Phase 10-platform-admin-features]: adminSessionPlugin registered in jobs.test.ts helper to populate request.adminSession from JWT — mirrors production registration pattern
 - [Phase 10-platform-admin-features]: vite build runs before tsc -b to regenerate routeTree.gen.ts when adding new file-based routes (chicken-and-egg pattern)
+- [Phase 10-platform-admin-features]: POST /api-keys body schema removed entirely — Fastify type:object schema rejects absent body even without required fields; optional name defaults to 'API Key'
 
 ### Pending Todos
 
@@ -72,6 +73,6 @@ None.
 
 ## Session Continuity
 
-Last session: 2026-03-14T22:51:12.531Z
-Stopped at: Completed 10-platform-admin-features plan 10-07
+Last session: 2026-03-15T20:33:29.812Z
+Stopped at: Completed 10-platform-admin-features plan 10-08
 Resume file: None
