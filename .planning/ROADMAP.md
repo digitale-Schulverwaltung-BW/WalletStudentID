@@ -105,7 +105,13 @@ Plans:
   2. URL reflects current page, sort, filter, and search state — sharing the URL reproduces the same view
   3. Tenant admin can click a pass to see full student fields, status, and timestamps on a detail page
   4. Tenant admin can delete a pass (with confirmation) and reissue download links for a pass (copy-to-clipboard modal)
-**Plans**: TBD
+**Plans**: 4 plans
+
+Plans:
+- [ ] 11-01-PLAN.md — Wave 0: failing test stubs for backend passes API (RED)
+- [ ] 11-02-PLAN.md — Backend: all 4 admin passes routes + app.ts registration
+- [ ] 11-03-PLAN.md — Frontend: pass list page (search, tabs, sort, pagination, URL sync)
+- [ ] 11-04-PLAN.md — Frontend: pass detail page (student fields, status, timestamps, delete, reissue) + human verify
 
 ## Progress
 
