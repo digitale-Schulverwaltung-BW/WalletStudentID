@@ -45,7 +45,7 @@ Requirements for the Admin Web UI milestone. Each maps to roadmap phases (phases
 ### Platform Admin — Bulk Jobs
 
 - [x] **JOBS-01**: Platform admin can view recent bulk jobs across all tenants with status and per-item result counts
-- [ ] **JOBS-02**: Active bulk jobs auto-refresh (polling) without manual page reload
+- [x] **JOBS-02**: Active bulk jobs auto-refresh (polling) without manual page reload
 
 ### Tenant Admin — Passes
 
@@ -104,7 +104,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | KEYS-02 | Phase 10 | Complete |
 | KEYS-03 | Phase 10 | Complete |
 | JOBS-01 | Phase 10 | Complete |
-| JOBS-02 | Phase 10 | Pending |
+| JOBS-02 | Phase 10 | Complete |
 | PASS-01 | Phase 11 | Pending |
 | PASS-02 | Phase 11 | Pending |
 | PASS-03 | Phase 11 | Pending |
