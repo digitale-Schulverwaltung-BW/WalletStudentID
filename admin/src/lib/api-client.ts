@@ -21,5 +21,8 @@ export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> 
     const body = await response.json().catch(() => ({})) as { error?: { message?: string } };
     throw new Error(body.error?.message ?? 'Request failed');
   }
+  if (response.status === 204 || response.headers.get('content-length') === '0') {
+    return undefined as T;
+  }
   return response.json() as Promise<T>;
 }
