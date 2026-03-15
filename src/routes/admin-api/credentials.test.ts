@@ -14,6 +14,7 @@ import {
 // CRED-01: Upload Apple p12 credential
 // CRED-02: Upload Google SA JSON credential
 // CRED-03: Activate / deactivate credential
+// GET: List credentials for tenant
 // ---------------------------------------------------------------------------
 
 vi.mock('../../services/credential.service.js', () => ({
@@ -21,6 +22,14 @@ vi.mock('../../services/credential.service.js', () => ({
   uploadGoogleCredential: vi.fn(),
   activatePendingCredential: vi.fn(),
   deactivateCredential: vi.fn(),
+}));
+
+vi.mock('../../db/schema.js', () => ({
+  tenantCredentials: { tenantId: 'tenantId' },
+}));
+
+vi.mock('drizzle-orm', () => ({
+  eq: vi.fn((field: unknown, val: unknown) => ({ field, val })),
 }));
 
 beforeEach(() => {
@@ -37,6 +46,33 @@ const mockCredential = {
   status: 'pending',
   metadata: {},
 };
+
+// Credential as returned by GET (no encrypted fields)
+const mockCredentialListItem = {
+  id: 'cred-uuid-1234',
+  platform: 'apple' as const,
+  status: 'pending' as const,
+  metadata: { teamId: 'ABCDE12345' },
+  createdAt: new Date('2026-01-01'),
+  updatedAt: new Date('2026-01-02'),
+};
+
+// ---------------------------------------------------------------------------
+// Helper: build a db mock that returns credentials rows from a .where() chain
+// ---------------------------------------------------------------------------
+function makeDbMock(rows: unknown[]) {
+  const resultPromise = Promise.resolve(rows);
+  const chain = {
+    from: vi.fn(() => chain),
+    where: vi.fn(() => resultPromise),
+    then: resultPromise.then.bind(resultPromise),
+    catch: resultPromise.catch.bind(resultPromise),
+    finally: resultPromise.finally.bind(resultPromise),
+  };
+  return {
+    select: vi.fn(() => chain),
+  };
+}
 
 /**
  * Build a multipart/form-data payload manually.
@@ -77,14 +113,19 @@ function buildMultipart(
   };
 }
 
-function buildApp(role: 'platform_admin' | 'tenant_admin' = 'platform_admin') {
+function buildApp(
+  role: 'platform_admin' | 'tenant_admin' = 'platform_admin',
+  dbOverride?: ReturnType<typeof makeDbMock>,
+) {
   return async () => {
     const app = Fastify({ logger: false });
+
+    const db = dbOverride ?? ({} as ReturnType<typeof makeDbMock>);
 
     await app.register(
       fp(
         async (fastify) => {
-          fastify.decorate('db', {} as never);
+          fastify.decorate('db', db as never);
           fastify.decorate('config', {} as never);
         },
         { name: 'database' },
@@ -102,6 +143,58 @@ function buildApp(role: 'platform_admin' | 'tenant_admin' = 'platform_admin') {
     return app;
   };
 }
+
+describe('GET /admin/api/tenants/:tenantId/credentials', () => {
+  it('returns 200 with array of credentials (no encrypted fields)', async () => {
+    const db = makeDbMock([mockCredentialListItem]);
+    const build = buildApp('platform_admin', db);
+    const app = await build();
+
+    const res = await app.inject({
+      method: 'GET',
+      url: `/admin/api/tenants/${TENANT_ID}/credentials`,
+    });
+
+    expect(res.statusCode).toBe(200);
+    const body = JSON.parse(res.body) as { credentials: typeof mockCredentialListItem[] };
+    expect(Array.isArray(body.credentials)).toBe(true);
+    expect(body.credentials).toHaveLength(1);
+    expect(body.credentials[0].id).toBe(mockCredentialListItem.id);
+    expect(body.credentials[0].platform).toBe('apple');
+    // Encrypted fields must NOT appear
+    expect(JSON.stringify(body.credentials[0])).not.toContain('encryptedData');
+    expect(JSON.stringify(body.credentials[0])).not.toContain('authTag');
+    expect(JSON.stringify(body.credentials[0])).not.toContain('iv');
+  });
+
+  it('returns 200 with empty array when tenant has no credentials', async () => {
+    const db = makeDbMock([]);
+    const build = buildApp('platform_admin', db);
+    const app = await build();
+
+    const res = await app.inject({
+      method: 'GET',
+      url: `/admin/api/tenants/${TENANT_ID}/credentials`,
+    });
+
+    expect(res.statusCode).toBe(200);
+    const body = JSON.parse(res.body) as { credentials: unknown[] };
+    expect(Array.isArray(body.credentials)).toBe(true);
+    expect(body.credentials).toHaveLength(0);
+  });
+
+  it('returns 403 for tenant_admin role', async () => {
+    const build = buildApp('tenant_admin');
+    const app = await build();
+
+    const res = await app.inject({
+      method: 'GET',
+      url: `/admin/api/tenants/${TENANT_ID}/credentials`,
+    });
+
+    expect(res.statusCode).toBe(403);
+  });
+});
 
 describe('POST /admin/api/tenants/:tenantId/credentials', () => {
   it('CRED-01: apple p12 upload calls uploadAppleCredential', async () => {

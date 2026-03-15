@@ -148,6 +148,24 @@ describe('POST /admin/api/tenants/:tenantId/api-keys', () => {
     expect(body.key.keyPrefix).toBe('wsi_live_abc');
   });
 
+  it('KEYS-02: succeeds with no body, defaults name to API Key', async () => {
+    vi.mocked(createApiKey).mockResolvedValue(mockCreateResult);
+
+    const build = buildApp();
+    const app = await build();
+
+    const res = await app.inject({
+      method: 'POST',
+      url: `/admin/api/tenants/${TENANT_ID}/api-keys`,
+    });
+
+    expect(res.statusCode).toBe(201);
+    const body = JSON.parse(res.body) as { key: typeof mockCreateResult };
+    expect(body.key).toBeDefined();
+    expect(body.key.rawKey).toBe(mockCreateResult.rawKey);
+    expect(createApiKey).toHaveBeenCalledWith(expect.anything(), TENANT_ID, 'API Key');
+  });
+
   it('KEYS-02: returns 403 for tenant_admin role', async () => {
     const build = buildApp('tenant_admin');
     const app = await build();
