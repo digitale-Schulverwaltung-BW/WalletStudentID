@@ -1,11 +1,13 @@
 import type { FastifyInstance } from 'fastify';
 import multipart from '@fastify/multipart';
+import { eq } from 'drizzle-orm';
 import {
   uploadAppleCredential,
   uploadGoogleCredential,
   activatePendingCredential,
   deactivateCredential,
 } from '../../services/credential.service.js';
+import { tenantCredentials } from '../../db/schema.js';
 
 const FILE_SIZE_LIMIT = 10 * 1024 * 1024; // 10 MB
 
@@ -24,6 +26,29 @@ async function adminApiCredentialsPlugin(fastify: FastifyInstance): Promise<void
       files: 1,
     },
   });
+
+  // ---------------------------------------------------------------------------
+  // GET /tenants/:tenantId/credentials
+  // Returns all credentials for a tenant (no encrypted fields).
+  // ---------------------------------------------------------------------------
+  fastify.get<{ Params: { tenantId: string } }>(
+    '/tenants/:tenantId/credentials',
+    async (request, reply) => {
+      const { tenantId } = request.params;
+      const rows = await fastify.db
+        .select({
+          id: tenantCredentials.id,
+          platform: tenantCredentials.platform,
+          status: tenantCredentials.status,
+          metadata: tenantCredentials.metadata,
+          createdAt: tenantCredentials.createdAt,
+          updatedAt: tenantCredentials.updatedAt,
+        })
+        .from(tenantCredentials)
+        .where(eq(tenantCredentials.tenantId, tenantId));
+      return reply.code(200).send({ credentials: rows });
+    },
+  );
 
   // ---------------------------------------------------------------------------
   // POST /tenants/:tenantId/credentials
