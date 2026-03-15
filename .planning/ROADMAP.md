@@ -84,7 +84,7 @@ Plans:
   3. Platform admin can upload an Apple p12 (with passphrase) or Google service account JSON for any tenant and see days-remaining until Apple cert expiry
   4. Platform admin can generate a new API key for any tenant (full value shown once, masked thereafter) and revoke existing keys
   5. Platform admin can view recent bulk jobs across all tenants; active jobs auto-refresh without a manual page reload
-**Plans**: 7 plans
+**Plans**: 8 plans
 
 Plans:
 - [ ] 10-01-PLAN.md — Wave 0: test stubs (RED) + DB migration (key_last4) + missing service functions
@@ -94,6 +94,7 @@ Plans:
 - [ ] 10-05-PLAN.md — Frontend: UI components (Dialog/Tabs/Badge) + sidebar nav + tenants list page
 - [ ] 10-06-PLAN.md — Frontend: tenant detail page (Overview / Credentials / API Keys tabs)
 - [ ] 10-07-PLAN.md — Frontend: bulk jobs page + full suite verification + human verify
+- [ ] 10-08-PLAN.md — Gap closure: GET credentials endpoint + api-keys name optional (closes CRED-01/02/03 + KEYS-02)
 
 ### Phase 11: Tenant Admin Features
 **Goal**: A tenant admin can find any pass, inspect its details, and take corrective action — delete a voided pass or reissue download links — entirely from the UI
