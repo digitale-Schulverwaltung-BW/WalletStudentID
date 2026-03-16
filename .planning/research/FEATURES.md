@@ -1,306 +1,359 @@
 # Feature Landscape
 
-**Domain:** Admin Web UI — multi-tenant wallet pass management system (v1.5 milestone)
+**Domain:** Visual editing capabilities — live pass preview, JSON/form-based theme editing, pass field editing with push-to-device (v2.0 milestone)
 **Project:** WalletStudentID — React + Vite SPA served at /admin
-**Researched:** 2026-03-13
-**Overall confidence:** HIGH (admin UI patterns are well-established; this is not novel territory)
+**Researched:** 2026-03-16
+**Overall confidence:** HIGH (each individual pattern is well-established; complexity is in their composition)
 
 ---
 
 ## Scope
 
-This file covers **v1.5 admin UI features only**. The backend API (v1.0 + v1.1) is complete and
-provides the data layer. The UI is a consumer of existing REST endpoints — no new backend features
-are required to ship v1.5 unless explicitly noted.
+This file covers **v2.0 visual editing features only**. The backend API (v1.0–v1.5) is complete.
+The existing theme system (`ThemeConfig`) is well-defined with typed positions, colors, images, and
+overrides. The existing renderers (`renderApplePreview`, `renderGooglePreview`) already produce
+structured preview data from a `ThemeConfig` — the frontend needs to consume and render this
+visually.
 
-Two distinct user roles exist:
-- **Platform admin** — authenticated via `PLATFORM_ADMIN_KEY`; full cross-tenant access
-- **Tenant admin** — authenticated via tenant API key; scoped to one tenant's passes only
+Four capabilities are in scope:
+
+- **VISUAL-01** — Live preview widget (Apple + Google mockup, tabbed, front/back)
+- **VISUAL-02** — JSON text editor + live preview side-by-side for theme config
+- **VISUAL-03** — Form-based theme editor (dropdowns/inputs/pickers) + live preview
+- **VISUAL-04** — Pass field editing with live preview + push-to-device
 
 ---
 
-## Feature Area 1: Authentication (Session via Bearer Token)
+## Feature Area 1: Live Preview Widget (VISUAL-01)
+
+The widget consumes a `ThemeConfig` (or the preview data structures the renderers already return)
+and renders a browser-faithful mockup of what the pass looks like on device.
+
+### Apple Pass Layout Facts
+
+Apple generic passes have a fixed field grid — positions are not arbitrary. The system enforces
+this already via `ThemeConfig.positions`:
+
+- **Header row** (top): logo (image) left, headerFields right (max 1 field)
+- **Primary row**: primaryFields center-large (max 1 field, large text)
+- **Secondary row**: secondaryFields left-to-right (max 2 fields)
+- **Auxiliary row**: auxiliaryFields left-to-right (max 2 fields; combined sec+aux ≤ 4)
+- **QR barcode** bottom center
+- **Back**: flip side, unlimited fields in a scrollable list
+
+Colors: `backgroundColor` fills the card body; `foregroundColor` is body text; `labelColor` is
+label text (smaller, above the value).
+
+**No custom fonts or font sizes** — Apple Wallet controls these. The preview widget must not
+attempt to pixel-match fonts; visual hierarchy is what matters.
+
+### Google Wallet Layout Facts
+
+Google Generic Pass layout:
+- **Header strip**: logo (upper left) + `cardTitle` ("Student ID", system constant) + `header` field
+- **Subheader**: below header strip
+- **Hero image**: full-width banner below header strip (when present)
+- **textModulesData**: rows of label + value pairs (secondary → auxiliary → back order)
+- **QR barcode** bottom
+
+`hexBackgroundColor` fills the card. Google does not have a `labelColor` concept.
 
 ### Table Stakes
 
 | Feature | Why Expected | Complexity | Notes |
 |---------|--------------|------------|-------|
-| Login form (key input + submit) | Entry point to the entire app | Low | No username field; just an API key value |
-| Token stored in React context (in-memory) | Security standard for SPA auth tokens | Low | Token disappears on page refresh — this is acceptable for an internal admin tool |
-| Role detection on login response | UI must branch on platform admin vs tenant admin | Low | Backend returns role info; store alongside token in context |
-| Redirect to login on 401 response | Session expiry / invalid key must not leave users on broken screens | Low | Axios/fetch interceptor clears context and redirects |
-| Logout action | Clears in-memory token; returns to login screen | Low | No server-side call needed (stateless API key auth) |
-| Loading/error feedback on login | User must know if the key was rejected | Low | Show inline error message on 401; spinner during request |
-
-### Anti-Features
-
-| Anti-Feature | Why Avoid | What to Do Instead |
-|--------------|-----------|-------------------|
-| localStorage / sessionStorage for the bearer token | XSS vulnerability; token readable by any injected script | Store token in React context (in-memory only); accept that refresh requires re-login |
-| Remember me / persistent session | Adds complexity (HttpOnly cookie, refresh token flow); not needed for an internal admin tool used deliberately | Require re-entry of API key after page refresh |
-| OAuth/SSO integration | Out of scope per PROJECT.md; API keys are the auth mechanism | Use API key login form only |
-| JWT decode to show user info | The token IS the API key — a high-entropy opaque string, not a JWT | Show the tenant name returned by the backend on login, not parsed token claims |
-
-**Note on security trade-off:** In-memory storage means page refresh logs the user out. For an
-internal operational tool used deliberately (not a consumer app), this is the correct trade-off.
-The alternative (localStorage) introduces XSS risk that is not acceptable for a page that can
-delete passes and upload certificates.
-
----
-
-## Feature Area 2: Platform Admin — Tenant Management
-
-### Table Stakes
-
-| Feature | Why Expected | Complexity | Notes |
-|---------|--------------|------------|-------|
-| Tenant list view — name, status, pass count, cert health | Platform admin's primary overview screen | Medium | Server-side paginated; shows cert health indicator (red/yellow/green) inline |
-| Create tenant form | Onboard a new school | Low | Fields: name, slug/identifier; backend assigns ID |
-| Edit tenant form | Update tenant name or status | Low | Inline edit or modal; PUT /v1/tenants/:id |
-| Deactivate / reactivate tenant | Disable a school without deleting data | Low | Toggle status field; reflected immediately in list |
-| Tenant detail page | Drill-down: see credentials, API keys, pass count, cert health | Medium | Aggregates data from multiple endpoints |
-| Delete tenant (with confirmation modal) | Hard delete for off-boarded schools | Medium | Destructive; require explicit confirmation text input ("type name to confirm") |
+| Apple pass mockup card (correct proportions) | Preview is only useful if it approximates real layout | Medium | Fixed-width card with correct aspect ratio; approximate Apple Wallet chrome |
+| Google pass mockup card | Both platforms ship together; preview must cover both | Medium | Different card shape and header layout from Apple |
+| Tabbed platform toggle (Apple / Google) | Users manage both platforms; one tab per platform | Low | Use existing shadcn/ui Tabs component already in admin |
+| Front/back toggle for Apple | Apple passes have a back face with additional fields | Low | Button or second tab within the Apple preview |
+| Real placeholder data in fields | "Jane Smith" not "first_name" — preview must show realistic values | Low | Renderers already provide placeholder values |
+| Colors applied from ThemeConfig | Background/foreground/label colors applied to mockup card | Low | CSS variables or inline styles driven by ThemeConfig.colors |
+| Logo image displayed when present | Theme config may include a logo URL | Low | `<img>` tag with fallback placeholder when no logo URL |
+| Empty-state when no fields configured | Preview must not break when positions are empty | Low | Show placeholder "No fields configured" text in position zones |
 
 ### Differentiators
 
 | Feature | Value Proposition | Complexity | Notes |
 |---------|-------------------|------------|-------|
-| Cert health badge in tenant list | Instantly see which schools have expiring certs without drilling down | Low | Color-coded badge: green (>30 days), yellow (7-30 days), red (<7 days or expired) |
-| Active pass count in tenant list | Quick operational sense of each school's scale | Low | Read from backend summary endpoint or aggregate query |
-| Bulk job count in tenant list | See if a school has pending/running jobs | Low | Shows count of non-completed jobs per tenant |
+| Hero image display in Google preview | Schools with a banner image see it in context | Low | Conditionally render heroImage band when `images.hero` is set |
+| Thumbnail image in Apple preview | Completes Apple layout accuracy | Low | Small square image in correct position on Apple card |
+| "Preview with real student data" toggle | See the pass with actual student field values vs placeholders | Medium | Requires picking a real pass from the list and substituting values |
+| Animated flip transition for Apple back face | Visual clarity that front/back are two faces of the same card | Low | CSS transform: rotateY — cosmetic only; skip if polish budget is tight |
 
 ### Anti-Features
 
 | Anti-Feature | Why Avoid | What to Do Instead |
 |--------------|-----------|-------------------|
-| Tenant usage analytics / charts | Scope creep for v1; data visualization adds significant build time | Show scalar counts (pass count, job count) as plain numbers |
-| Per-tenant billing management | Out of scope for this product | Omit entirely |
-| Tenant impersonation (log in as tenant) | Complex to implement securely; not needed if platform admin can view tenant data directly | Platform admin sees all tenant data with a tenant filter in the URL |
+| Pixel-perfect Apple Wallet replication | Apple controls font rendering, precise spacing, system chrome — impossible in browser | Show correct layout proportions and visual zones; label it "approximate preview" |
+| Rendering the actual .pkpass file in browser | Only Safari supports pkpass natively; not feasible cross-browser | Build a styled HTML/CSS mockup driven by the existing renderer preview data |
+| Per-pixel barcode rendering | QR code in preview doesn't need to be scannable | Placeholder QR image or simplified visual indicator is sufficient |
+| Dynamic resize to match device screen size | Adds complexity; adds no operational value | Fixed card width appropriate for the admin UI column width |
 
----
-
-## Feature Area 3: Platform Admin — Credential Management
-
-### Table Stakes
-
-| Feature | Why Expected | Complexity | Notes |
-|---------|--------------|------------|-------|
-| View Apple p12 status per tenant | Know if credential is uploaded and when it expires | Low | Show expiry date + days-remaining badge; never expose private key |
-| Upload Apple p12 (file + passphrase input) | Onboard or rotate a school's signing cert | Medium | File input (accept .p12) + password field; POST multipart or base64 body |
-| Upload Google service account JSON | Onboard or rotate a school's Google credential | Medium | File input (accept .json); POST body; validate format client-side before submit |
-| Delete credential with confirmation | Remove stale or compromised credentials | Low | Confirmation modal; explain consequences (all pass generation for this platform breaks) |
-| Days-remaining indicator for Apple cert | Cert expiry is the most operationally critical status | Low | Visual badge matching the cert alerting thresholds: green/yellow/red |
-
-### Differentiators
-
-| Feature | Value Proposition | Complexity | Notes |
-|---------|-------------------|------------|-------|
-| Cert expiry timeline across all tenants | "Which schools need attention this month?" in one view | Medium | Sorted list of all Apple certs by days-remaining; links to tenant detail |
-| Google service account age indicator | Rotational hygiene without cryptographic expiry | Low | Show upload date + elapsed days; flag if over policy threshold |
-| Validate p12 before upload | Catch wrong file / wrong passphrase before it reaches the server | Medium | Not feasible in pure browser (no node-forge in browser context); defer to server validation with clear error messages |
-
-### Anti-Features
-
-| Anti-Feature | Why Avoid | What to Do Instead |
-|--------------|-----------|-------------------|
-| Display private key material or passphrase | Security disaster | Never show; server must redact; client must never request |
-| In-browser p12 parsing / validation | node-forge is a Node.js library; browser port exists but is large and complex | Let the server validate; return actionable errors (wrong password, invalid format) |
-| Automated cert renewal | Requires Apple Developer access outside system scope | Show expiry prominently; require human to upload replacement |
-
----
-
-## Feature Area 4: Platform Admin — API Key Management
-
-### Table Stakes
-
-| Feature | Why Expected | Complexity | Notes |
-|---------|--------------|------------|-------|
-| List API keys per tenant (masked) | See how many keys a school has and which are active | Low | Show last 4 chars only; creation date; active/revoked status |
-| Generate new API key | Issue a key for a new school integration | Low | POST /v1/tenants/:id/keys; show full value ONCE in a modal (then mask forever) |
-| Revoke API key with confirmation | Disable a compromised or decommissioned key | Low | Confirmation modal; sets key status to revoked |
-
-### Differentiators
-
-| Feature | Value Proposition | Complexity | Notes |
-|---------|-------------------|------------|-------|
-| Key label / description field | Multiple active keys need human-readable names | Low | "SIS integration", "bulk job runner", etc. |
-| Last used timestamp | Detect keys that haven't been used and can be safely revoked | Low | Backend provides this if tracked; show in list |
-
-### Anti-Features
-
-| Anti-Feature | Why Avoid | What to Do Instead |
-|--------------|-----------|-------------------|
-| Show full API key after creation | Key material should only be visible once, immediately after generation | Show once in a modal with copy-to-clipboard; mask on all subsequent views |
-| Edit API key value | Keys are high-entropy random strings; editing implies re-hashing complexity | Generate new key; revoke old key |
-
----
-
-## Feature Area 5: Tenant Admin — Pass List View
-
-This is the primary screen for tenant admin users (school IT staff managing their own passes).
-
-### Table Stakes
-
-| Feature | Why Expected | Complexity | Notes |
-|---------|--------------|------------|-------|
-| Paginated table of passes | Required for any collection with >20 records | Medium | Server-side pagination; default 25 rows per page |
-| Columns: student name/ID, status, created date, updated date | Minimum information to identify a pass | Low | Status should be a readable badge (created, installed, expired, voided) |
-| Sort by any column | Expected UX in any admin data table | Low | Click column header; toggle asc/desc; URL-synced |
-| Text search (external_id or student name) | Find a specific student's pass quickly | Medium | Debounced input; server-side search; URL-synced |
-| Filter by status | See only voided passes, only installed passes, etc. | Low | Dropdown or button group; URL-synced |
-| Pass count display | "Showing 1-25 of 483 passes" | Low | Required for pagination to be meaningful |
-| URL-synced state (sort/filter/page) | Bookmarkable; survives page refresh without re-entry | Medium | Query params: ?page=2&sort=created_at&order=desc&status=installed |
-
-### Differentiators
-
-| Feature | Value Proposition | Complexity | Notes |
-|---------|-------------------|------------|-------|
-| Date range filter (created between) | Find passes created during a semester | Medium | Two date inputs; server-side filter |
-| Bulk select + bulk delete | Remove a graduated cohort without individual deletes | Medium | Checkbox per row + header checkbox; confirm modal showing count |
-| Export filtered list to CSV | School IT may need to report on pass counts | Medium | Defer to v2; add only if explicitly requested |
-
-### Anti-Features
-
-| Anti-Feature | Why Avoid | What to Do Instead |
-|--------------|-----------|-------------------|
-| Client-side pagination/sort/filter | Breaks on large datasets; loads all passes into browser memory | Always server-side; API already supports pagination params |
-| Infinite scroll | Loss of position on navigation away; harder to reason about "where am I" | Standard paginated table with page controls |
-| Real-time auto-refresh | Adds polling complexity; passes don't change frequently enough to justify | Manual refresh button or re-query on action completion |
-| Advanced query builder (multi-field AND/OR) | Significant complexity; not needed for operational pass lookup | Simple search + status filter covers 95% of use cases |
-
----
-
-## Feature Area 6: Tenant Admin — Pass Detail View
-
-### Table Stakes
-
-| Feature | Why Expected | Complexity | Notes |
-|---------|--------------|------------|-------|
-| All student fields (name, ID, expiry, etc.) | Full record inspection | Low | Read-only display; field names from theme config |
-| Pass status + status history timeline | Know what happened to a pass | Low | "Created 2025-09-01 → Downloaded 2025-09-03 → Installed 2025-09-03" |
-| Platform links (Apple, Google) | Quick confirmation both platforms have the pass | Low | Show Apple passTypeIdentifier, Google objectId |
-| Reissue download links button | Regenerate time-limited links without changing the pass | Low | POST /v1/passes/:id/links; show new links in modal with copy buttons |
-| Delete pass button with confirmation | Void and remove a pass | Low | Confirmation modal; redirect to list after delete |
-
-### Differentiators
-
-| Feature | Value Proposition | Complexity | Notes |
-|---------|-------------------|------------|-------|
-| Copy download links to clipboard | Paste into email to resend to a student | Low | One-click copy for Apple link and Google link separately |
-| View raw pass.json (collapsible) | Debugging aid for pass generation issues | Low | JSON formatted; collapsible section at bottom of detail view |
-
-### Anti-Features
-
-| Anti-Feature | Why Avoid | What to Do Instead |
-|--------------|-----------|-------------------|
-| Edit pass fields in the UI | SIS owns student data; the admin UI is for operations, not data entry | Editing must happen in the SIS and propagate via API PATCH |
-| Live preview of the wallet pass visual | Significant complexity; requires rendering Apple/Google pass formats in browser | Out of scope; operator can install the pass to verify visually |
-| Send download link directly to student from UI | Requires email infrastructure in the admin tool | Provide copy-to-clipboard; let school staff paste into their communication tool |
-
----
-
-## Feature Area 7: Platform Admin — Bulk Job Monitoring
-
-### Table Stakes
-
-| Feature | Why Expected | Complexity | Notes |
-|---------|--------------|------------|-------|
-| List of bulk jobs across all tenants | Platform admin needs operational visibility | Medium | Paginated; columns: tenant, job type, status, total/succeeded/failed, submitted time |
-| Filter by tenant or status | Focus on running or failed jobs | Low | Dropdown filters |
-| Job detail view — per-item results | Debug which items in a batch failed and why | Medium | Expandable or detail page; show error codes per failed item |
-| Auto-refresh while job is running | Bulk jobs run for seconds to minutes; progress must be visible | Medium | Poll every 3-5 seconds when status is `processing` or `queued`; stop when `completed` |
-
-### Differentiators
-
-| Feature | Value Proposition | Complexity | Notes |
-|---------|-------------------|------------|-------|
-| Progress bar during processing | Visual sense of "how far along is this job" | Low | (succeeded + failed) / total as percentage |
-| Download failed items as CSV | Resubmit failed rows to the SIS easily | Medium | Defer to v2 unless explicitly requested |
-| Retry failed job trigger | Re-run a job that failed at the infrastructure level | Medium | Only useful for `status: "failed"` (infrastructure crash, not item-level failures); rare |
-
-### Anti-Features
-
-| Anti-Feature | Why Avoid | What to Do Instead |
-|--------------|-----------|-------------------|
-| WebSocket / SSE for live job updates | Complex infrastructure for modest benefit | Poll every 3-5 seconds with TanStack Query's `refetchInterval`; stop when job completes |
-| Show all job items in the list view | Thousands of items per job in a flat list is unusable | Show summary counts in list; expand per-item in detail view only |
-| Real-time queue depth metrics | Requires direct pg-boss introspection not exposed via current API | Show job status and counts from existing job endpoints |
-
----
-
-## Feature Dependencies on Existing Backend
-
-All admin UI features depend on the existing v1.0/v1.1 API. No new backend endpoints are needed
-for v1.5 except the login endpoint and any missing read endpoints.
+### Dependencies
 
 ```
-Auth login                  → New: POST /admin/auth/login (returns role + scoped token or confirms key type)
-Tenant list/CRUD            → Existing: GET/POST/PUT/DELETE /v1/tenants
-Credential management       → Existing: POST /v1/tenants/:id/credentials, GET /v1/credentials/status
-API key management          → Existing: GET/POST/DELETE /v1/tenants/:id/keys
-Pass list with filters      → Existing: GET /v1/passes?status=&search=&page=&sort=&order=
-Pass detail                 → Existing: GET /v1/passes/:id
-Pass delete                 → Existing: DELETE /v1/passes/:id
-Reissue download links      → Existing: POST /v1/passes/:id/links (may need to add)
-Bulk job list               → Existing: GET /v1/jobs (may need ?tenantId= for platform admin)
-Bulk job detail             → Existing: GET /v1/jobs/:jobId
+ThemeConfig → renderApplePreview / renderGooglePreview → ApplePassPreview / GooglePassPreview
+Preview widget consumes ApplePassPreview | GooglePassPreview (no new backend calls needed)
 ```
 
-**Backend gaps to confirm before UI build starts:**
-1. Is there a `/admin/auth/login` or equivalent endpoint that accepts a key and returns role + tenant scope?
-2. Does `GET /v1/jobs` support cross-tenant access for platform admin role?
-3. Does `GET /v1/credentials/status` return days-remaining calculated server-side, or raw dates?
-4. Is there a tenant summary endpoint (pass count + cert health) or will the UI need to make multiple calls?
+The renderers already exist on the backend. The preview widget can either:
+1. Call `POST /admin/api/themes/validate` (existing endpoint) and consume the returned preview
+2. Re-implement the mapping logic client-side (simpler, no round-trip, but duplicates logic)
+
+Option 1 is recommended — keeps the backend as the single source of truth for rendering logic.
+
+---
+
+## Feature Area 2: JSON Text Editor + Live Preview (VISUAL-02)
+
+Side-by-side layout: left pane is a JSON text editor with syntax highlighting and validation; right
+pane is the live preview widget (VISUAL-01) updating as the user types.
+
+### Table Stakes
+
+| Feature | Why Expected | Complexity | Notes |
+|---------|--------------|------------|-------|
+| JSON syntax highlighting | Without this a "code editor" is just a textarea | Low | CodeMirror 6 with @codemirror/lang-json; ~300 KB vs Monaco's ~2.4 MB |
+| JSON syntax error indicator | User must know when their JSON is invalid before saving | Low | CodeMirror built-in linting; show error gutter marker |
+| Debounced preview update | Prevent API call on every keystroke | Low | 400–600 ms debounce; call validate endpoint only on syntactically valid JSON |
+| Save button (disabled when invalid JSON) | Prevent saving broken config | Low | Disable if JSON parse fails client-side |
+| Discard / reset to saved state | Escape hatch for edits gone wrong | Low | Button resets editor content to last saved ThemeConfig |
+| Schema validation error display | Surface Apple constraint violations (e.g. "max 1 header field") | Medium | Backend validate endpoint returns structured errors; display inline |
+| Split-pane layout | Both editor and preview visible simultaneously | Low | shadcn/ui Resizable (built on react-resizable-panels) matches existing Tailwind v4 stack |
+
+### Differentiators
+
+| Feature | Value Proposition | Complexity | Notes |
+|---------|-------------------|------------|-------|
+| JSON format button | Normalize whitespace/indentation with one click | Low | JSON.stringify(JSON.parse(value), null, 2) |
+| Schema-aware autocompletion | Reduce typos in field names like "first_name" | Medium | Requires CodeMirror JSON schema plugin; adds setup complexity |
+| Unsaved changes indicator | Prevent accidental navigation away | Low | Compare editor content to saved config; show dot badge on Save button |
+
+### Anti-Features
+
+| Anti-Feature | Why Avoid | What to Do Instead |
+|--------------|-----------|-------------------|
+| Monaco Editor | ~2.4 MB JS download; adds 40%+ to page weight for a feature used occasionally by admins | Use CodeMirror 6 (~300 KB modular) — same JSON + linting experience at a fraction of the size |
+| Auto-save on every valid change | Accidental intermediate states get saved to DB | Save explicitly via button; auto-save is fine for the preview but not for persistence |
+| Diff view vs previous saved state | Nice but complex; not needed for operational theme editing | Show reset button instead |
+| Inline `apple_overrides` / `google_overrides` editing | Power-user escape hatch; complex to validate | Allow editing but show a warning banner "advanced — may break pass generation" |
+
+### Dependencies
+
+```
+VISUAL-01 (preview widget) — must exist before JSON editor preview pane is useful
+POST /admin/api/themes/:id/validate (or similar) — for live preview during edit
+PATCH /admin/api/themes/:id — for saving the updated config
+ThemeConfig TypeScript type — must be importable in the admin frontend for JSON validation
+```
+
+---
+
+## Feature Area 3: Form-Based Theme Editor + Live Preview (VISUAL-03)
+
+Structured form with dropdowns, color pickers, and inputs for each part of ThemeConfig. No JSON
+required. Suitable for school staff who are not developers. Live preview updates as fields change.
+
+### ThemeConfig Form Sections
+
+The `ThemeConfig` structure maps directly to form sections:
+
+1. **Positions section** — For each position (header, primary, secondary, auxiliary, back): a
+   repeater UI to add/remove fields; each row is a dropdown of `StudentFieldName` values + optional
+   label text input. Per-position field count limits are shown inline.
+
+2. **Colors section** — Three color pickers (background, foreground, label). Color picker with hex
+   input fallback covers both developer and non-developer users.
+
+3. **Images section** — URL inputs for logo, hero, thumbnail, icon. Each has a small inline image
+   preview when the URL is valid. Guidance text shows expected dimensions per platform per image.
+
+4. **Advanced overrides section** — Collapsible. Raw JSON textareas for `apple_overrides` and
+   `google_overrides`. Warning text: "For advanced use only."
+
+### Table Stakes
+
+| Feature | Why Expected | Complexity | Notes |
+|---------|--------------|------------|-------|
+| Field position repeater UI (add/remove canonical fields) | Core of theme config; must be editable without JSON | Medium | Drag-to-reorder is a differentiator; add/remove is table stakes |
+| Dropdown of StudentFieldName values per position | Prevent typos; constrain to valid values | Low | Enum is fixed: 8 values in `StudentFieldName` |
+| Per-position count limit display | Apple has strict limits; users must see constraints inline | Low | "Header: 0/1 fields", "Secondary: 1/2 fields" |
+| Color pickers with hex input | Background, foreground, label colors | Low | Browser native `<input type="color">` + hex text input for precision; no third-party lib needed |
+| Image URL inputs with inline validation | Logo/hero/thumbnail/icon; must be valid URLs | Low | URL regex validation; img preview on blur |
+| Live preview connected to form state | Preview updates as user changes any field | Medium | Form state → ThemeConfig shape → validate endpoint → preview widget |
+| Debounced preview update | Avoid hammering API on every keystroke | Low | 400–600 ms debounce on form watch |
+| Save and Cancel buttons | Explicit persist action; discard changes | Low | Disable Save when form has validation errors |
+| Constraint violation errors inline | Show "max 1 field in header" next to the header section | Medium | Zod schema mirrors ThemeConfig constraints; validate client-side first |
+
+### Differentiators
+
+| Feature | Value Proposition | Complexity | Notes |
+|---------|-------------------|------------|-------|
+| Drag-to-reorder fields within a position | Natural UX for adjusting field order | Medium | react-beautiful-dnd or dnd-kit; order matters for Google textModulesData rendering |
+| Inline image preview next to URL input | See if the image URL is correct and accessible | Low | `<img>` tag loaded conditionally on URL blur; show broken-image fallback |
+| Tab between JSON editor and form editor | Power users use JSON mode; others use form mode; show the same theme both ways | High | Synchronize form state ↔ JSON text state bidirectionally; tricky when either is invalid |
+| Theme name and description fields | Required metadata; easy to include in form | Low | Already in ThemeRecord — name + description inputs at the top |
+
+### Anti-Features
+
+| Anti-Feature | Why Avoid | What to Do Instead |
+|--------------|-----------|-------------------|
+| Drag-and-drop field positioning across positions | Complex; Apple layout is fixed anyway — fields can't move between positions | Add/remove per-position; drag only within a position for ordering |
+| Server-side image validation / format checking | Out of scope per PROJECT.md; images must be pre-sized by caller | Show expected dimensions as guidance text next to each image input |
+| Rich text / HTML in field labels | Apple Wallet renders plain text only | Plain text input for label override |
+| Color palette presets / theme templates | Adds scope; schools have their own branding requirements | Blank state with defaults; let users set their own colors |
+| Bidirectional JSON ↔ form sync in MVP | Complex state management when either side has errors | Ship form editor standalone first; JSON ↔ form sync can be a later iteration |
+
+### Dependencies
+
+```
+VISUAL-01 (preview widget) — right pane of the form editor
+VISUAL-02 (JSON editor) — optional bidirectional sync with form editor; defer if complex
+react-hook-form + zod — already implied by existing stack patterns; validate ThemeConfig schema
+PATCH /admin/api/themes/:id — persist updated theme config
+GET /admin/api/themes/:id — load existing theme config on editor open
+```
+
+---
+
+## Feature Area 4: Pass Field Editing + Live Preview + Push to Device (VISUAL-04)
+
+Tenant admin can edit the student data fields of an already-issued pass, see the changes in a
+live preview, then push the updated pass to registered devices via APNs/Google.
+
+### How Pass Update Works (Existing Infrastructure)
+
+The backend already supports the full update flow:
+
+1. `PATCH /v1/passes/:id` — updates `studentData` fields on the pass record
+2. APNs push is triggered server-side after update (via `@parse/node-apn`)
+3. Apple devices receive push notification → pull latest pass from `GET /passes/:id/pkpass`
+4. Google Wallet update: `PATCH` the GenericObject via Google Wallet API
+
+The admin UI needs to expose steps 1 and 2 through the pass detail screen.
+
+### Table Stakes
+
+| Feature | Why Expected | Complexity | Notes |
+|---------|--------------|------------|-------|
+| Editable student data fields inline on pass detail | Core purpose of VISUAL-04 | Medium | Replace read-only dl/dd display with editable inputs for each field |
+| Live preview shows field values as user types | "What will this look like on the student's device?" | Medium | Debounced; shows the preview widget with current edited values substituted |
+| Save + Push button | Persists the change AND triggers APNs push in one action | Medium | PATCH /admin/api/passes/:id; backend handles APNs push automatically |
+| Confirmation before push | Device update is irreversible in-flight | Low | Confirmation dialog: "This will update the pass on all registered devices" |
+| Success/failure feedback per platform | Apple and Google updates can fail independently | Low | Toast or inline message: "Updated on Apple, Google update failed: {reason}" |
+| Cancel / discard changes | Editing without saving should not persist | Low | Reset editable fields to last saved values on cancel |
+
+### Differentiators
+
+| Feature | Value Proposition | Complexity | Notes |
+|---------|-------------------|------------|-------|
+| Field-level change indicators | Show which fields changed vs saved state | Low | Highlight modified fields with a border color change |
+| Push status per platform in pass detail | "Last pushed to Apple: 2026-03-15 14:30" | Low | Show `updatedAt` from existing pass record alongside push button |
+| Preview mode toggle (Apple / Google) | See what both platforms will look like after save | Low | Reuse VISUAL-01 preview widget with edited values injected |
+| Optimistic UI update in pass list | Edited pass immediately shows new values in list without refetch | Medium | TanStack Query `queryClient.setQueryData` on mutation success |
+
+### Anti-Features
+
+| Anti-Feature | Why Avoid | What to Do Instead |
+|--------------|-----------|-------------------|
+| Editing `external_id` or `themeId` from this UI | These are system identifiers; changing them would break pass linkage | Read-only in the UI; these are managed by the SIS |
+| Push to specific device subset | APNs does not expose per-device targeting from this layer; Apple pushes to all registered devices | Document behavior: all registered Apple devices for this pass receive the update |
+| Real-time preview API call on every keystroke | Student data fields include free-text inputs; excessive API calls | Debounce 400–600 ms; only call preview on stable input |
+| Bulk field edit across multiple passes from this screen | Out of scope; existing bulk API covers cohort updates | Link to "use bulk update API" for mass updates |
+| Edit image URLs per-pass | Images are part of the theme, not the pass record; changing them here would be a theme change | Link to theme editor for image changes |
+
+### Dependencies
+
+```
+VISUAL-01 (preview widget) — embedded in pass detail to show edited state
+PATCH /admin/api/passes/:id — already exists for delete; needs student data field update support
+Backend APNs push — already implemented; triggered automatically on pass update
+Existing pass detail page (passes.$passId.tsx) — extended, not replaced
+```
+
+---
+
+## Feature Dependencies Map
+
+```
+VISUAL-01 (preview widget)
+  ← consumed by VISUAL-02 (JSON editor right pane)
+  ← consumed by VISUAL-03 (form editor right pane)
+  ← consumed by VISUAL-04 (pass detail preview)
+
+VISUAL-02 (JSON editor) — standalone; no dependency on VISUAL-03 or VISUAL-04
+
+VISUAL-03 (form editor)
+  ← depends on VISUAL-01
+  ← optionally syncs with VISUAL-02 (defer bidirectional sync)
+
+VISUAL-04 (pass field editing)
+  ← depends on VISUAL-01
+  ← extends existing pass detail page
+
+Backend: renderApplePreview / renderGooglePreview (existing)
+Backend: POST /admin/api/themes/validate (new, or reuse existing validate endpoint)
+Backend: PATCH /admin/api/themes/:id (existing)
+Backend: PATCH /admin/api/passes/:id with studentData update (needs verification/extension)
+```
+
+**VISUAL-01 is the foundational dependency. Build it first.**
 
 ---
 
 ## MVP Recommendation
 
-**Priority order for v1.5:**
+**Priority order for v2.0:**
 
-1. **Auth (login form + in-memory token + role routing)** — nothing else works without this; 1-2 days
-2. **Tenant list + tenant detail (platform admin)** — first useful screen after login; enables onboarding workflow
-3. **Credential upload and status** — operationally critical; cert expiry visibility is a key feature
-4. **Pass list with search/filter/pagination (tenant admin)** — primary daily-use screen for school IT staff
-5. **Pass detail with reissue links and delete** — completes the pass management workflow
-6. **API key management** — less frequent but required for onboarding
-7. **Bulk job monitoring** — useful but bulk ops already have a status API; UI is polish
+1. **VISUAL-01: Preview widget** — foundation for everything else; isolated component; ~2 days.
+   Deliver Apple + Google card mockups, tabbed, with front/back for Apple. No drag-and-drop, no
+   animated flip. Powered by the existing validate endpoint.
 
-**Defer to v2.0:**
-- Cert expiry cross-tenant timeline view: useful but not blocking
-- Bulk select + bulk delete from list view: API supports it; add when operators ask
-- CSV export: add only if schools request it
-- Dark mode: nice-to-have; shadcn/ui supports it trivially but no UX requirement yet
-- Tenant admin themes/live preview: explicitly deferred in PROJECT.md
+2. **VISUAL-02: JSON editor + preview** — high value for developer-users who already edit theme
+   JSON. CodeMirror 6, debounced preview, save button. Split pane using shadcn/ui Resizable. ~2 days.
+
+3. **VISUAL-04: Pass field editing + push** — high operational value; tenant admins can fix a
+   student's name without going through the SIS API. Extend the existing pass detail page. ~2 days.
+   Requires verifying that PATCH /admin/api/passes/:id accepts studentData updates.
+
+4. **VISUAL-03: Form-based theme editor** — highest complexity due to repeater UIs, color pickers,
+   and connecting all form state to the live preview. Skip bidirectional JSON sync in v2.0; deliver
+   as a standalone form. ~3-4 days.
+
+**Defer:**
+- Bidirectional JSON ↔ form state sync: complex edge cases; add in a later iteration
+- "Preview with real student data" toggle: nice-to-have; add after core preview works
+- Animated flip transition on Apple back face: cosmetic; trim if time-constrained
+- Schema-aware JSON autocompletion (CodeMirror JSON schema plugin): useful but complex to configure
 
 ---
 
 ## Complexity Assessment Summary
 
-| Feature Area | Complexity | Key Risk |
-|-------------|------------|----------|
-| Auth (in-memory token + role routing) | Low | Role detection must work before any other screen renders |
-| Tenant list + CRUD | Medium | Requires aggregated data (cert health + pass count) — may need backend summary endpoint |
-| Credential upload (file input) | Medium | UX for file input + passphrase together is awkward; error messages from backend must be actionable |
-| API key management | Low | Standard list/create/revoke pattern |
-| Pass list (server-side search/sort/filter/page) | Medium | URL-synced state with TanStack Query requires careful implementation |
-| Pass detail + reissue links | Low | Mostly read-only display |
-| Bulk job monitoring with polling | Medium | Auto-refresh lifecycle (start/stop based on job status) is the tricky part |
-| React context auth + role-based routing | Low | Standard React pattern; well-documented |
+| Feature | Complexity | Key Risk |
+|---------|------------|----------|
+| VISUAL-01: Apple pass mockup | Medium | CSS approximation of Apple layout must be close enough to be useful; exact pixel match is impossible |
+| VISUAL-01: Google pass mockup | Medium | Google card layout differs significantly from Apple; needs separate CSS template |
+| VISUAL-02: CodeMirror JSON editor | Low-Medium | Bundle size: CodeMirror 6 is ~300 KB (acceptable); integration with Vite is straightforward |
+| VISUAL-02: Debounced preview | Low | useEffect + setTimeout + AbortController pattern; well understood |
+| VISUAL-03: Positions repeater UI | Medium | Add/remove/reorder canonical fields per position with count constraints |
+| VISUAL-03: Color pickers | Low | Browser native `<input type="color">` covers the case; no third-party lib needed |
+| VISUAL-03: Live preview connected to form | Medium | react-hook-form watch + debounce + validate endpoint |
+| VISUAL-04: Pass field editing | Medium | Needs backend confirmation that PATCH /admin/api/passes/:id accepts studentData partial updates |
+| VISUAL-04: APNs push trigger | Low | Backend already handles push on pass update; UI just needs to call PATCH and show status |
+| VISUAL-04: Optimistic list update | Low-Medium | TanStack Query cache invalidation/update on mutation |
 
 ---
 
 ## Sources
 
-- [React Stack Patterns 2026 — patterns.dev](https://www.patterns.dev/react/react-2026/) — HIGH confidence (current year)
-- [Building Enterprise-Level React App with TanStack Router + Query + shadcn/ui](https://onebyzero.substack.com/p/building-an-enterprise-level-react-app) — HIGH confidence
-- [How to Build an Admin Dashboard with shadcn/ui and TanStack Start — freeCodeCamp](https://www.freecodecamp.org/news/build-an-admin-dashboard-with-shadcnui-and-tanstack-start/) — MEDIUM confidence
-- [UI Patterns for Async Workflows, Background Jobs — LogRocket](https://blog.logrocket.com/ui-patterns-for-async-workflows-background-jobs-and-data-pipelines) — HIGH confidence
-- [Bulk Action UX: 8 Design Guidelines — eleken.co](https://www.eleken.co/blog-posts/bulk-actions-ux) — MEDIUM confidence
-- [Handling JWT in Admin Apps the Right Way — marmelab](https://marmelab.com/blog/2020/07/02/manage-your-jwt-react-admin-authentication-in-memory.html) — HIGH confidence
-- [Token Storage — Auth0 Docs](https://auth0.com/docs/secure/security-guidance/data-security/token-storage) — HIGH confidence (official Auth0)
-- [JWT Storage in React: Local Storage vs Cookies Security — cybersierra.co](https://cybersierra.co/blog/react-jwt-storage-guide/) — MEDIUM confidence
-- [Efficient Server-Side Pagination with TanStack — Medium](https://medium.com/@kirankumal714/efficient-server-side-pagination-with-advanced-searching-and-sorting-techniques-in-react-ee598822c564) — MEDIUM confidence
-- [React-admin Filtering Tutorial — marmelab](https://marmelab.com/react-admin/FilteringTutorial.html) — HIGH confidence (official docs)
-- [Build a Multi-Tenant SaaS Application — Logto Blog](https://blog.logto.io/build-multi-tenant-saas-application) — MEDIUM confidence
-- [Avoiding UI Pitfalls: Anti-Patterns — numberanalytics.com](https://www.numberanalytics.com/blog/avoiding-ui-pitfalls-anti-patterns) — MEDIUM confidence
+- [Apple PassFields Documentation — developer.apple.com](https://developer.apple.com/documentation/walletpasses/passfields) — HIGH confidence
+- [Designing Apple Wallet Passes: Text Alignment, Layout, and Behavior — passninja.com](https://www.passninja.com/blogs/design-tips/designing-apple-wallet-passes-text-alignment-layout-and-behavior) — MEDIUM confidence
+- [passkit-visual-designer (by passkit-generator author) — github.com/alexandercerutti](https://github.com/alexandercerutti/passkit-visual-designer) — MEDIUM confidence (exists as a standalone web tool, not a React component npm package; custom HTML/CSS mockup is the correct approach)
+- [Google Wallet Generic Pass overview — developers.google.com](https://developers.google.com/wallet/generic) — HIGH confidence
+- [Google Wallet Generic Pass builder — developers.google.com](https://developers.google.com/wallet/generic/resources/pass-builder) — HIGH confidence (official interactive tool showing field layout)
+- [Migrating Monaco to CodeMirror (Sourcegraph) — sourcegraph.com](https://sourcegraph.com/blog/migrating-monaco-codemirror) — HIGH confidence (real-world bundle analysis: Monaco = 2.4 MB, CodeMirror 6 = ~300 KB)
+- [shadcn/ui Resizable — ui.shadcn.com](https://www.shadcn.io/ui/resizable) — HIGH confidence (built on react-resizable-panels; matches existing stack)
+- [Adding a Web Service to Update Passes — developer.apple.com](https://developer.apple.com/documentation/walletpasses/adding-a-web-service-to-update-passes) — HIGH confidence (APNs push flow documentation)
+- [Optimistic Updates — TanStack Query v5 — tanstack.com](https://tanstack.com/query/v5/docs/react/guides/optimistic-updates) — HIGH confidence (official docs)
+- [react-hook-form + shadcn/ui integration — ui.shadcn.com](https://ui.shadcn.com/docs/forms/react-hook-form) — HIGH confidence (official shadcn docs)

@@ -1,8 +1,169 @@
 # Technology Stack
 
 **Project:** WalletStudentID
-**Researched:** 2026-03-13 (v1.5 additions); 2026-03-07 (v1.1); original 2026-03-03 (v1.0)
-**Overall Confidence:** HIGH (web-verified 2026-03-13)
+**Researched:** 2026-03-16 (v2.0 additions); 2026-03-13 (v1.5 additions); 2026-03-07 (v1.1); original 2026-03-03 (v1.0)
+**Overall Confidence:** HIGH (web-verified 2026-03-16)
+
+---
+
+## v2.0 Stack Additions (Visual Editing — Get Visual milestone)
+
+This section covers ONLY the new libraries required for the four v2.0 features:
+1. Live pass preview widget (Apple and Google mockups, front/rear, tabbed UI)
+2. JSON code editor with side-by-side live preview (theme config editing)
+3. Form-based theme editor with live preview (no JSON required)
+4. Pass field editing with live preview and push-to-device
+
+The existing v1.5 frontend stack (React 19, Vite 6, TanStack Router v1, TanStack Query v5, Tailwind v4, shadcn/ui) is unchanged. No new backend packages are required for preview rendering — it is pure frontend.
+
+---
+
+### New Libraries for v2.0
+
+#### JSON Code Editor
+
+| Library | Version | Purpose | Why | Confidence |
+|---------|---------|---------|-----|------------|
+| @uiw/react-codemirror | ^4.25.8 | JSON code editor component | CodeMirror 6 React wrapper. Latest version 4.25.8, published 5 days ago (2026-03-11). Actively maintained. ESM-native, tree-shakes to ~250KB gzipped for a minimal JSON-only setup. Ships first-class React hooks (no class components). Directly composable inside existing React/Tailwind layout. | HIGH (verified: 4.25.8 on npm 2026-03-16) |
+| @codemirror/lang-json | ^6.0.2 | JSON syntax highlighting + bracket matching | The official JSON language extension for CodeMirror 6. Provides parse-error underlining, syntax coloring, and bracket matching for JSON editing. Latest: 6.0.2. | HIGH (verified: 6.0.2 on npm 2026-03-16) |
+
+**Why CodeMirror 6 over Monaco Editor:**
+
+Monaco Editor (`@monaco-editor/react`) ships ~2.4MB gzipped even when optimized, and the stable v4.7.0 release does NOT list React 19 as a supported peer dependency — only v4.7.0-rc.0 (a pre-release) adds React 19 peer support. CodeMirror 6 via `@uiw/react-codemirror` is:
+- React 19 compatible (stable, not RC)
+- ~10x smaller bundle for JSON-only editing (250KB vs 2.4MB gzipped)
+- Fully ESM/Vite-native with Rollup tree-shaking
+- Functionally sufficient: JSON syntax highlight, parse errors, bracket matching, line numbers — everything needed for theme config editing
+
+Monaco's IntelliSense and language server features are valuable for IDE-grade experiences; they are unnecessary for a JSON theme config editor. Several major products (Sourcegraph, Replit) have migrated from Monaco to CodeMirror specifically to reduce bundle size — a 43% download reduction in Sourcegraph's case.
+
+**Why not a `<textarea>` with syntax highlight library (Prism, highlight.js):** These are read-only highlighters, not editors. They do not provide parse-error feedback or cursor-aware editing, which is essential for JSON editing UX.
+
+---
+
+#### Form-Based Theme Editor
+
+| Library | Version | Purpose | Why | Confidence |
+|---------|---------|---------|-----|------------|
+| react-hook-form | ^7.71.2 | Form state management for theme editor | Latest stable: 7.71.2 (published 24 days ago). React 19 compatible (stable, no RC caveat). The form-based theme editor has 20+ fields (text inputs, dropdowns, color pickers, URL inputs) across logical groups (positions, colors, images). `react-hook-form` provides uncontrolled field registration with `watch()` for derived live preview — this is the correct pattern. Preview updates on every keystroke via `watch()` without re-rendering the entire form. | HIGH (verified: 7.71.2 on npm 2026-03-16) |
+| @hookform/resolvers | ^5.2.2 | Zod schema validation for form | Bridges `react-hook-form` with Zod v4. Latest: 5.2.2. Supports automatic detection of Zod v3 vs v4 schemas. Required for typed validation of theme config fields (hex color format, valid URL format, numeric range for positions). | HIGH (verified: 5.2.2 on npm 2026-03-16) |
+| zod | ^4.3.6 | Schema definition and validation | Latest stable: 4.3.6. Zod v4 is 14x faster than v3 for string parsing and dramatically reduces TypeScript instantiation overhead. The theme config schema already exists as a TypeScript type on the backend; Zod v4 provides the corresponding runtime validator for the frontend form. | HIGH (verified: 4.3.6 on npm 2026-03-16) |
+
+**Why react-hook-form over React 19 built-in form actions for this use case:**
+
+React 19's `useActionState` and `<form action={...}>` are excellent for simple submission forms (the login form in v1.5 correctly uses them). The theme editor is a different class of problem: it has 20+ fields across grouped sections, real-time derived state (the preview must update on every change, not on submit), and complex cross-field relationships (positions depend on pass type). `react-hook-form`'s `watch()` subscription model is the right primitive for this pattern — it produces per-field change notifications without full form re-renders. Using `useActionState` here would require manual `useState` for every field or a complex `useReducer`, eliminating the benefit.
+
+**shadcn/ui Form integration note:** As of October 2025, shadcn/ui ships a `<Field>` component family that decouples layout from form state management. The existing `<Form>` wrapper (v1.5 login form) works with `react-hook-form`'s `<Controller>`. The theme editor should use `<Field>` + `react-hook-form` `<Controller>` for select/combobox inputs, and plain `register()` for text/number inputs. No changes to existing shadcn components are needed.
+
+---
+
+#### Pass Preview Widget
+
+| Library | Version | Purpose | Why | Confidence |
+|---------|---------|---------|-----|------------|
+| (none — custom component) | — | Apple/Google pass mockup rendering | No maintained npm library exists that renders Apple or Google Wallet pass data as an HTML/CSS visual mockup from a `pass.json`-shaped object. The three npm search results that appeared are either React Native libraries (device-level integration, not HTML rendering), archived repos, or unrelated to visual rendering. The pass preview is a bespoke React component: a styled `<div>` tree matching the Apple Wallet generic pass visual spec (card dimensions, field layout, color variables from `backgroundColor`/`foregroundColor`/`labelColor`, barcode placeholder, logo image). | HIGH (absence confirmed via npm search 2026-03-16) |
+
+**Preview rendering approach — custom component, no library:**
+
+The Apple Wallet generic pass has a well-documented visual structure from Apple's PassKit documentation:
+- Fixed card aspect ratio (~85.6mm × 54mm — standard credit card, 1.586:1)
+- Header fields row, primary fields, secondary fields, auxiliary fields, back fields
+- `backgroundColor`, `foregroundColor`, `labelColor` map directly to CSS custom properties
+- Logo, thumbnail, strip images render as `<img>` tags with object-fit cover
+
+The Google Wallet generic pass has a simpler two-row layout:
+- Card header (logo + issuer name), hero image, title row, text modules
+- Color fields map to CSS variables
+
+Both can be rendered as pure CSS/React components driven by a `PassPreviewProps` interface derived from the existing theme config shape. The component takes the current form state as props and re-renders on every `watch()` change — no additional library needed.
+
+**Tabbed UI (Apple / Google):** Implemented using the existing `@radix-ui/react-tabs` component already installed in `admin/package.json` (v1.1.13). No new dependency.
+
+**Color display:** Existing shadcn/ui `<Input type="color">` is sufficient for hex color fields in the form editor. No color picker library needed.
+
+---
+
+#### Radix UI Additions (shadcn/ui components)
+
+The form-based theme editor requires two shadcn/ui components not yet installed in the admin workspace:
+
+| Component | Radix Package | Purpose | Already Installed? |
+|-----------|--------------|---------|-------------------|
+| Select | @radix-ui/react-select | Dropdown for pass type, field alignment, font selection | No — add via shadcn CLI |
+| Slider | @radix-ui/react-slider | Numeric range input for position offsets | No — add via shadcn CLI |
+
+Install via shadcn CLI (not direct npm — shadcn copies the component source):
+```bash
+cd admin
+npx shadcn@latest add select slider
+```
+
+This installs `@radix-ui/react-select` and `@radix-ui/react-slider` as `admin/` dependencies automatically.
+
+---
+
+### What NOT to Add for v2.0
+
+| Library | Why Excluded |
+|---------|-------------|
+| @monaco-editor/react | React 19 support is only in a pre-release (v4.7.0-rc.0). Bundle weight: ~2.4MB gzipped — 10x CodeMirror for JSON-only editing. CodeMirror 6 covers all required JSON editing features. |
+| react-jsonschema-form (RJSF) | Auto-generates forms from JSON Schema. Appealing but wrong abstraction: the theme config form needs custom grouping, contextual help text, conditional field visibility, and a live preview wired to `watch()`. RJSF's generated form is too rigid; the custom form + react-hook-form gives full control. |
+| monaco-editor (core, no wrapper) | Same weight problem as the wrapper. Without `@monaco-editor/react`, integrating the core monaco-editor with Vite requires custom webpack/worker configuration that is explicitly out of scope for Vite projects. |
+| codemirror-json-schema | Provides JSON Schema autocomplete/hover in CodeMirror. Valuable for IDE-grade experiences; unnecessary for a theme config editor where the fields are already surfaced in the form UI above the code editor. Adds ~100KB for no UX benefit here. |
+| react-colorful | Lightweight color picker (2KB). Not needed — `<Input type="color">` + a hex text input covers the color field UX. Add only if product feedback demands a HSL/RGB interface. |
+| immer | Immutable state updates for complex nested state. The theme config preview state is derived from `react-hook-form`'s `watch()` output — there is no separate mutable preview state object to manage. Not needed. |
+| Storybook | No component design system work; this is an internal admin tool. Storybook adds CI overhead for zero user-facing benefit. |
+| React DnD / dnd-kit | Drag-and-drop field reordering. Not in v2.0 scope; pass fields have fixed positions defined by Apple/Google spec. |
+
+---
+
+### Integration Points with Existing Stack
+
+**TanStack Router v1 (existing):** The theme editor and pass editor will be new routes added to the existing `admin/src/routes/` file-based routing tree. No router changes needed. The live preview is in-route state, not a separate route.
+
+**TanStack Query v5 (existing):** Theme save mutations use `useMutation` + `invalidateQueries` (same pattern as v1.5 credential uploads). The push-to-device action (pass field editing) is also a `useMutation` that calls the existing APNs push endpoint.
+
+**Tailwind v4 (existing):** Pass preview component uses inline style for dynamic colors (`backgroundColor`, `foregroundColor`, `labelColor`) since these are runtime values from form state. Static layout uses Tailwind utility classes. The `@apply` limitation in Tailwind v4 (can't use `@apply` with CSS variable tokens) does not affect this approach since the preview uses inline styles for dynamic values.
+
+**shadcn/ui (existing):** The split-pane layout (editor + preview side by side) uses CSS grid via Tailwind — no new layout library needed. The existing `<Tabs>` component (already installed: `@radix-ui/react-tabs`) handles Apple/Google preview tab switching.
+
+**Zustand v5 (existing):** No new Zustand stores needed. Live preview state is local to the editor component, derived from `react-hook-form`'s `watch()`. The existing auth store is unchanged.
+
+**Fastify backend (existing):** Two new endpoints are needed (not library additions):
+- `PATCH /admin/api/tenants/:tenantId/themes/:themeId` — saves updated theme config (reuses existing theme update logic in `themes.ts`)
+- `POST /admin/api/passes/:passId/push` — triggers APNs push to registered devices (reuses `@parse/node-apn` already in place)
+
+---
+
+### Installation (v2.0 net-new, in admin/ workspace)
+
+```bash
+cd admin
+
+# JSON code editor
+npm install @uiw/react-codemirror @codemirror/lang-json
+
+# Form state + validation
+npm install react-hook-form @hookform/resolvers zod
+
+# shadcn/ui components (copies source, also installs Radix peer deps)
+npx shadcn@latest add select slider
+```
+
+Backend — no new packages required.
+
+---
+
+### Version Verification (2026-03-16)
+
+| Package | Verified Version | Source | Confidence |
+|---------|-----------------|--------|------------|
+| @uiw/react-codemirror | 4.25.8 | npm search result, "published 5 days ago" | HIGH |
+| @codemirror/lang-json | 6.0.2 | npm search result, confirmed stable | HIGH |
+| react-hook-form | 7.71.2 | npm search result, "published 24 days ago" | HIGH |
+| @hookform/resolvers | 5.2.2 | npm search result, Zod v3+v4 auto-detect | HIGH |
+| zod | 4.3.6 | npm search result, "published a month ago" | HIGH |
+| @monaco-editor/react | 4.7.0 stable / 4.7.0-rc.0 RC | npm search results (multiple sources confirm) | HIGH — excluded due to React 19 RC-only and bundle size |
 
 ---
 
@@ -51,7 +212,7 @@ This section covers ONLY the new libraries required for the React + Vite admin S
 |---------|---------|---------|-----|------------|
 | @tanstack/react-query | ^5.90 | Server state (API calls, caching, background refresh) | The standard for managing API data in React SPAs in 2025. Handles loading/error/success states, caching, window-focus refetching, and pagination out of the box. v5 is ~20% smaller than v4. Used alongside shadcn/ui DataTable for paginated pass lists. | HIGH (verified: 5.90.21 on npm) |
 | @tanstack/react-query-devtools | ^5.x | Dev-time query inspection | Zero production cost (tree-shaken in prod builds). Essential for debugging cache invalidation during development. | HIGH |
-| Zustand | ^5.0 | Client state (auth token, UI state, filters) | Minimal global state is needed: the auth token (or a flag that the user is authenticated), active tenant context for platform admins, and perhaps filter state that needs to survive route changes. Zustand v5 dropped React <18 support and uses native `useSyncExternalStore`. API is extremely simple. | HIGH (verified: v5 released Oct 2024) |
+| Zustand | ^5.0 | Client state (auth token, UI state, filters) | Minimal global state is needed: the auth token (or a flag that the user is authenticated), active tenant context for platform admins, and perhaps filter state that needs to survive route changes. Zustand v5 dropped React <18 support and uses native `useSyncExternalStore`. API is extremely simple. | HIGH (verified: v5.0.12 on npm 2026-03-16) |
 
 **What NOT to add for state management:**
 
@@ -63,9 +224,7 @@ This section covers ONLY the new libraries required for the React + Vite admin S
 
 | Library | Version | Purpose | Why | Confidence |
 |---------|---------|---------|-----|------------|
-| React Router | ^7.x | Client-side SPA routing | Mature, large ecosystem, minimal bundle. For a straightforward admin SPA with ~5-8 routes (login, tenant list, tenant detail, pass list, pass detail, credentials), React Router v7 in SPA mode is sufficient. TanStack Router's full type-safety benefits are overkill for this scope; React Router v7's data APIs cover the use cases here. | MEDIUM (TanStack Router would also work; React Router chosen for simplicity) |
-
-**Why not TanStack Router:** Excellent library, but the extra ~25KB and type generation setup is not justified for a small internal admin UI. React Router v7 SPA mode is well-documented and familiar.
+| @tanstack/react-router | ^1.166.8 | Client-side SPA routing | Already installed in admin/package.json. Type-safe URL params + validateSearch; beforeLoad guards for role-gating. The v1.5 research suggested React Router but implementation settled on TanStack Router. | HIGH (verified: already in admin/package.json) |
 
 ---
 
@@ -165,8 +324,9 @@ walletstudentid/
 │   ├── src/
 │   │   ├── main.tsx
 │   │   ├── App.tsx
-│   │   ├── routes/             # React Router routes
+│   │   ├── routes/             # TanStack Router file-based routes
 │   │   ├── components/         # shadcn/ui + custom components
+│   │   │   └── pass-preview/   # NEW v2.0: Apple + Google pass mockup components
 │   │   ├── lib/
 │   │   │   ├── api.ts          # fetch() wrapper pointing to /admin/api
 │   │   │   └── queryClient.ts  # TanStack Query client setup
@@ -174,8 +334,6 @@ walletstudentid/
 │   └── dist/                   # Vite build output (gitignored)
 └── package.json                # Existing backend package.json (unchanged)
 ```
-
-The `admin/` directory is a **separate npm workspace** with its own `package.json`. It does NOT share `node_modules` with the backend. This keeps frontend devDependencies (Vite, Tailwind, etc.) out of the production Docker image.
 
 ---
 
@@ -190,7 +348,6 @@ cd admin
 npm create vite@6 . -- --template react-ts
 npm install @tanstack/react-query @tanstack/react-query-devtools
 npm install zustand
-npm install react-router-dom
 npm install -D tailwindcss@4 @tailwindcss/vite
 
 # shadcn/ui (run after Tailwind setup)
@@ -228,34 +385,43 @@ The `PLATFORM_ADMIN_KEY` is assumed to be an existing env var (a raw secret that
 | React | 19.2.3 | VERIFIED via github.com/facebook/react releases (Dec 2025) |
 | Vite | 6.x (still active LTS) | VERIFIED — Vite 6 receives security patches; Vite 7/8 are newer but Vite 6 is stable default |
 | @tanstack/react-query | 5.90.21 | VERIFIED via npm (published ~1 month ago) |
-| Zustand | 5.x | VERIFIED — v5 released Oct 2024 (pmndrs blog) |
+| Zustand | 5.0.12 | VERIFIED — v5.0.12 on npm (2026-03-16) |
 | shadcn/ui | CLI-based (no version pin) | HIGH confidence — most popular React UI library in 2025 |
 | Tailwind CSS | 4.x | HIGH confidence — Tailwind 4 released Jan 2025 |
 
 ---
 
-## Full Stack Diagram (v1.5)
+## Full Stack Diagram (v2.0 — current)
 
 ```
 Browser (admin user)
       |
       | HTTP (same origin)
       v
-Fastify (existing server)
+Fastify (existing server) ← Docker container
       |
-      +---> /v1/* (existing API — unchanged)
+      +---> /v1/* (existing SIS API — unchanged)
+      |       - API key auth (Argon2 lookup)
+      |       - Pass CRUD, bulk ops, cert alerts
       |
-      +---> /admin/api/* (new admin REST API routes)
-      |       - POST /auth/login → set httpOnly JWT cookie
-      |       - GET  /tenants, POST /tenants, PATCH /tenants/:id
-      |       - GET  /tenants/:id/passes (paginated)
-      |       - GET  /tenants/:id/credentials, POST upload
-      |       - GET  /jobs (bulk job monitoring)
+      +---> /admin/api/* (existing admin REST API)
+      |       - POST /auth/login → httpOnly JWT cookie
+      |       - preHandler hook: verify JWT cookie → req.adminUser
+      |       - Tenant CRUD, pass list, credential mgmt, job monitoring
+      |       - PATCH /tenants/:id/themes/:themeId  ← NEW v2.0
+      |       - POST /passes/:passId/push           ← NEW v2.0
       |
-      +---> /admin/* (static assets via @fastify/static)
-              - Vite build output: index.html, assets/*.js, assets/*.css
+      +---> /admin/* (@fastify/static → admin/dist/)
+              - React 19 SPA (TanStack Router, TanStack Query, Zustand)
+              - shadcn/ui + Tailwind CSS components
+              - @uiw/react-codemirror (JSON editor)         ← NEW v2.0
+              - react-hook-form + zod (theme form editor)   ← NEW v2.0
+              - PassPreview components (custom, no library) ← NEW v2.0
               - SPA fallback: unknown paths → index.html
-              - React Router handles /admin/tenants, /admin/passes, etc.
+
+admin/ (separate npm workspace — NOT in Docker image at runtime)
+      - Vite 6 build tool
+      - Outputs to admin/dist/ which IS included in Docker image
 ```
 
 ---
@@ -447,36 +613,6 @@ SMTP_FROM="WalletStudentID Alerts <alerts@example.com>"
 
 ---
 
-## Full Stack Diagram (v1.5 — current)
-
-```
-Browser (admin user)
-      |
-      | HTTP (same origin)
-      v
-Fastify (existing server) ← Docker container
-      |
-      +---> /v1/* (existing SIS API — unchanged)
-      |       - API key auth (Argon2 lookup)
-      |       - Pass CRUD, bulk ops, cert alerts
-      |
-      +---> /admin/api/* (new admin REST API)
-      |       - POST /auth/login → httpOnly JWT cookie
-      |       - preHandler hook: verify JWT cookie → req.adminUser
-      |       - Tenant CRUD, pass list, credential mgmt, job monitoring
-      |
-      +---> /admin/* (@fastify/static → admin/dist/)
-              - React 19 SPA (React Router, TanStack Query, Zustand)
-              - shadcn/ui + Tailwind CSS components
-              - SPA fallback: unknown paths → index.html
-
-admin/ (separate npm workspace — NOT in Docker image at runtime)
-      - Vite 6 build tool
-      - Outputs to admin/dist/ which IS included in Docker image
-```
-
----
-
 ## Alternatives Considered (v1.5 specific)
 
 | Category | Recommended | Alternative | Why Not |
@@ -487,7 +623,7 @@ admin/ (separate npm workspace — NOT in Docker image at runtime)
 | UI components | shadcn/ui + Tailwind | Mantine | Adds a version-locked dependency; shadcn/ui's copy-paste model is more future-proof. |
 | Server state | TanStack Query v5 | SWR | TanStack Query has better devtools, more features, larger ecosystem in 2025. |
 | Client state | Zustand v5 | Redux Toolkit | Admin UI has minimal client state — Redux is massive overkill. |
-| Routing | React Router v7 | TanStack Router | ~5-8 routes; TanStack Router's type-gen overhead not justified. |
+| Routing | TanStack Router v1 | React Router v7 | TanStack Router already installed; type-safe file-based routing already working. |
 | Auth storage | httpOnly cookie | localStorage Bearer | localStorage is XSS-vulnerable; httpOnly cookie is not readable by JS. |
 | JWT for admin sessions | jsonwebtoken (existing) | @fastify/jwt | jsonwebtoken is already in package.json. No reason to add @fastify/jwt as a wrapper. |
 
@@ -495,15 +631,23 @@ admin/ (separate npm workspace — NOT in Docker image at runtime)
 
 ## Sources
 
+- [@monaco-editor/react npm](https://www.npmjs.com/package/@monaco-editor/react) — v4.7.0 stable (React 19 not listed as peer); v4.7.0-rc.0 adds React 19 peer dep (pre-release only)
+- [suren-atoyan/monaco-react releases](https://github.com/suren-atoyan/monaco-react/releases) — React 19 RC-only status confirmed (2026-03-16)
+- [@uiw/react-codemirror npm](https://www.npmjs.com/package/@uiw/react-codemirror) — v4.25.8, published 5 days ago (2026-03-16)
+- [@codemirror/lang-json npm](https://www.npmjs.com/package/@codemirror/lang-json) — v6.0.2 stable (2026-03-16)
+- [Sourcegraph: Migrating Monaco to CodeMirror](https://sourcegraph.com/blog/migrating-monaco-codemirror) — 43% JS download reduction, real-world bundle comparison
+- [Replit: Betting on CodeMirror](https://blog.replit.com/codemirror) — CodeMirror 6 ESM, tree-shaking, modular architecture
+- [CodeMirror bundling example](https://codemirror.net/examples/bundle/) — 250KB gzipped minimum, 75KB gzipped minimal setup
+- [react-hook-form npm](https://www.npmjs.com/package/react-hook-form) — v7.71.2, published 24 days ago (2026-03-16)
+- [@hookform/resolvers npm](https://www.npmjs.com/package/@hookform/resolvers) — v5.2.2, Zod v3+v4 auto-detect (2026-03-16)
+- [zod npm / zod.dev/v4](https://zod.dev/v4) — v4.3.6 stable, 14x faster string parsing vs v3 (2026-03-16)
+- [shadcn/ui forms docs](https://ui.shadcn.com/docs/forms/react-hook-form) — react-hook-form + Field component integration, October 2025 update
 - [@fastify/static npm](https://www.npmjs.com/package/@fastify/static) — v9.0.0, Fastify 5 compatible (2026-03-13)
 - [Vite releases](https://vite.dev/releases) — Vite 6 active LTS, Vite 7/8 available but Vite 6 is stable default
 - [React versions](https://react.dev/versions) — React 19.2.3 stable (Dec 2025)
 - [@tanstack/react-query npm](https://www.npmjs.com/package/@tanstack/react-query) — v5.90.21 (2026-03-13)
-- [Announcing Zustand v5](https://pmnd.rs/blog/announcing-zustand-v5) — Oct 2024, drops React <18
+- [Zustand npm](https://www.npmjs.com/package/zustand) — v5.0.12, published 9 hours ago (2026-03-16)
 - [shadcn/ui DataTable](https://ui.shadcn.com/docs/components/radix/data-table) — TanStack Table v8 integration
-- [React UI libs 2025 comparison — Makers' Den](https://makersden.io/blog/react-ui-libs-2025-comparing-shadcn-radix-mantine-mui-chakra)
 - [fastify-static README — wildcard: false + setNotFoundHandler pattern](https://github.com/fastify/fastify-static/blob/main/README.md)
-- [TanStack Router vs React Router v7 — Medium/ekino-france](https://medium.com/ekino-france/tanstack-router-vs-react-router-v7-32dddc4fcd58)
-- [State Management Trends 2025 — Makers' Den](https://makersden.io/blog/react-state-management-in-2025)
 - [pg-boss GitHub](https://github.com/timgit/pg-boss)
 - [nodemailer](https://nodemailer.com/)

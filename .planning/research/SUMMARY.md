@@ -1,17 +1,17 @@
 # Project Research Summary
 
-**Project:** WalletStudentID
-**Domain:** Admin Web UI for multi-tenant Apple Wallet + Google Wallet pass management (v1.5 milestone)
-**Researched:** 2026-03-13
+**Project:** WalletStudentID — v2.0 "Get Visual" milestone
+**Domain:** Visual editing layer on top of a multi-tenant Apple/Google Wallet pass API
+**Researched:** 2026-03-16
 **Confidence:** HIGH
 
 ## Executive Summary
 
-WalletStudentID v1.5 adds a React + Vite admin SPA to an already-complete Fastify 5 / TypeScript / Drizzle / PostgreSQL API. The existing backend (v1.0 pass generation, v1.1 bulk jobs and cert alerting) requires zero new backend features for the admin UI — only a new login endpoint and a handful of cross-tenant query adaptations. The recommended approach is a separate `admin/` npm workspace that builds to `dist/admin/`, served by `@fastify/static` under the existing Fastify process. This keeps frontend tooling out of the production Docker image and avoids introducing a second server process. The React stack is well-established and version-verified: React 19.2.3, Vite 6, TanStack Query v5.90, Zustand v5, shadcn/ui + Tailwind 4, React Router v7.
+The v2.0 milestone adds live visual editing to an already-complete backend: a React 19 admin SPA with pass preview mockups, a JSON code editor, a form-based theme editor, and pass field editing with push-to-device. The existing stack (Fastify, Drizzle, PostgreSQL, React + Vite, TanStack Router, TanStack Query, shadcn/ui, Tailwind v4) requires only four new frontend packages: `@uiw/react-codemirror`, `@codemirror/lang-json`, `react-hook-form`, and `zod`. There are no new backend packages. The preview widget is a pure CSS/React mockup of Apple and Google pass cards — no npm library exists for this, and no server-side image generation is needed.
 
-The most important architectural constraint is Fastify's plugin encapsulation model. The admin SPA fallback (`setNotFoundHandler` returning `index.html`) and the admin API auth hook must both live inside encapsulated child plugins (not fp()-wrapped) scoped to the `/admin` prefix. Violating this causes the SPA's HTML 200 response to leak into the existing `/v1/` API namespace — a silent failure that returns HTML to JSON API clients. The auth design also requires careful treatment: tenant API keys (used by SIS systems for automated calls) must never be stored raw in the browser; the login endpoint exchanges the raw key for a short-lived session JWT, which is then stored in memory (React context) only.
+The recommended implementation order is dictated by a single hard dependency: the `PassPreviewWidget` component is consumed by all three editors. Build it first as a pure prop-driven component with no API calls, verify it in isolation, then build the JSON editor and pass field editor on top of it, followed by the more complex form-based editor. The backend prerequisite — new `/admin/api/themes` routes protected by the admin session JWT — must be added before any editor can save, since the existing `/v1/themes` endpoints use incompatible tenant API key auth.
 
-The primary risks are all in the integration seams, not in the feature logic. Phase 1 must validate three things before any UI feature is built: (1) `GET /v1/nonexistent` still returns JSON 404 after static serving is registered, (2) unauthenticated `GET /admin/api/tenants` returns 401, and (3) `GET /admin/` in a production build with Helmet active returns a functional HTML page without CSP violations. The backend RLS policy bypasses for admin queries mean that tenant-scoped admin views must apply explicit `WHERE tenant_id = ?` clauses in every query — RLS does not provide the safety net it does on the SIS API routes.
+The top risks are data-loss bugs caused by partial object replacement: (1) the theme PATCH endpoint replaces the entire `config` JSONB atomically, so editors must always send the full `ThemeConfig` or they will silently wipe positions, images, and overrides; (2) the Google Wallet PATCH API replaces array fields entirely, so `textModulesData` must always be rebuilt from the full student data, never sent as a single-entry patch. Both risks are fully mitigated by routing all writes through the existing `updateTheme()` and `updatePass()` service functions, which already enforce these invariants.
 
 ---
 
@@ -19,143 +19,138 @@ The primary risks are all in the integration seams, not in the feature logic. Ph
 
 ### Recommended Stack
 
-See `.planning/research/STACK.md` for full alternatives considered, version verification, and installation commands.
+The frontend adds three categories of packages to the existing admin workspace. For the JSON code editor, `@uiw/react-codemirror@4.25.8` with `@codemirror/lang-json@6.0.2` is the clear choice over Monaco Editor: CodeMirror 6 is ~300 KB vs Monaco's ~2.4 MB gzipped, is React 19 compatible without a pre-release caveat, and is fully ESM/Vite-native. For the form-based editor, `react-hook-form@7.71.2` with `@hookform/resolvers@5.2.2` and `zod@4.3.6` is the correct stack — the `watch()` subscription model is the right primitive for real-time preview updates across 20+ form fields, which React 19's built-in `useActionState` cannot serve. The pass preview widget has no library — it is a bespoke CSS/React component family, because no maintained npm package exists for rendering Apple or Google Wallet passes as HTML mockups.
 
-The backend stack is unchanged from v1.1. Two net-new server packages are added: `@fastify/static` v9.0.0 (verified on npm, Fastify 5 compatible) for SPA file serving, and `@fastify/cookie` for httpOnly cookie support if the auth design moves away from in-memory bearer. The existing `jsonwebtoken` package is reused for session JWT signing — no new auth library is needed.
+**Core new technologies:**
+- `@uiw/react-codemirror` + `@codemirror/lang-json`: JSON editor with syntax highlighting and lint — 10x smaller than Monaco for JSON-only use
+- `react-hook-form` + `zod`: form state and validation for the theme form editor with live preview
+- `PassPreviewWidget` (custom): Apple and Google pass card mockups as pure CSS `<div>` components; no library
+- `shadcn/ui Select + Slider` (via shadcn CLI): two new components needed for form editor dropdowns and position sliders
 
-**Core technologies:**
+**No new backend packages required.**
 
-- **React 19.2.3** — UI framework; `useActionState` reduces form boilerplate; compatible with TanStack Query v5 and shadcn/ui
-- **Vite 6** — build tool; chosen over Vite 7/8 for maximum ecosystem compatibility; Vite 6 is the stable community baseline for shadcn/ui scaffolding and TanStack docs
-- **TanStack Query v5.90** — server state management; handles caching, background refetch, pagination, and `refetchInterval` for bulk job polling
-- **Zustand v5** — minimal client state (auth token, role); Redux/Toolkit is overkill for this surface area
-- **shadcn/ui + Tailwind CSS 4** — copy-paste model means no dependency drift; ships DataTable on TanStack Table v8 for the paginated pass list
-- **React Router v7** — SPA routing with `basename="/admin"`; TanStack Router's type-generation overhead is not justified for 5-8 routes
-- **@fastify/static v9** — SPA file serving inside an encapsulated Fastify plugin at prefix `/admin`
-- **@fastify/cookie** — required if httpOnly cookie storage is chosen for admin session JWT
+**Critical version note:** Monaco `@monaco-editor/react@4.7.0` stable does not list React 19 as a supported peer. Only the pre-release `4.7.0-rc.0` adds it. Use CodeMirror 6.
 
 ### Expected Features
 
-See `.planning/research/FEATURES.md` for the full feature table with complexity ratings and the MVP priority order.
+The four feature areas are VISUAL-01 through VISUAL-04, with a hard dependency order: everything depends on VISUAL-01.
 
 **Must have (table stakes):**
-- Login form with role detection (platform admin vs tenant admin) and in-memory token storage
-- Tenant list with cert health badge (green/yellow/red) and active pass count — primary platform admin view
-- Credential upload (Apple p12 + passphrase, Google service account JSON) with days-remaining indicator
-- API key list, generate, and revoke; show full key value once after generation, masked thereafter
-- Paginated pass list with server-side search, sort, and filter; URL-synced state (`?page=&sort=&status=`)
-- Pass detail view with download link reissue and single-pass delete with confirmation
-- Bulk job monitoring with auto-refresh via `refetchInterval` while job status is active
+- VISUAL-01: Apple pass card mockup (correct aspect ratio, header/primary/secondary/auxiliary layout, QR placeholder, colors from ThemeConfig)
+- VISUAL-01: Google Wallet card mockup (separate layout — header strip, hero image band, textModulesData rows)
+- VISUAL-01: Tabbed Apple / Google toggle using existing `@radix-ui/react-tabs`
+- VISUAL-01: Apple front/back toggle
+- VISUAL-02: JSON editor with syntax highlighting, lint errors, debounced side-by-side preview, save/discard
+- VISUAL-02: Split-pane layout using `shadcn/ui Resizable`
+- VISUAL-03: Form-based editor with field position dropdowns, color pickers, image URL inputs, live preview
+- VISUAL-03: Per-position field count limits displayed inline (Apple: header max 1, secondary max 2, etc.)
+- VISUAL-04: Editable student data fields on pass detail page
+- VISUAL-04: Save + Push button (PATCH pass, triggers APNs push + Google Wallet PATCH)
+- VISUAL-04: Confirmation dialog before push
 
 **Should have (differentiators):**
-- Cert expiry timeline across all tenants ("which schools need attention this month?")
-- Progress bar for active bulk jobs (succeeded + failed / total)
-- API key labels and last-used timestamps
+- VISUAL-01: "Preview with real student data" toggle (pick an existing pass, substitute its values)
+- VISUAL-02: Unsaved changes indicator (dot badge on Save button)
+- VISUAL-03: Drag-to-reorder fields within a position
+- VISUAL-04: Field-level change indicators (highlight modified fields)
+- VISUAL-04: Push status per platform in pass detail ("Last pushed to Apple: …")
 
-**Defer to v2+:**
-- CSV export of filtered pass list
-- Dark mode (shadcn/ui supports it trivially; no UX requirement identified)
-- Bulk select + bulk delete from pass list view
-- Tenant impersonation / login-as-tenant
-
-**Confirmed backend gaps to resolve before UI build starts:**
-1. `POST /admin/api/auth/login` does not exist yet — new endpoint required in Phase 2
-2. Does `GET /v1/jobs` support cross-tenant access for platform admin role?
-3. Does `GET /v1/credentials/status` return server-computed days-remaining, or raw dates?
-4. Is there a tenant summary endpoint returning aggregated cert health + pass count, or must the UI make multiple calls?
+**Defer to v2.1+:**
+- Animated flip transition on Apple back face (cosmetic only)
+- Bidirectional JSON editor to form editor state sync (high complexity, error-state edge cases)
+- Schema-aware JSON autocompletion via CodeMirror JSON schema plugin (~100 KB added for minimal benefit)
 
 ### Architecture Approach
 
-See `.planning/research/ARCHITECTURE.md` for full component diagrams, data flow sequences, and the integration point analysis against the existing codebase.
-
-The integration follows Fastify's plugin encapsulation model throughout. `adminSpaPlugin` is a plain async function (not fp()-wrapped) registered at prefix `/admin` — this scopes `setNotFoundHandler` to `/admin` paths only. `adminApiPlugin` is similarly encapsulated at prefix `/admin/api` with its own `onRequest` auth hook that verifies either `PLATFORM_ADMIN_KEY` or a tenant API key via the existing `verifyApiKey` service. Neither plugin interferes with `/v1/` routes. In development, Vite runs on port 5173 with a proxy to Fastify on port 3000; in production, Fastify serves both the API and static assets from the same origin, eliminating all CORS complexity.
+The central architectural decision is that preview rendering is entirely client-side. The existing `renderApplePreview()` and `renderGooglePreview()` functions in `src/lib/renderers/` are pure TypeScript with no external imports — they are duplicated into `admin/src/lib/preview/` and called synchronously on every form change. This avoids the auth mismatch between `/v1/themes/validate` (requires tenant API key) and the admin session JWT, eliminates server round-trip latency, and keeps the preview widget a pure presentational component. The duplication is a deliberate trade-off: low risk (types are stable), zero latency, no auth complexity.
 
 **Major components:**
 
-1. **`src/plugins/admin-spa.ts`** (new) — registers `@fastify/static` at `/admin/`, `wildcard: false`, with SPA fallback `setNotFoundHandler`; extends the existing Helmet CSP-strip `onSend` hook to cover `/admin` paths
-2. **`src/routes/admin/api/index.ts`** (new) — encapsulated admin API plugin with Bearer/JWT auth hook; mounts auth, tenant, credential, API key, pass, and job sub-routes
-3. **`admin/` workspace** (new) — React 19 SPA; `AuthContext` for in-memory JWT; TanStack Query for all server state; Zustand for auth/UI state; React Router with `basename="/admin"`
+1. `PassPreviewWidget` — pure prop-driven component; receives `ThemeConfig`, calls `applePreview()` + `googlePreview()`, renders `ApplePassCard` / `ApplePassBack` / `GooglePassCard` CSS mockups; no API calls, no internal state
+2. `ThemeJsonEditor` — CodeMirror 6 JSON editor + `PassPreviewWidget` side-by-side; optimistic parse (updates preview only on syntactically valid JSON); saves via `PATCH /admin/api/themes/:themeId`
+3. `ThemeFormEditor` — react-hook-form form; field position dropdowns, color pickers, image URL inputs; `watch()` drives debounced preview updates; saves via same PATCH endpoint
+4. `PassFieldEditor` — form for student fields on the pass detail page; `PassPreviewWidget` alongside for layout preview; `PATCH /admin/api/passes/:id` triggers APNs + Google Wallet update
+5. `src/routes/admin-api/themes.ts` — new backend file; GET + PATCH under `adminSessionPlugin` JWT auth; delegates to existing `theme.service.ts` functions; no raw DB queries
 
 ### Critical Pitfalls
 
-See `.planning/research/PITFALLS.md` for all 15 pitfalls with detection strategies and a phase-specific warning matrix.
+1. **Theme PATCH sends incomplete config — positions/images/overrides silently wiped.** The `updateTheme` service replaces `config` as a whole JSONB blob. Editors must load the full current theme on open, perform a deep merge with edits, and send the complete `ThemeConfig`. Add a 422 guard in the admin API if `positions` or `colors` are absent. Detection: edit only `colors`, save, verify `positions` still present.
 
-1. **`@fastify/static` SPA fallback leaks into API namespace** — Registering static serving or `setNotFoundHandler` outside an encapsulated plugin causes `/v1/nonexistent` to return HTML 200 instead of JSON 404. Prevention: always register `adminSpaPlugin` as a plain async function with `wildcard: false`; verify with a deliberate typo API request before writing any UI code.
+2. **Google Wallet textModulesData array is wholly replaced on PATCH.** The Google Wallet API replaces any array field included in a PATCH body entirely. Always rebuild the complete `textModulesData` array via `buildTextModulesForPatch()` even when only one field changed. Never add a shortcut path that sends a single-entry array. Detection: update one field, then GET the wallet object and count `textModulesData` entries.
 
-2. **Admin API routes unprotected by the existing `adminAuthPlugin`** — The global auth hook only guards paths starting with `/v1/`. New `/admin/api/` routes get no auth unless explicitly added. Prevention: add auth as a local `onRequest` hook inside `adminApiPlugin`; write an unauthenticated smoke test for every admin endpoint in Phase 1.
+3. **APNs push is fire-and-forget — admin shows success before device updates.** The push is intentionally not awaited. The admin UI must distinguish "data saved to DB" from "push sent to device." UI copy: "Pass data saved — push notification sent. Updates appear on device within ~30 seconds." Do not imply delivery confirmation.
 
-3. **Tenant-scoped admin queries expose cross-tenant data (RLS bypassed for admin DB role)** — The admin DB role has `BYPASSRLS`. Every admin route that filters by `tenantId` must include an explicit `WHERE tenant_id = :tenantId` derived from the verified session token, never from user-controlled URL input. Prevention: write cross-tenant isolation tests before any tenant admin feature ships.
+4. **Invalid ThemeConfig in JSON editor crashes the preview renderer.** `hexToRgb` in the Apple renderer has no defensive guards; `NaN` colors or malformed positions will throw. Wrap the preview update in try/catch; on error, keep the last valid preview and show a non-blocking "Fix JSON errors to update preview" message.
 
-4. **Raw API key stored in browser (localStorage)** — Tenant API keys are long-lived SIS credentials permanently extractable via XSS if stored in localStorage. Prevention: exchange the raw key for a short-lived session JWT at login; store only the JWT in React context (in-memory); the raw key is never stored in the browser.
-
-5. **Helmet CSP blocks Vite-built React app in production** — Helmet's default CSP breaks module scripts in a way that is invisible during development (no Helmet on Vite dev server) and only appears after the first production deploy. Prevention: extend the existing CSP-strip `onSend` hook to cover `/admin` paths; test with a full production build before considering Phase 1 done.
+5. **Admin theme routes must use session JWT auth, not the existing `/v1/themes` API key auth.** The existing `PATCH /v1/themes/:themeId` uses `tenantAuth` plugin (Argon2-hashed API key). Admin UI uses session JWTs. Add `/admin/api/themes` under `adminSessionPlugin`. Do not call `/v1/` endpoints from the admin UI.
 
 ---
 
 ## Implications for Roadmap
 
-V1.5 decomposes cleanly into 6 sequential phases. The sequencing comes directly from ARCHITECTURE.md's `Build Order for Phases` section, grounded in the integration risks identified in PITFALLS.md.
+Based on research, the build order is fixed by the dependency graph. All three editors depend on the preview widget; all editors that save depend on the admin theme API routes. The form editor is the most complex and should come last. Pass field editing is independent of the theme editor pages and can be done in parallel with the form editor.
 
-### Phase 1: Infrastructure Plumbing
+### Phase 1: Preview Widget Foundation
 
-**Rationale:** Three integration risks (SPA fallback leak, auth gap, CSP breakage) can only be detected once the static serving wiring exists. Discovering them mid-feature doubles the cost to fix. Phase 1 is validation-first.
-**Delivers:** A buildable admin workspace; `GET /admin/` serves `index.html` in production; `GET /v1/nonexistent` returns JSON 404; Helmet does not break the admin page; `.gitignore` updated (admin/dist, admin/node_modules); Dockerfile build pipeline wired; dev-mode ENOENT guard for missing dist directory.
-**Avoids:** Pitfalls 2 (SPA fallback leak), 6 (CSP breakage), 10 (missing Docker build step), 13 (dist committed to git), 14 (ENOENT on dev server start)
+**Rationale:** VISUAL-01 is the single shared dependency for all three editors. It can be built and verified in isolation with zero API dependency — hardcode a `ThemeConfig` and visually inspect. Unblocks all subsequent phases.
+**Delivers:** `PassPreviewWidget`, `ApplePassCard`, `ApplePassBack`, `GooglePassCard`, client-side `applePreview()` + `googlePreview()` functions
+**Addresses:** VISUAL-01 table stakes (both platforms, tabbed, front/back)
+**Avoids:** Pitfall 5 (establish debounce pattern here), Pitfall 7 (both Apple and Google tabs required from day one), Pitfall 8 (wrap renderer calls in try/catch from the start)
+**Research flag:** Standard patterns — pure React/CSS component; no research needed
 
-### Phase 2: Admin API Authentication
+### Phase 2: Admin Theme API Routes (Backend)
 
-**Rationale:** Auth is the dependency for every admin API route. Building features before auth is stable means rewriting them when auth changes. This phase also establishes the centralized `apiFetch` wrapper that handles 401 redirects — a pattern all subsequent data-fetching code inherits.
-**Delivers:** `POST /admin/api/auth/login` (validates raw key, returns role-scoped short-lived JWT); `adminApiPlugin` encapsulated auth hook; unauthenticated 401 tests for all future admin endpoint paths; centralized `apiFetch` wrapper with 401 redirect and session-expiry warning logic.
-**Uses:** `jsonwebtoken` (existing), `verifyApiKey` service (existing), `LINK_SIGNING_SECRET` or new `ADMIN_JWT_SECRET` for signing
-**Avoids:** Pitfalls 3 (unprotected routes), 5 (localStorage token), 9 (silent 401 mid-workflow), 11 (raw API key in browser)
+**Rationale:** Editors need real save endpoints. Cannot validate end-to-end flow without them. This is a thin backend addition that reuses existing service functions.
+**Delivers:** `src/routes/admin-api/themes.ts` with GET + PATCH; registered in `src/app.ts`
+**Uses:** Existing `theme.service.ts`, existing `adminSessionPlugin` JWT auth
+**Avoids:** Pitfall 15 (correct JWT auth from the start), Pitfall 1 (422 safeguard for missing `positions`/`colors`), Anti-Pattern 6 (delegate to service layer, no raw DB)
+**Research flag:** Standard patterns — mirrors existing `admin-api/passes.ts` structure
 
-### Phase 3: React Login Flow
+### Phase 3: JSON Theme Editor
 
-**Rationale:** Depends on the Phase 2 auth endpoint. No other screen can render without a working login flow and role-based routing in place.
-**Delivers:** Login page (key entry form, inline error on 401); role-based redirect after login (platform admin to tenant list, tenant admin to pass list); `ProtectedRoute` component enforcing redirect for unauthenticated access; `AuthContext` provider.
-**Implements:** `LoginPage`, `ProtectedRoute`, `AuthContext`, `Layout` components
+**Rationale:** The JSON editor is simpler to wire than the form editor (no form library, no field repeaters) and establishes the theme editor page shell (`themes.$themeId.tsx`) that the form editor will tab into. Delivers high value for developer-users who already edit theme JSON.
+**Delivers:** `ThemeJsonEditor`, theme list page, theme detail page with JSON editor + preview side-by-side; save/discard flow
+**Uses:** `@uiw/react-codemirror`, `@codemirror/lang-json`, `shadcn/ui Resizable`, `PassPreviewWidget` (Phase 1), `PATCH /admin/api/themes/:themeId` (Phase 2)
+**Implements:** Optimistic parse pattern, unsaved-changes blocker (`useBlocker`), TanStack Query mutation + `invalidateQueries`
+**Avoids:** Pitfall 4 (CodeMirror 6 not Monaco), Pitfall 8 (try/catch on renderer), Pitfall 10 (vite build before tsc -b), Pitfall 11 (useBlocker), Pitfall 14 (cache invalidation)
+**Research flag:** Standard patterns — CodeMirror 6 integration is well-documented
 
-### Phase 4: Platform Admin Features
+### Phase 4: Pass Field Editor + Push to Device
 
-**Rationale:** Platform admin features share the same auth role and have no dependencies on Phase 5 tenant admin features. They can be built as a cohesive group. Must apply explicit tenant WHERE clauses in all tenant-detail queries since RLS is bypassed for the admin DB role.
-**Delivers:** Tenant list + create + edit + deactivate/delete with confirmation modal; credential upload (p12 + passphrase, Google JSON) with expiry badge; API key list/generate/revoke (show full value once); bulk job monitoring with `refetchInterval` auto-refresh.
-**Addresses:** Feature areas 2, 3, 4, 7 from FEATURES.md
-**Avoids:** Pitfall 4 (cross-tenant data exposure — tenantId must come from verified JWT token, not URL param); Pitfall 15 (TanStack Query `invalidateQueries` on all mutations)
+**Rationale:** High operational value, independent page (`passes.$passId.tsx`), depends only on Phase 1 (the widget). Can be built in parallel with Phase 3 or immediately after. The backend endpoint (`PATCH /admin/api/passes/:id`) is a small addition to an existing file.
+**Delivers:** `PassFieldEditor`, `PATCH /admin/api/passes/:id` handler, integrated into pass detail page; Save + Push button with confirmation dialog
+**Uses:** `PassPreviewWidget` (Phase 1), react-hook-form (install here if not yet installed in Phase 3)
+**Implements:** Full student data pre-population, complete object submission, APNs + Google Wallet update via existing service
+**Avoids:** Pitfall 2 (always use `buildTextModulesForPatch` — full array), Pitfall 3 (UI copy distinguishes save from delivery), Pitfall 13 (pre-populate all fields; submit complete object)
+**Research flag:** Standard patterns — extends existing pass detail page; all backend plumbing already exists
 
-### Phase 5: Tenant Admin Features
+### Phase 5: Form-Based Theme Editor
 
-**Rationale:** Depends on Phase 2 (tenant role JWT) and Phase 3 (routing). Independent of Phase 4 platform features — can begin in parallel if two workstreams are available. Keyset pagination must be designed before writing the list endpoint to avoid a subsequent migration.
-**Delivers:** Paginated pass list (server-side search/sort/filter, URL-synced state); pass detail view (all fields, status history, platform links); delete pass with confirmation; reissue download links modal with copy-to-clipboard.
-**Addresses:** Feature areas 5, 6 from FEATURES.md
-**Avoids:** Pitfall 8 (OFFSET pagination — use keyset pagination with composite index `(tenant_id, created_at DESC, id DESC)` from day one); Pitfall 4 (tenant isolation verified by JWT, never by URL param)
-
-### Phase 6: Polish and Production Hardening
-
-**Rationale:** Final integration verification. Addresses concerns that only manifest in a production build: Docker multi-stage correctness, CSP hardening, and Vite proxy vs same-origin path validation.
-**Delivers:** Multi-stage Dockerfile with admin build stage outputting to `dist/admin/`; production CSP hardening for `/admin` routes (replace header removal with explicit `script-src 'self'`); local production build smoke test passing; session expiry warning banner if not completed in Phase 2.
-**Avoids:** Pitfall 7 (CORS from wrong API base URL if `VITE_API_URL` is introduced), Pitfall 10 (missing admin in Docker image)
+**Rationale:** Highest complexity of the four features — field position repeaters with count constraints, color pickers, image URL inputs with inline validation, all wired to live preview. Benefits from Phase 3's page shell. Defer bidirectional JSON to form sync to a later iteration.
+**Delivers:** `ThemeFormEditor` as a second tab on the theme detail page; a no-JSON editing experience for school staff
+**Uses:** `react-hook-form` + `zod`, `shadcn/ui Select + Slider` (shadcn CLI), `PassPreviewWidget` (Phase 1)
+**Implements:** Position repeater UI with per-position count limits, duplicate field guard, color pickers with hex input, image URL inputs with `onError` fallback, debounced preview via `watch()`
+**Avoids:** Pitfall 1 (deep merge on save), Pitfall 6 (character count warnings on primary field), Pitfall 7 (annotate each position with per-platform layout note), Pitfall 9 (duplicate field validation), Pitfall 12 (image URL `onError` with clear message)
+**Research flag:** May benefit from a brief research spike on react-hook-form `useFieldArray` for position-constrained repeater UI before building
 
 ### Phase Ordering Rationale
 
-- Phase 1 first: all three most dangerous pitfalls can only be exercised once static serving is wired up; finding them in Phase 3 or 4 means rewriting tested code.
-- Phase 2 before Phase 3: the React login form POSTs to the auth endpoint; meaningful testing is impossible without a real endpoint.
-- Phase 4 and Phase 5 can overlap: they share no code paths — platform admin vs tenant admin are fully separated at the API auth layer.
-- Phase 6 last: production hardening (Docker, CSP) depends on all feature work being stable.
+- Phase 1 first because all three editors consume the widget and it has zero external dependencies
+- Phase 2 second because editors cannot fully verify their save flows without real backend endpoints
+- Phase 3 third because it is simpler than the form editor and establishes the theme editor page shell
+- Phase 4 is independent and can be done before or after Phase 3, or in parallel with a second developer
+- Phase 5 last because it is the most complex, benefits from all prior phases being in place, and builds on the page shell from Phase 3
 
 ### Research Flags
 
-Phases needing careful validation during planning or implementation:
-
-- **Phase 1:** The `wildcard: false` + `setNotFoundHandler` pattern is confirmed in @fastify/static docs but the exact TypeScript plugin signature needs implementation-time verification. Also verify whether any other route already uses `@fastify/static` — `decorateReply: false` is required if it does.
-- **Phase 2:** Token storage strategy requires a decision before the login endpoint is written. ARCHITECTURE.md recommends in-memory React context; PITFALLS.md recommends `sessionStorage` as a slightly safer alternative. Both are acceptable; the choice affects whether page refresh logs the user out (in-memory: yes; sessionStorage: no).
-- **Phase 4:** Confirm backend gap 4 (tenant summary endpoint) before building the tenant list — a missing endpoint may require a backend addition that is not currently scoped.
-- **Phase 5:** Verify the current `passes` table index structure before writing the list endpoint; the keyset pagination composite index may require a migration that needs to be planned.
+Phases likely needing deeper research during planning:
+- **Phase 5 (Form editor):** react-hook-form `useFieldArray` for the position repeater UI — specifically, reordering semantics when the array has position-specific constraints (max 1 header, max 2 secondary). Confirm behavior before building.
 
 Phases with standard patterns (skip research-phase):
-
-- **Phase 3 (React login):** Standard React context + protected route pattern; thoroughly documented in every React auth guide.
-- **Phase 4 platform CRUD** and **Phase 5 tenant CRUD:** Standard TanStack Query mutation + `invalidateQueries` pattern; shadcn/ui DataTable handles list views; no novel implementation challenges.
-- **Phase 6 (Docker/Polish):** Multi-stage Dockerfile for Node + Vite is a well-documented pattern with abundant community examples.
+- **Phase 1 (Preview Widget):** Pure React/CSS component; Apple and Google layout specs are well-documented in official docs and the existing renderer code
+- **Phase 2 (Admin Theme API):** Mirrors existing `admin-api/passes.ts` exactly; no new patterns
+- **Phase 3 (JSON Editor):** CodeMirror 6 + React integration is well-documented; optimistic parse is a standard pattern
+- **Phase 4 (Pass Field Editor):** Extends existing pass detail page; all backend plumbing already exists
 
 ---
 
@@ -163,50 +158,48 @@ Phases with standard patterns (skip research-phase):
 
 | Area | Confidence | Notes |
 |------|------------|-------|
-| Stack | HIGH | All frontend versions web-verified 2026-03-13; backend stack unchanged from proven v1.1; only @fastify/static and @fastify/cookie are net-new server dependencies |
-| Features | HIGH | Admin UI patterns are well-established; feature scope is tightly bounded by the existing backend API surface; four backend gaps identified and documented |
-| Architecture | HIGH | Based directly on existing codebase (admin-auth.ts, app.ts, device-logs.ts read and analyzed); Fastify encapsulation behavior is documented core behavior; only `wildcard: false` + setNotFoundHandler TypeScript shape is MEDIUM |
-| Pitfalls | HIGH | Majority of pitfalls verified against actual project source code; RLS bypass and plugin registration order issues are code-confirmed; fastify-static SPA pattern is MEDIUM (docs-confirmed, not yet exercised in this codebase) |
+| Stack | HIGH | All package versions npm-verified on 2026-03-16; CodeMirror over Monaco rationale confirmed by Sourcegraph real-world migration (43% reduction); React 19 Monaco limitation confirmed on npm |
+| Features | HIGH | Apple and Google field layout specs from official docs; complexity estimates based on direct code inspection; feature dependency graph is unambiguous |
+| Architecture | HIGH | Key decisions derived from direct codebase inspection; renderer functions confirmed pure TS with zero external imports; auth mismatch confirmed by reading route files |
+| Pitfalls | HIGH | Critical pitfalls 1, 2, 3, and 5 confirmed from direct source code reading; Google array-replace behavior confirmed from official Google Wallet docs |
 
 **Overall confidence:** HIGH
 
 ### Gaps to Address
 
-- **Token storage strategy (in-memory vs sessionStorage):** Align before Phase 2 implementation. In-memory: page refresh requires re-login (acceptable for internal tool). sessionStorage: survives DevTools state clear, tab-scoped, not cross-session. Both are significantly safer than localStorage. The decision affects UX (session persistence) more than security.
-- **Backend tenant summary endpoint:** Unclear if a single endpoint returns cert health + pass count aggregated per tenant. Confirm against the existing API before Phase 4 begins; a missing endpoint requires a backend addition.
-- **`POST /admin/api/auth/login` is net-new:** Phase 2 must create this endpoint as its first deliverable before the React login form can be tested end-to-end.
-- **pg-boss v10 vs v12:** Verify the Node 22 patch version in the current Docker base image. If confirmed >= 22.12.0, upgrade pg-boss from ^10 to ^12. No urgency — the v10 API is functionally identical for all queue/worker patterns in use.
+- **`useFieldArray` pattern for the form editor position repeater (Phase 5):** The exact binding of react-hook-form `useFieldArray` to position-constrained arrays with add/remove/reorder has not been prototyped. Validate during Phase 5 planning or in a short research spike.
+- **`PATCH /admin/api/passes/:id` body schema:** The admin API endpoint shape needs to be explicitly defined and type-checked during Phase 4 implementation. Confirm all `StudentFieldName` fields are required in the body schema to prevent partial-update bugs.
+- **routeTree.gen.ts commit status:** Confirm whether the file is currently committed before Phase 3 adds new routes. If not, add it in Phase 3 to resolve the CI build-order issue.
+- **Air-gapped deployment:** Schools running the Docker image behind a firewall may see image preview failures. Image `onError` fallback is required in Phase 1 and Phase 5 — not optional for air-gapped environments.
 
 ---
 
 ## Sources
 
 ### Primary (HIGH confidence)
-
-- Project source: `src/plugins/admin-auth.ts` — URL allowlist guards only `/v1/`; new admin API paths unprotected by default (code-verified)
-- Project source: `src/app.ts` — registration order, Helmet CSP strip hook, existing plugin structure (code-verified)
-- Project source: `tsconfig.json` — `moduleResolution: "NodeNext"` confirmed incompatible with Vite browser build (code-verified)
-- Project source: `src/routes/admin/device-logs.ts` — OFFSET pagination already in use; confirms the pattern to avoid (code-verified)
-- [npmjs.com: @fastify/static 9.0.0](https://www.npmjs.com/package/@fastify/static) — Fastify 5 compatible, published 2 months ago
-- [github.com/facebook/react releases](https://github.com/facebook/react) — React 19.2.3 stable (Dec 2025)
-- [npmjs.com: @tanstack/react-query 5.90.21](https://www.npmjs.com/package/@tanstack/react-query) — verified current (2026-03-13)
-- [fastify.dev/docs/latest/Reference/Plugins](https://fastify.dev/docs/latest/Reference/Plugins/) — `setNotFoundHandler` encapsulation behavior; fp() breaks encapsulation
-- [auth0.com: token storage guidance](https://auth0.com/docs/secure/security-guidance/data-security/token-storage) — in-memory recommended for admin tools without refresh token infrastructure
+- `src/lib/renderers/apple.renderer.ts` — confirmed pure TS, no external imports; `hexToRgb` has no defensive guards
+- `src/lib/renderers/google.renderer.ts` — confirmed pure TS; `buildTextModules` builds full array; array ordering note confirmed
+- `src/services/pass.service.ts` — APNs push and Google PATCH fire-and-forget confirmed; `updatePass` spread merge confirmed
+- `src/services/theme.service.ts` — `updateTheme` full JSONB replace confirmed; `validateThemeConstraints` checks counts only (not duplicates)
+- `src/routes/v1/themes.ts` — `tenantAuth` plugin confirmed on all `/v1/themes` routes
+- `src/lib/signers/apple.signer.ts` — `canonicalField.field` used as Apple `key`; duplicate key risk confirmed
+- [Google Wallet: Update Passes Classes and Objects](https://developers.google.com/wallet/generic/use-cases/updates) — array replacement behavior (official docs)
+- [Apple PassFields](https://developer.apple.com/documentation/walletpasses/passfields) — field count constraints (official docs)
+- [Adding a Web Service to Update Passes](https://developer.apple.com/documentation/walletpasses/adding-a-web-service-to-update-passes) — APNs push flow (official docs)
+- [TanStack Router Navigation Blocking](https://tanstack.com/router/v1/docs/framework/react/guide/navigation-blocking) — `useBlocker` API (official docs)
+- [TanStack Query Invalidations from Mutations](https://tanstack.com/query/v5/docs/react/guides/invalidations-from-mutations) — mutation invalidation pattern (official docs)
 
 ### Secondary (MEDIUM confidence)
-
-- [github.com/fastify/fastify-static README](https://github.com/fastify/fastify-static) — `wildcard: false` + `setNotFoundHandler` SPA pattern; TypeScript shape needs implementation verification
-- [github.com/timgit/pg-boss](https://github.com/timgit/pg-boss) — v10 vs v12 Node version requirements
-- [vite.dev/config](https://vite.dev/config/) — `base`, `build.outDir`, `server.proxy` options
-- [reactrouter.com](https://reactrouter.com/) — `basename` prop on BrowserRouter for sub-path serving
-- [curity.medium.com: access token storage](https://curity.medium.com/best-practices-for-storing-access-tokens-in-the-browser-6b3d515d9814) — sessionStorage vs in-memory tradeoffs
-- Multi-source: keyset pagination vs OFFSET in PostgreSQL — 17x performance advantage on large datasets confirmed across multiple sources
+- [Sourcegraph: Migrating Monaco to CodeMirror](https://sourcegraph.com/blog/migrating-monaco-codemirror) — 43% JS download reduction; real-world bundle comparison
+- [Replit: Betting on CodeMirror](https://blog.replit.com/codemirror) — CodeMirror 6 ESM, tree-shaking, modular architecture
+- [PassNinja: Designing Apple Wallet Passes](https://www.passninja.com/blogs/design-tips/designing-apple-wallet-passes-text-alignment-layout-and-behavior) — primary field ~20 char truncation limit
+- [TanStack Router GitHub Discussion #1218](https://github.com/TanStack/router/discussions/1218) — recommendation to commit `routeTree.gen.ts`
+- [TanStack Router GitHub Issue #4912](https://github.com/TanStack/router/issues/4912) — CI build order: vite build before tsc -b
 
 ### Tertiary (LOW confidence)
-
-- None — all significant findings have MEDIUM or HIGH confidence backing.
+- npm-compare: codemirror vs monaco-editor bundle size ranges — directionally correct; exact numbers vary by extension set
 
 ---
 
-*Research completed: 2026-03-13*
+*Research completed: 2026-03-16*
 *Ready for roadmap: yes*
