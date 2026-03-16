@@ -365,7 +365,7 @@ describe('DELETE /admin/api/passes/:id', () => {
 
   it('PASS-06: returns 404 when pass belongs to a different tenant (voidPass throws)', async () => {
     const { NotFoundError } = await import('../../lib/errors.js');
-    vi.mocked(voidPass).mockRejectedValue(new NotFoundError('Pass not found'));
+    vi.mocked(voidPass).mockRejectedValue(new NotFoundError('PASS_NOT_FOUND', 'Pass not found'));
 
     const build = buildApp('tenant_admin', 'other-tenant-uuid');
     const app = await build();
