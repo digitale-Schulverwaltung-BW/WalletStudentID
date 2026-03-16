@@ -755,3 +755,27 @@ async function loadGoogleCredentials(
     return null;
   }
 }
+
+/**
+ * Build a fresh signed JWT save URL for an existing Google Wallet object.
+ * Returns null if the tenant has no active Google credentials.
+ */
+export async function buildGoogleSaveUrl(
+  db: Database,
+  tenantId: string,
+  objectId: string,
+): Promise<string | null> {
+  const creds = await loadGoogleCredentials(db, tenantId);
+  if (!creds) return null;
+  const jwtLib = await import('jsonwebtoken');
+  const claims = {
+    iss: creds.serviceAccountEmail,
+    aud: 'google',
+    typ: 'savetowallet',
+    iat: Math.floor(Date.now() / 1000),
+    origins: [] as string[],
+    payload: { genericObjects: [{ id: objectId }] },
+  };
+  const token = jwtLib.default.sign(claims, creds.serviceAccountPrivateKey, { algorithm: 'RS256' });
+  return `https://pay.google.com/gp/v/save/${token}`;
+}

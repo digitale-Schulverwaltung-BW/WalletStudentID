@@ -1,7 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import { eq, and, ilike, or, asc, desc, count, sql } from 'drizzle-orm';
 import { passes } from '../../db/schema.js';
-import { voidPass } from '../../services/pass.service.js';
+import { voidPass, buildGoogleSaveUrl } from '../../services/pass.service.js';
 import { buildAppleDownloadUrl } from '../../lib/link-tokens.js';
 
 export async function adminApiPassesRoutes(fastify: FastifyInstance): Promise<void> {
@@ -126,10 +126,10 @@ export async function adminApiPassesRoutes(fastify: FastifyInstance): Promise<vo
       appleUrl = buildAppleDownloadUrl(pass.id, fastify.config.BASE_URL, fastify.config.LINK_SIGNING_SECRET);
     }
 
-    // Google URL: constructed from googleObjectId (Google Wallet save link)
+    // Google URL: re-signed JWT save link (objectId alone is not a valid URL)
     let googleUrl: string | null = null;
     if (pass.googleStatus === 'success' && pass.googleObjectId) {
-      googleUrl = `https://pay.google.com/gp/v/save/${pass.googleObjectId}`;
+      googleUrl = await buildGoogleSaveUrl(fastify.db, tenantId, pass.googleObjectId);
     }
 
     return reply.code(200).send({ appleUrl, googleUrl });

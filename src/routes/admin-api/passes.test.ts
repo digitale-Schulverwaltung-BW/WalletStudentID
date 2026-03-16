@@ -17,6 +17,7 @@ import { buildAppleDownloadUrl } from '../../lib/link-tokens.js';
 
 vi.mock('../../services/pass.service.js', () => ({
   voidPass: vi.fn(),
+  buildGoogleSaveUrl: vi.fn(() => Promise.resolve('https://pay.google.com/gp/v/save/fake-jwt-token')),
 }));
 
 vi.mock('../../lib/link-tokens.js', () => ({
