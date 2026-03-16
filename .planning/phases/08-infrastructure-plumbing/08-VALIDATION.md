@@ -1,10 +1,11 @@
 ---
 phase: 8
 slug: infrastructure-plumbing
-status: draft
-nyquist_compliant: false
-wave_0_complete: false
+status: complete
+nyquist_compliant: true
+wave_0_complete: true
 created: 2026-03-13
+audited: 2026-03-16
 ---
 
 # Phase 8 — Validation Strategy
@@ -38,11 +39,11 @@ created: 2026-03-13
 
 | Task ID | Plan | Wave | Requirement | Test Type | Automated Command | File Exists | Status |
 |---------|------|------|-------------|-----------|-------------------|-------------|--------|
-| Wave 0 setup | 01 | 0 | INFRA-01,02,03 | unit | `npx vitest run src/routes/admin-spa.test.ts` | ❌ W0 | ⬜ pending |
-| admin/ workspace | 01 | 1 | INFRA-01 | integration | `npx vitest run src/routes/admin-spa.test.ts -t "GET /admin"` | ❌ W0 | ⬜ pending |
-| @fastify/static + SPA routes | 01 | 1 | INFRA-01, INFRA-02 | integration | `npx vitest run src/routes/admin-spa.test.ts -t "API namespace isolation"` | ❌ W0 | ⬜ pending |
-| Vite CSP config | 01 | 1 | INFRA-03 | build artifact | `npx vitest run src/routes/admin-spa.test.ts -t "CSP"` | ❌ W0 | ⬜ pending |
-| Dockerfile + CI | 02 | 2 | INFRA-04 | smoke (manual/CI) | `docker build -t walletstudentid-test . && docker run --rm walletstudentid-test ls dist/admin/index.html` | manual | ⬜ pending |
+| Wave 0 setup | 01 | 0 | INFRA-01,02,03 | unit | `npx vitest run src/routes/admin-spa.test.ts` | ✅ | ✅ green |
+| admin/ workspace | 01 | 1 | INFRA-01 | integration | `npx vitest run src/routes/admin-spa.test.ts -t "GET /admin"` | ✅ | ✅ green |
+| @fastify/static + SPA routes | 02 | 2 | INFRA-01, INFRA-02 | integration | `npx vitest run src/routes/admin-spa.test.ts -t "API namespace isolation"` | ✅ | ✅ green |
+| Vite CSP config | 01 | 1 | INFRA-03 | build artifact | `npx vitest run src/routes/admin-spa.test.ts -t "CSP"` | ✅ | ✅ green |
+| Dockerfile + CI | 02 | 2 | INFRA-04 | smoke (manual/CI) | `docker build -t walletstudentid-test . && docker run --rm walletstudentid-test ls dist/admin/index.html` | manual | ✅ manual-verified |
 
 *Status: ⬜ pending · ✅ green · ❌ red · ⚠️ flaky*
 
@@ -50,10 +51,10 @@ created: 2026-03-13
 
 ## Wave 0 Requirements
 
-- [ ] `src/routes/admin-spa.test.ts` — integration test stubs for INFRA-01, INFRA-02, INFRA-03
-- [ ] `admin/package.json` — workspace declaration required before `npm install`
-- [ ] `admin/vite.config.ts` — required before `build:admin` works
-- [ ] `admin/index.html` + `admin/src/main.tsx` — minimum viable Vite entry point
+- [x] `src/routes/admin-spa.test.ts` — integration test stubs for INFRA-01, INFRA-02, INFRA-03
+- [x] `admin/package.json` — workspace declaration required before `npm install`
+- [x] `admin/vite.config.ts` — required before `build:admin` works
+- [x] `admin/index.html` + `admin/src/main.tsx` — minimum viable Vite entry point
 
 *Wave 0 must be committed before Wave 1 tasks begin.*
 
@@ -70,11 +71,27 @@ created: 2026-03-13
 
 ## Validation Sign-Off
 
-- [ ] All tasks have `<automated>` verify or Wave 0 dependencies
-- [ ] Sampling continuity: no 3 consecutive tasks without automated verify
-- [ ] Wave 0 covers all MISSING references
-- [ ] No watch-mode flags
-- [ ] Feedback latency < 15s
-- [ ] `nyquist_compliant: true` set in frontmatter
+- [x] All tasks have `<automated>` verify or Wave 0 dependencies
+- [x] Sampling continuity: no 3 consecutive tasks without automated verify
+- [x] Wave 0 covers all MISSING references
+- [x] No watch-mode flags
+- [x] Feedback latency < 15s
+- [x] `nyquist_compliant: true` set in frontmatter
 
-**Approval:** pending
+**Approval:** complete
+
+---
+
+## Validation Audit 2026-03-16
+
+| Metric | Count |
+|--------|-------|
+| Gaps found | 0 |
+| Resolved | 0 |
+| Escalated | 0 |
+
+All 4 requirements (INFRA-01 through INFRA-04) have verification coverage:
+- INFRA-01: 5 automated tests (GET /admin 200, root div, trailing slash, SPA fallback, static asset)
+- INFRA-02: 1 automated test (GET /v1/nonexistent → 404 JSON)
+- INFRA-03: 1 automated test (no inline scripts in build output) + manual browser check
+- INFRA-04: manual-only (Docker daemon required)
