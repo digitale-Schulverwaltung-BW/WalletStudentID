@@ -38,7 +38,7 @@ Full phase details: .planning/milestones/v1.1-ROADMAP.md
 - [x] **Phase 8: Infrastructure Plumbing** - Wire React SPA into Fastify with correct namespace isolation, CSP compatibility, and Docker build pipeline (completed 2026-03-13)
 - [x] **Phase 9: Admin Authentication** - Login endpoint + session JWT issuance + role-gated routing in the SPA (planned 2026-03-13) (completed 2026-03-13)
 - [x] **Phase 10: Platform Admin Features** - Tenant CRUD, credential management, API key management, bulk job monitoring (completed 2026-03-14)
-- [ ] **Phase 11: Tenant Admin Features** - Searchable paginated pass list with detail view, delete, and reissue actions
+- [x] **Phase 11: Tenant Admin Features** - Searchable paginated pass list with detail view, delete, and reissue actions (completed 2026-03-16)
 
 ## Phase Details
 
@@ -127,4 +127,4 @@ Plans:
 | 8. Infrastructure Plumbing | 2/2 | Complete    | 2026-03-13 | - |
 | 9. Admin Authentication | 3/3 | Complete   | 2026-03-13 | - |
 | 10. Platform Admin Features | 8/8 | Complete    | 2026-03-15 | - |
-| 11. Tenant Admin Features | 3/4 | In Progress|  | - |
+| 11. Tenant Admin Features | 4/4 | Complete   | 2026-03-16 | - |
