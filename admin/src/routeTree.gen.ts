@@ -17,6 +17,7 @@ import { Route as TenantPassesRouteImport } from './routes/_tenant/passes'
 import { Route as PlatformTenantsRouteImport } from './routes/_platform/tenants'
 import { Route as PlatformJobsRouteImport } from './routes/_platform/jobs'
 import { Route as PlatformTenantsIndexRouteImport } from './routes/_platform/tenants.index'
+import { Route as TenantPassesPassIdRouteImport } from './routes/_tenant/passes.$passId'
 import { Route as PlatformTenantsTenantIdRouteImport } from './routes/_platform/tenants.$tenantId'
 
 const LoginRoute = LoginRouteImport.update({
@@ -57,6 +58,11 @@ const PlatformTenantsIndexRoute = PlatformTenantsIndexRouteImport.update({
   path: '/',
   getParentRoute: () => PlatformTenantsRoute,
 } as any)
+const TenantPassesPassIdRoute = TenantPassesPassIdRouteImport.update({
+  id: '/$passId',
+  path: '/$passId',
+  getParentRoute: () => TenantPassesRoute,
+} as any)
 const PlatformTenantsTenantIdRoute = PlatformTenantsTenantIdRouteImport.update({
   id: '/$tenantId',
   path: '/$tenantId',
@@ -68,16 +74,18 @@ export interface FileRoutesByFullPath {
   '/login': typeof LoginRoute
   '/jobs': typeof PlatformJobsRoute
   '/tenants': typeof PlatformTenantsRouteWithChildren
-  '/passes': typeof TenantPassesRoute
+  '/passes': typeof TenantPassesRouteWithChildren
   '/tenants/$tenantId': typeof PlatformTenantsTenantIdRoute
+  '/passes/$passId': typeof TenantPassesPassIdRoute
   '/tenants/': typeof PlatformTenantsIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/login': typeof LoginRoute
   '/jobs': typeof PlatformJobsRoute
-  '/passes': typeof TenantPassesRoute
+  '/passes': typeof TenantPassesRouteWithChildren
   '/tenants/$tenantId': typeof PlatformTenantsTenantIdRoute
+  '/passes/$passId': typeof TenantPassesPassIdRoute
   '/tenants': typeof PlatformTenantsIndexRoute
 }
 export interface FileRoutesById {
@@ -88,8 +96,9 @@ export interface FileRoutesById {
   '/login': typeof LoginRoute
   '/_platform/jobs': typeof PlatformJobsRoute
   '/_platform/tenants': typeof PlatformTenantsRouteWithChildren
-  '/_tenant/passes': typeof TenantPassesRoute
+  '/_tenant/passes': typeof TenantPassesRouteWithChildren
   '/_platform/tenants/$tenantId': typeof PlatformTenantsTenantIdRoute
+  '/_tenant/passes/$passId': typeof TenantPassesPassIdRoute
   '/_platform/tenants/': typeof PlatformTenantsIndexRoute
 }
 export interface FileRouteTypes {
@@ -101,9 +110,17 @@ export interface FileRouteTypes {
     | '/tenants'
     | '/passes'
     | '/tenants/$tenantId'
+    | '/passes/$passId'
     | '/tenants/'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/login' | '/jobs' | '/passes' | '/tenants/$tenantId' | '/tenants'
+  to:
+    | '/'
+    | '/login'
+    | '/jobs'
+    | '/passes'
+    | '/tenants/$tenantId'
+    | '/passes/$passId'
+    | '/tenants'
   id:
     | '__root__'
     | '/'
@@ -114,6 +131,7 @@ export interface FileRouteTypes {
     | '/_platform/tenants'
     | '/_tenant/passes'
     | '/_platform/tenants/$tenantId'
+    | '/_tenant/passes/$passId'
     | '/_platform/tenants/'
   fileRoutesById: FileRoutesById
 }
@@ -182,6 +200,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PlatformTenantsIndexRouteImport
       parentRoute: typeof PlatformTenantsRoute
     }
+    '/_tenant/passes/$passId': {
+      id: '/_tenant/passes/$passId'
+      path: '/$passId'
+      fullPath: '/passes/$passId'
+      preLoaderRoute: typeof TenantPassesPassIdRouteImport
+      parentRoute: typeof TenantPassesRoute
+    }
     '/_platform/tenants/$tenantId': {
       id: '/_platform/tenants/$tenantId'
       path: '/$tenantId'
@@ -220,12 +245,24 @@ const PlatformRouteWithChildren = PlatformRoute._addFileChildren(
   PlatformRouteChildren,
 )
 
+interface TenantPassesRouteChildren {
+  TenantPassesPassIdRoute: typeof TenantPassesPassIdRoute
+}
+
+const TenantPassesRouteChildren: TenantPassesRouteChildren = {
+  TenantPassesPassIdRoute: TenantPassesPassIdRoute,
+}
+
+const TenantPassesRouteWithChildren = TenantPassesRoute._addFileChildren(
+  TenantPassesRouteChildren,
+)
+
 interface TenantRouteChildren {
-  TenantPassesRoute: typeof TenantPassesRoute
+  TenantPassesRoute: typeof TenantPassesRouteWithChildren
 }
 
 const TenantRouteChildren: TenantRouteChildren = {
-  TenantPassesRoute: TenantPassesRoute,
+  TenantPassesRoute: TenantPassesRouteWithChildren,
 }
 
 const TenantRouteWithChildren =
