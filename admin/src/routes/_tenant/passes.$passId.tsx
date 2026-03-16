@@ -79,7 +79,7 @@ function PassDetailPage() {
 
   const { data: pass, isLoading, error } = useQuery({
     queryKey: ['tenant', 'passes', passId],
-    queryFn: () => apiFetch<PassDetail>(`/admin/api/passes/${passId}`),
+    queryFn: () => apiFetch<{ pass: PassDetail }>(`/admin/api/passes/${passId}`).then(r => r.pass),
   });
 
   // ── Mutations ─────────────────────────────────────────────────────────────
