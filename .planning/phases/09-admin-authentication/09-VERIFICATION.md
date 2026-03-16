@@ -1,7 +1,7 @@
 ---
 phase: 09-admin-authentication
 verified: 2026-03-13T23:19:00Z
-status: human_needed
+status: passed
 score: 13/13 must-haves verified
 re_verification: false
 human_verification:
@@ -23,7 +23,7 @@ human_verification:
 
 **Phase Goal:** Admins can log in — platform admin with `PLATFORM_ADMIN_KEY`, tenant admin with a tenant API key — and receive a role-scoped session JWT that gates which screens they can access
 **Verified:** 2026-03-13T23:19:00Z
-**Status:** human_needed (all automated checks passed; 4 items require browser verification)
+**Status:** passed (all automated + human checks passed)
 **Re-verification:** No — initial verification
 
 ## Goal Achievement
@@ -97,29 +97,33 @@ human_verification:
 
 ### Human Verification Required
 
-#### 1. Platform admin login end-to-end
+#### 1. Platform admin login end-to-end — PASSED (2026-03-16)
 
 **Test:** Start Fastify server (`npm run dev`), start admin dev server (`cd admin && npm run dev`). Visit `/admin/login`. Enter the `PLATFORM_ADMIN_KEY` value from `.env`. Submit.
 **Expected:** Page redirects to `/admin/tenants`. DevTools > Application > Session Storage contains key `admin_jwt`. localStorage contains no auth data. Navigating to `/admin/passes` redirects back to `/admin/tenants`.
 **Why human:** sessionStorage state, browser redirects, and DevTools inspection cannot be verified programmatically.
+**Result:** Passed.
 
-#### 2. Tenant admin login end-to-end
+#### 2. Tenant admin login end-to-end — PASSED (2026-03-16)
 
 **Test:** Log in with a valid tenant API key. Submit.
 **Expected:** Page redirects to `/admin/passes`. Navigating to `/admin/tenants` redirects back to `/admin/passes` (AUTH-05). Logout button clears sessionStorage and redirects to `/admin/login`.
 **Why human:** Role-gated routing requires a running browser session with real JWT decode.
+**Result:** Passed.
 
-#### 3. Unauthenticated access to guarded routes
+#### 3. Unauthenticated access to guarded routes — PASSED (2026-03-16)
 
 **Test:** Clear sessionStorage. Navigate directly to `/admin/tenants` and `/admin/passes`.
 **Expected:** Both redirect to `/admin/login`.
 **Why human:** TanStack Router `beforeLoad` redirect behavior requires live SPA rendering.
+**Result:** Passed.
 
-#### 4. Invalid key shows inline error (no toast, no localStorage write)
+#### 4. Invalid key shows inline error (no toast, no localStorage write) — PASSED (2026-03-16)
 
 **Test:** Submit a wrong/random key in the login form.
 **Expected:** Red inline error text appears below the Input. No browser notification. No data in localStorage.
 **Why human:** UI error rendering and absence of storage side-effects require browser interaction.
+**Result:** Passed.
 
 ### Notes
 

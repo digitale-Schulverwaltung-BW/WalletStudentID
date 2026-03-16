@@ -1,7 +1,7 @@
 ---
 phase: 11-tenant-admin-features
 verified: 2026-03-16T08:05:00Z
-status: human_needed
+status: passed
 score: 14/14 must-haves verified
 re_verification: false
 human_verification:
@@ -29,7 +29,7 @@ human_verification:
 
 **Phase Goal:** Tenant admins can view, search, and manage all passes issued within their tenant via a dedicated admin UI and API.
 **Verified:** 2026-03-16T08:05:00Z
-**Status:** human_needed
+**Status:** passed — all automated + human checks passed
 **Re-verification:** No — initial verification
 
 ## Goal Achievement
@@ -102,41 +102,47 @@ No TODOs, FIXMEs, empty implementations, or placeholder stubs found in any phase
 
 ### Human Verification Required
 
-#### 1. Pass List Visual Rendering
+#### 1. Pass List Visual Rendering — PASSED (2026-03-16)
 
 **Test:** Log in as tenant admin and navigate to the passes list.
 **Expected:** Table renders with columns: Name (first + last name), Shortcode (monospace), Status (colored badge), Created (formatted date), Valid Until. Page header "Passes" is visible.
 **Why human:** Visual rendering and column layout cannot be verified from source.
+**Result:** Passed.
 
-#### 2. URL State Synchronization
+#### 2. URL State Synchronization — PASSED (2026-03-16)
 
 **Test:** From the passes list, click the "Active" tab, then type a name in the search box and press Enter, then click the "Name" column header.
 **Expected:** URL updates to `?status=active`, then `?status=active&q=<term>`, then adds `?sort=name&dir=desc`. Copy the URL and open in a new tab — same filtered/sorted view appears.
 **Why human:** TanStack Router URL sync requires live browser navigation to verify.
+**Result:** Passed.
 
-#### 3. Row Click Navigation
+#### 3. Row Click Navigation — PASSED (2026-03-16)
 
 **Test:** Click any pass row in the list.
 **Expected:** Browser navigates to `/passes/<passId>` — the detail page loads.
 **Why human:** React click handler routing requires browser runtime.
+**Result:** Passed.
 
-#### 4. Pass Detail Page Content
+#### 4. Pass Detail Page Content — PASSED (2026-03-16)
 
 **Test:** On any pass detail page, verify the three sections.
 **Expected:** "Student Information" section shows all student fields with human-readable labels (underscores replaced with spaces, title cased). "Platform Status" section shows Apple Wallet and Google Wallet badges (green=success, red=failed, neutral=pending). "Timestamps" section shows Created, Updated, Voided, Apple Downloaded, Google Installed with em-dash for null values.
 **Why human:** Dynamic Object.entries rendering and badge color visual check.
+**Result:** Passed.
 
-#### 5. Delete Confirmation Flow
+#### 5. Delete Confirmation Flow — PASSED (2026-03-16)
 
 **Test:** On a pass detail page, click "Delete".
 **Expected:** A dialog appears with title "Delete Pass" and text "Are you sure you want to delete this pass? This action cannot be undone." Click Cancel — dialog closes, still on detail page. Click Delete again and confirm — redirects to `/passes` list and pass is gone.
 **Why human:** Dialog state transitions and post-delete redirect require browser interaction.
+**Result:** Passed.
 
-#### 6. Reissue Links Modal with Copy
+#### 6. Reissue Links Modal with Copy — PASSED (2026-03-16)
 
 **Test:** On a pass detail page (use a pass with appleStatus=success and googleStatus=success), click "Reissue Links".
 **Expected:** Modal opens with "Apple Wallet" and "Google Wallet" sections, each with a read-only URL input and a Copy button. Click Copy next to the Apple URL — paste into a text editor to confirm the URL was copied. Close the modal.
 **Why human:** `navigator.clipboard.writeText` requires browser context; modal and button rendering visual check.
+**Result:** Passed.
 
 ### Gaps Summary
 

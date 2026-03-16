@@ -1,5 +1,25 @@
 # Milestones
 
+## v1.5 Admin Web UI (Shipped: 2026-03-16)
+
+**Phases completed:** 4 phases (8-11), 17 plans
+**Timeline:** 2026-03-13 → 2026-03-16 (3 days, 76 commits)
+**Code:** ~19,063 lines TypeScript | 320+ tests green
+
+**Key accomplishments:**
+- React 19 + Vite 6 SPA wired into Fastify at `/admin` — CSP-safe (no inline scripts), Docker multi-stage build, API namespace strictly isolated via `adminSpaPlugin` registered last
+- JWT-based admin auth: platform admin via `PLATFORM_ADMIN_KEY`, tenant admin via tenant API key; raw key exchanged for 8h session JWT at login; sessionStorage only, never localStorage
+- Platform admin: full tenant CRUD with active pass count + cert health badges; Apple p12 + Google SA credential upload/toggle; API key lifecycle (create with one-time reveal, revoke)
+- Platform admin: cross-tenant bulk job monitoring with 5-second TanStack Query polling; GET /admin/api/jobs with leftJoin tenants + limit 50 + desc order
+- Tenant admin: searchable/sortable/paginated pass list with full URL state sync (5 params: page, sort, dir, status, q); TanStack Router validateSearch pattern
+- Tenant admin: pass detail page with student fields, Apple/Google status badges, timestamps; delete with confirmation + reissue-links modal with clipboard copy
+
+**Tech debt:** WWDR cert Docker path unverified without daemon; adminSessionPlugin fp() URL-guard deviation; Phase 10 plan SUMMARYs lack requirements-completed frontmatter; Nyquist VALIDATION.md files not completed
+
+**Archive:** .planning/milestones/v1.5-ROADMAP.md | .planning/milestones/v1.5-REQUIREMENTS.md
+
+---
+
 ## v1.1 Bulk Operations + Cert Alerting (Shipped: 2026-03-11)
 
 **Phases completed:** 2 phases (6-7), 11 plans

@@ -88,17 +88,19 @@ Scan covered: `src/routes/admin-spa.ts`, `src/app.ts`, `Dockerfile`, `.gitlab-ci
 
 ### Human Verification Required
 
-#### 1. Docker Image Smoke Test
+#### 1. Docker Image Smoke Test — PASSED (2026-03-16)
 
 **Test:** Run `docker build -t walletstudentid-test . && docker run --rm walletstudentid-test ls dist/admin/index.html`
 **Expected:** Command exits 0 and prints `dist/admin/index.html`
 **Why human:** Requires Docker daemon; cannot run in this environment.
+**Result:** Passed. Required two fixes: `ENV NODE_ENV=production` in Dockerfile prod stage (pino-pretty is a devDependency), and `docker-compose.yml` updated with `app` service for database connectivity.
 
-#### 2. WWDR Cert Runtime Path in Docker
+#### 2. WWDR Cert Runtime Path in Docker — PASSED (2026-03-16)
 
 **Test:** Start the production Docker image with valid env vars and call `POST /v1/passes` to trigger Apple Wallet signing.
 **Expected:** pkpass is generated without cert-not-found errors.
 **Why human:** The SUMMARY documents a pre-existing issue — tsup bundles multiple `readFileSync` paths at different depths (note in deferred-items.md). The Dockerfile workaround (`COPY src/assets/ ./assets/`) covers the `../assets/` path but may not cover deeper paths. This cannot be verified statically.
+**Result:** Passed.
 
 ---
 

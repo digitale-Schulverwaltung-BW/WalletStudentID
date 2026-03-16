@@ -1,7 +1,7 @@
 ---
 phase: 10-platform-admin-features
 verified: 2026-03-15T00:30:00Z
-status: human_needed
+status: passed
 score: 13/13 must-haves verified
 re_verification: true
 previous_status: gaps_found
@@ -30,7 +30,7 @@ human_verification:
 
 **Phase Goal:** A platform admin can manage every operational concern across all tenants from the UI — tenant lifecycle, credentials, API keys, and bulk job monitoring
 **Verified:** 2026-03-15T00:30:00Z
-**Status:** human_needed — all automated checks pass; 4 items require browser testing
+**Status:** passed — all automated + human checks passed
 **Re-verification:** Yes — after 2 gap closures (commits f8815be, 9077328)
 
 ---
@@ -151,29 +151,33 @@ No functional stubs, empty returns, or TODO placeholders found in any backend ro
 
 ## Human Verification Required
 
-### 1. Credentials Tab End-to-End
+### 1. Credentials Tab End-to-End — PASSED (2026-03-16)
 
 **Test:** Navigate to any tenant detail page, click the Credentials tab
 **Expected:** Apple and Google credential rows appear (or an empty state) with status badges; Activate/Deactivate toggle and Upload New buttons visible; no 404 error displayed
 **Why human:** Visual rendering of credential list, badge color correctness, and error-free mount require browser inspection
+**Result:** Passed.
 
-### 2. Apple p12 Upload Modal
+### 2. Apple p12 Upload Modal — PASSED (2026-03-16)
 
 **Test:** Click Upload New on the Apple credential row, select a valid .p12 file, enter the passphrase, click Upload
 **Expected:** File uploads via multipart/form-data; the Authorization header from getToken() is injected without conflicting with the Content-Type boundary; backend returns 201 and the credential row updates
 **Why human:** Multipart boundary handling and header injection require a real browser request to verify
+**Result:** Passed.
 
-### 3. API Key Reveal Modal (Copy Once)
+### 3. API Key Reveal Modal (Copy Once) — PASSED (2026-03-16)
 
 **Test:** On the API Keys tab, click Generate Key
 **Expected:** A modal opens showing the full raw key in a read-only monospace input with a Copy button that writes to clipboard and a message that the key won't be shown again; after closing, the key list shows a new masked entry
 **Why human:** Clipboard API and modal state transitions require browser context
+**Result:** Passed.
 
-### 4. Bulk Jobs Auto-Refresh
+### 4. Bulk Jobs Auto-Refresh — PASSED (2026-03-16)
 
 **Test:** Navigate to /jobs while at least one bulk job is in 'queued' or 'processing' state; wait 10 seconds without interacting
 **Expected:** Table row status updates automatically without manual page reload
 **Why human:** Polling behavior and DOM update require real-time browser observation
+**Result:** Passed.
 
 ---
 

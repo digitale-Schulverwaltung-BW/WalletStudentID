@@ -102,3 +102,8 @@ None - no external service configuration required.
 ---
 *Phase: 11-tenant-admin-features*
 *Completed: 2026-03-16*
+
+## Self-Check: PASSED
+- FOUND: admin/src/routes/_tenant/passes.$passId.tsx
+- FOUND: .planning/phases/11-tenant-admin-features/11-04-SUMMARY.md
+- FOUND: commit 84ace78 (feat(11-04): create pass detail page)

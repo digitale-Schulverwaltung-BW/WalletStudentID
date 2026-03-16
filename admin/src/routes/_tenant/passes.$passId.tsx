@@ -59,6 +59,13 @@ function formatDate(iso: string | null | undefined): string {
   return new Date(iso).toLocaleString();
 }
 
+const HIDDEN_STUDENT_KEYS = new Set([
+  'authToken',
+  'logo_url', 'logo_2x_url',
+  'thumbnail_url', 'thumbnail_2x_url',
+  'icon_url', 'hero_url',
+]);
+
 function toLabel(key: string): string {
   return key
     .replace(/_/g, ' ')
@@ -125,13 +132,16 @@ function PassDetailPage() {
       <div className="mb-8">
         <h1 className="text-xl font-semibold">Pass Detail</h1>
         <p className="text-sm text-muted-foreground mt-1 font-mono">{pass.externalId}</p>
+        <p className="text-xs text-muted-foreground mt-0.5 font-mono">ID: {pass.id}</p>
       </div>
 
       {/* Section 1 — Student Information */}
       <section className="mb-8">
         <h2 className="text-base font-semibold mb-3">Student Information</h2>
         <dl className="grid grid-cols-2 gap-x-6 gap-y-2 text-sm">
-          {Object.entries(pass.studentData).map(([key, value]) => (
+          {Object.entries(pass.studentData)
+            .filter(([key]) => !HIDDEN_STUDENT_KEYS.has(key))
+            .map(([key, value]) => (
             <div key={key} className="contents">
               <dt className="text-muted-foreground font-medium">{toLabel(key)}</dt>
               <dd>{String(value ?? '—')}</dd>
@@ -202,10 +212,10 @@ function PassDetailPage() {
         <DialogContent>
           <DialogHeader>
             <DialogTitle>Delete Pass</DialogTitle>
+            <DialogDescription>
+              Are you sure you want to delete this pass? This action cannot be undone.
+            </DialogDescription>
           </DialogHeader>
-          <div className="py-2 text-sm text-muted-foreground">
-            Are you sure you want to delete this pass? This action cannot be undone.
-          </div>
           <DialogFooter>
             <Button
               variant="outline"

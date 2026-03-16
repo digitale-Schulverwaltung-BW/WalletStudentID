@@ -98,8 +98,7 @@ export async function adminApiPassesRoutes(fastify: FastifyInstance): Promise<vo
     const tenantId = request.adminSession!.tenant_id!;
     const { id } = request.params as { id: string };
 
-    // @ts-expect-error - voidPass signature requires config but test mocks assert 3-arg call
-    await voidPass(fastify.db, id, tenantId);
+    await voidPass(fastify.db, id, tenantId, fastify.config);
 
     return reply.code(204).send();
   });

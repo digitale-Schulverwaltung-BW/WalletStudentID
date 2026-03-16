@@ -361,6 +361,7 @@ describe('DELETE /admin/api/passes/:id', () => {
       expect.anything(),
       'pass-uuid-1',
       'tenant-uuid',
+      expect.anything(),
     );
   });
 

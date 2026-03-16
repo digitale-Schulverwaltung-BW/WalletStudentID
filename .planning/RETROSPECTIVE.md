@@ -111,14 +111,67 @@
 
 ---
 
+## Milestone: v1.5 Admin Web UI
+
+**Shipped:** 2026-03-16
+**Phases:** 4 (8-11) | **Plans:** 17
+**Timeline:** 2026-03-13 → 2026-03-16 (3 days, 76 commits)
+
+### What Was Built
+
+- React 19 + Vite 6 SPA embedded in Fastify at `/admin` — CSP-safe, Docker multi-stage build, namespace-isolated from API routes via `adminSpaPlugin` registered last
+- JWT session auth with two roles: platform admin (PLATFORM_ADMIN_KEY) and tenant admin (tenant API key); raw key exchanged for 8h JWT; sessionStorage only
+- Platform admin frontend: tenant CRUD, credential management (Apple p12 + Google SA multipart upload), API key lifecycle with one-time reveal modal
+- Cross-tenant bulk job monitoring page with 5-second TanStack Query polling (`refetchInterval: 5000`)
+- Tenant admin pass list: searchable/sortable/paginated with full URL state sync via TanStack Router `validateSearch` (page, sort, dir, status, q)
+- Tenant admin pass detail: dynamic studentData rendering, platform status badges, delete + reissue-links actions with clipboard modal
+
+### What Worked
+
+- **TanStack Router validateSearch pattern**: All 5 URL params cleanly synced with type safety; `navigate({ search: (prev) => ({ ...prev, ... }) })` pattern is clean and composable for list pages
+- **Gap-closure plan 10-08**: Isolating the two Phase 10 gaps (missing GET credentials endpoint, POST api-keys rejecting empty body) into a single gap plan was effective — both fixes were small and clean
+- **shadcn/ui hand-installation**: Avoiding the interactive CLI and hand-crafting component files prevented CI/CD issues and kept components editable
+- **Audit-driven quality**: The `/gsd:audit-milestone` workflow caught the `{ pass }` envelope unwrap bug, Google reissue-links JWT issue, and passes.tsx Outlet routing break before milestone completion — all fixed cleanly
+
+### What Was Inefficient
+
+- **Three post-phase fixes on Phase 11**: Commits `67d0273` (envelope unwrap), `2011b03` (Google JWT signing), and `c822e25` (Outlet routing) were all caught after phase execution. The UAT step in 11-04 caught the visual issues, but the API contract mismatches (`{ pass }` envelope, direct googleObjectId vs JWT) should have been caught during planning by cross-checking the existing backend response format against what the frontend assumed.
+- **Phase 10 SUMMARY frontmatter gaps**: Plans 10-01 through 10-06 don't include `requirements-completed` fields. This made the milestone audit's 3-source cross-reference rely entirely on VERIFICATION.md and REQUIREMENTS.md for 11 of 13 Phase 10 requirements. Not a blocker, but a consistency gap.
+- **vite build before tsc -b chicken-and-egg**: This was re-discovered on every frontend plan (10-05, 10-06, 10-07, 11-03, 11-04). The pattern is now documented in key decisions but wasn't obvious enough to be pre-stated in phase plans.
+
+### Patterns Established
+
+- `adminSpaPlugin` always registered last in `app.ts` after all `/admin/api/*` route plugins — prevents SPA wildcard from capturing unregistered API routes
+- TanStack Router `validateSearch` + `useSearch` + `navigate({ search: prev => ... })` for URL-synced list state (page/sort/dir/status/q)
+- Admin API auth: `fp()` plugin with `request.url.startsWith('/admin/api/')` URL guard achieves hook scoping across Fastify encapsulation boundaries
+- Run `npx vite build` before `tsc -b` when adding new file-based routes — TanStack Router Vite plugin generates `routeTree.gen.ts` during vite build; tsc needs it to compile
+- Commit `routeTree.gen.ts` to git — required for `tsc -b` to succeed in CI/CD builds without a running dev server
+- shadcn/ui: install manually (hand-craft component files from shadcn docs) rather than via interactive CLI to avoid CI/CD prompt issues
+
+### Key Lessons
+
+- Cross-check API response envelope format (e.g. `{ pass: PassDetail }` vs `PassDetail`) between backend route and frontend query during planning — not after execution
+- Google Wallet save URLs require RS256 JWT signing via `buildGoogleSaveUrl`, not direct `googleObjectId` URL construction — always use the service function
+- TanStack Router file-based routes need an `index.tsx` sibling when a `$param.tsx` detail route exists at the same level — otherwise the list page doesn't render on the parent route
+- `fp()` + URL-prefix filter is a valid substitute for Fastify-encapsulated hook scoping when the prefix-register pattern doesn't work for sibling hooks
+
+### Cost Observations
+
+- Model mix: sonnet throughout
+- Sessions: 3 active days
+- Notable: 76 commits in 3 days; 320+ tests green at ship; audit status `tech_debt` (no blockers); 3 post-phase fixes applied before milestone close
+
+---
+
 ## Cross-Milestone Trends
 
-| Metric | v1.0 | v1.1 |
-|--------|------|------|
-| Timeline | 4 days | 7 days |
-| Phases | 5 | 2 |
-| Plans | 19 | 11 |
-| Tests at ship | 258/258 | 266/266 |
-| Gap closure plans | 0 | 3 (06-05, 06-06, 07-05) |
-| UAT bugs found | 0 | 2 (partial PATCH schema, tenantId missing from WHERE clause) |
-| Notable bugs | googleapis ESM auth, passkit-generator props clone, icon.png required | pg-boss array job[0].data, test helper undefined swallow, double-prefix plugin registration |
+| Metric | v1.0 | v1.1 | v1.5 |
+|--------|------|------|------|
+| Timeline | 4 days | 7 days | 3 days |
+| Phases | 5 | 2 | 4 |
+| Plans | 19 | 11 | 17 |
+| Tests at ship | 258/258 | 266/266 | 320+/320+ |
+| Gap closure plans | 0 | 3 (06-05, 06-06, 07-05) | 1 (10-08) |
+| Post-phase fixes | 0 | 0 | 3 (envelope unwrap, Google JWT, Outlet routing) |
+| UAT bugs found | 0 | 2 (partial PATCH schema, tenantId WHERE clause) | 0 (all caught by audit) |
+| Notable bugs | googleapis ESM auth, passkit-generator props clone, icon.png required | pg-boss array job[0].data, test helper undefined swallow, double-prefix plugin | { pass } envelope mismatch, direct googleObjectId vs JWT, passes.tsx missing Outlet |
