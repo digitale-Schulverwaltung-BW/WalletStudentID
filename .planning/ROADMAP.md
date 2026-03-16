@@ -127,4 +127,4 @@ Plans:
 | 8. Infrastructure Plumbing | 2/2 | Complete    | 2026-03-13 | - |
 | 9. Admin Authentication | 3/3 | Complete   | 2026-03-13 | - |
 | 10. Platform Admin Features | 8/8 | Complete    | 2026-03-15 | - |
-| 11. Tenant Admin Features | v1.5 | 0/? | Not started | - |
+| 11. Tenant Admin Features | 1/4 | In Progress|  | - |

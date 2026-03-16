@@ -49,13 +49,13 @@ Requirements for the Admin Web UI milestone. Each maps to roadmap phases (phases
 
 ### Tenant Admin — Passes
 
-- [ ] **PASS-01**: Tenant admin can view a paginated, searchable list of their passes
-- [ ] **PASS-02**: Tenant admin can filter passes by status (created, downloaded, installed, expired, voided)
-- [ ] **PASS-03**: Tenant admin can sort the pass list by name, status, created_at, valid_until
+- [x] **PASS-01**: Tenant admin can view a paginated, searchable list of their passes
+- [x] **PASS-02**: Tenant admin can filter passes by status (created, downloaded, installed, expired, voided)
+- [x] **PASS-03**: Tenant admin can sort the pass list by name, status, created_at, valid_until
 - [ ] **PASS-04**: Pass list page/sort/filter/search state is URL-synced (shareable links)
-- [ ] **PASS-05**: Tenant admin can view a pass detail page (student fields, status, created_at, updated_at)
-- [ ] **PASS-06**: Tenant admin can delete a pass (with confirmation)
-- [ ] **PASS-07**: Tenant admin can reissue download links for a pass (regenerate HMAC/JWT URLs, copy-to-clipboard)
+- [x] **PASS-05**: Tenant admin can view a pass detail page (student fields, status, created_at, updated_at)
+- [x] **PASS-06**: Tenant admin can delete a pass (with confirmation)
+- [x] **PASS-07**: Tenant admin can reissue download links for a pass (regenerate HMAC/JWT URLs, copy-to-clipboard)
 
 ## Future Requirements
 
@@ -105,13 +105,13 @@ Which phases cover which requirements. Updated during roadmap creation.
 | KEYS-03 | Phase 10 | Complete |
 | JOBS-01 | Phase 10 | Complete |
 | JOBS-02 | Phase 10 | Complete |
-| PASS-01 | Phase 11 | Pending |
-| PASS-02 | Phase 11 | Pending |
-| PASS-03 | Phase 11 | Pending |
+| PASS-01 | Phase 11 | Complete |
+| PASS-02 | Phase 11 | Complete |
+| PASS-03 | Phase 11 | Complete |
 | PASS-04 | Phase 11 | Pending |
-| PASS-05 | Phase 11 | Pending |
-| PASS-06 | Phase 11 | Pending |
-| PASS-07 | Phase 11 | Pending |
+| PASS-05 | Phase 11 | Complete |
+| PASS-06 | Phase 11 | Complete |
+| PASS-07 | Phase 11 | Complete |
 
 **Coverage:**
 - v1.5 requirements: 25 total

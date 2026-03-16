@@ -3,14 +3,14 @@ gsd_state_version: 1.0
 milestone: v1.5
 milestone_name: Admin Web UI
 status: executing
-stopped_at: Phase 11 context gathered
-last_updated: "2026-03-15T21:42:55.487Z"
+stopped_at: "Completed 11-01-PLAN.md: passes admin API test stubs (Wave 0)"
+last_updated: "2026-03-16T06:49:38.231Z"
 last_activity: 2026-03-13 — 08-01 admin workspace bootstrap complete
 progress:
   total_phases: 4
   completed_phases: 3
-  total_plans: 13
-  completed_plans: 13
+  total_plans: 17
+  completed_plans: 14
   percent: 35
 ---
 
@@ -59,6 +59,7 @@ Recent decisions affecting v1.5 work:
 - [Phase 10-platform-admin-features]: adminSessionPlugin registered in jobs.test.ts helper to populate request.adminSession from JWT — mirrors production registration pattern
 - [Phase 10-platform-admin-features]: vite build runs before tsc -b to regenerate routeTree.gen.ts when adding new file-based routes (chicken-and-egg pattern)
 - [Phase 10-platform-admin-features]: POST /api-keys body schema removed entirely — Fastify type:object schema rejects absent body even without required fields; optional name defaults to 'API Key'
+- [Phase 11-tenant-admin-features]: Mock DB chain (select/from/where/orderBy/limit/offset) follows exact tenants.test.ts pattern for passes tests
 
 ### Pending Todos
 
@@ -73,6 +74,6 @@ None.
 
 ## Session Continuity
 
-Last session: 2026-03-15T21:42:55.476Z
-Stopped at: Phase 11 context gathered
-Resume file: .planning/phases/11-tenant-admin-features/11-CONTEXT.md
+Last session: 2026-03-16T06:49:38.229Z
+Stopped at: Completed 11-01-PLAN.md: passes admin API test stubs (Wave 0)
+Resume file: None
