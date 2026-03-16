@@ -86,7 +86,7 @@ function PassDetailPage() {
 
   const deleteMutation = useMutation({
     mutationFn: () => apiFetch(`/admin/api/passes/${passId}`, { method: 'DELETE' }),
-    onSuccess: () => void navigate({ to: '/_tenant/passes' }),
+    onSuccess: () => void navigate({ to: '/passes' }),
   });
 
   const reissueMutation = useMutation({
@@ -114,7 +114,7 @@ function PassDetailPage() {
     <div className="max-w-2xl">
       {/* Back navigation */}
       <Link
-        to="/_tenant/passes"
+        to="/passes"
         className="inline-flex items-center text-sm text-muted-foreground hover:text-foreground mb-6"
       >
         &larr; Back to Passes
