@@ -52,7 +52,7 @@ Requirements for the Admin Web UI milestone. Each maps to roadmap phases (phases
 - [x] **PASS-01**: Tenant admin can view a paginated, searchable list of their passes
 - [x] **PASS-02**: Tenant admin can filter passes by status (created, downloaded, installed, expired, voided)
 - [x] **PASS-03**: Tenant admin can sort the pass list by name, status, created_at, valid_until
-- [ ] **PASS-04**: Pass list page/sort/filter/search state is URL-synced (shareable links)
+- [x] **PASS-04**: Pass list page/sort/filter/search state is URL-synced (shareable links)
 - [x] **PASS-05**: Tenant admin can view a pass detail page (student fields, status, created_at, updated_at)
 - [x] **PASS-06**: Tenant admin can delete a pass (with confirmation)
 - [x] **PASS-07**: Tenant admin can reissue download links for a pass (regenerate HMAC/JWT URLs, copy-to-clipboard)
@@ -108,7 +108,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | PASS-01 | Phase 11 | Complete |
 | PASS-02 | Phase 11 | Complete |
 | PASS-03 | Phase 11 | Complete |
-| PASS-04 | Phase 11 | Pending |
+| PASS-04 | Phase 11 | Complete |
 | PASS-05 | Phase 11 | Complete |
 | PASS-06 | Phase 11 | Complete |
 | PASS-07 | Phase 11 | Complete |

@@ -3,14 +3,14 @@ gsd_state_version: 1.0
 milestone: v1.5
 milestone_name: Admin Web UI
 status: executing
-stopped_at: "Completed 11-02-PLAN.md: admin passes API routes"
-last_updated: "2026-03-16T06:55:48.665Z"
+stopped_at: "Completed 11-03-PLAN.md: passes list page"
+last_updated: "2026-03-16T07:00:11.073Z"
 last_activity: 2026-03-13 — 08-01 admin workspace bootstrap complete
 progress:
   total_phases: 4
   completed_phases: 3
   total_plans: 17
-  completed_plans: 15
+  completed_plans: 16
   percent: 35
 ---
 
@@ -62,6 +62,8 @@ Recent decisions affecting v1.5 work:
 - [Phase 11-tenant-admin-features]: Mock DB chain (select/from/where/orderBy/limit/offset) follows exact tenants.test.ts pattern for passes tests
 - [Phase 11-tenant-admin-features]: Google reissue-links URL constructed from googleObjectId directly (no JWT signing) to match test contract
 - [Phase 11-tenant-admin-features]: voidPass called with 3 args (no config) — test asserts exact 3-arg call signature
+- [Phase 11-tenant-admin-features]: Typed prev callback as PassesSearch interface to satisfy noImplicitAny before routeTree.gen.ts regeneration in admin build
+- [Phase 11-tenant-admin-features]: Search committed on Enter/blur (not onChange) to avoid per-keystroke URL navigation in passes list page
 
 ### Pending Todos
 
@@ -76,6 +78,6 @@ None.
 
 ## Session Continuity
 
-Last session: 2026-03-16T06:55:44.479Z
-Stopped at: Completed 11-02-PLAN.md: admin passes API routes
+Last session: 2026-03-16T07:00:11.071Z
+Stopped at: Completed 11-03-PLAN.md: passes list page
 Resume file: None
