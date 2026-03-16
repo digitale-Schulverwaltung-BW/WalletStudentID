@@ -1,0 +1,136 @@
+import type { FastifyInstance } from 'fastify';
+import { eq, and, ilike, or, asc, desc, count, sql } from 'drizzle-orm';
+import { passes } from '../../db/schema.js';
+import { voidPass } from '../../services/pass.service.js';
+import { buildAppleDownloadUrl } from '../../lib/link-tokens.js';
+
+export async function adminApiPassesRoutes(fastify: FastifyInstance): Promise<void> {
+  // Guard: tenant_admin only
+  fastify.addHook('onRequest', async (request, reply) => {
+    if (request.adminSession?.role !== 'tenant_admin') {
+      return reply.code(403).send({ error: { code: 'FORBIDDEN', message: 'Tenant admin required' } });
+    }
+  });
+
+  // GET /passes — paginated pass list scoped to tenant
+  fastify.get('/passes', async (request, reply) => {
+    const tenantId = request.adminSession!.tenant_id!;
+    const query = request.query as Record<string, string>;
+    const { q, status, sort = 'created_at', dir = 'desc', page = '1', limit = '25' } = query;
+
+    const pageNum = Number(page);
+    const limitNum = Number(limit);
+    const offset = (pageNum - 1) * limitNum;
+
+    // Build WHERE conditions
+    const conditions: unknown[] = [eq(passes.tenantId, tenantId)];
+
+    if (status) {
+      conditions.push(eq(passes.status, status as 'active' | 'voided' | 'expired'));
+    }
+
+    if (q) {
+      conditions.push(
+        or(
+          ilike(sql`${passes.studentData}->>'first_name'`, `%${q}%`),
+          ilike(sql`${passes.studentData}->>'last_name'`, `%${q}%`),
+          ilike(sql`${passes.studentData}->>'student_shortcode'`, `%${q}%`),
+        ),
+      );
+    }
+
+    const whereClause = and(...(conditions as Parameters<typeof and>));
+
+    // Determine sort column and direction
+    let sortCol: unknown;
+    if (sort === 'name') {
+      sortCol = sql`${passes.studentData}->>'last_name'`;
+    } else if (sort === 'valid_until') {
+      sortCol = sql`${passes.studentData}->>'valid_until'`;
+    } else if (sort === 'status') {
+      sortCol = passes.status;
+    } else {
+      sortCol = passes.createdAt;
+    }
+
+    const orderFn = dir === 'asc' ? asc : desc;
+    const orderExpr = orderFn(sortCol as Parameters<typeof asc>[0]);
+
+    // Run passes query and count query in parallel
+    const [rows, countRows] = await Promise.all([
+      fastify.db
+        .select()
+        .from(passes)
+        .where(whereClause)
+        .orderBy(orderExpr)
+        .limit(limitNum)
+        .offset(offset),
+      fastify.db
+        .select({ total: count() })
+        .from(passes)
+        .where(whereClause),
+    ]);
+
+    const total = Number((countRows as Array<{ total: number | string }>)[0]?.total ?? 0);
+
+    return reply.code(200).send({ passes: rows, total, page: pageNum, limit: limitNum });
+  });
+
+  // GET /passes/:id — single pass detail
+  fastify.get('/passes/:id', async (request, reply) => {
+    const tenantId = request.adminSession!.tenant_id!;
+    const { id } = request.params as { id: string };
+
+    const rows = await fastify.db
+      .select()
+      .from(passes)
+      .where(and(eq(passes.id, id), eq(passes.tenantId, tenantId)));
+
+    if (rows.length === 0) {
+      return reply.code(404).send({ error: { code: 'NOT_FOUND', message: 'Pass not found' } });
+    }
+
+    return reply.code(200).send({ pass: rows[0] });
+  });
+
+  // DELETE /passes/:id — void a pass
+  fastify.delete('/passes/:id', async (request, reply) => {
+    const tenantId = request.adminSession!.tenant_id!;
+    const { id } = request.params as { id: string };
+
+    await voidPass(fastify.db, id, tenantId);
+
+    return reply.code(204).send();
+  });
+
+  // POST /passes/:id/reissue-links — regenerate download links
+  fastify.post('/passes/:id/reissue-links', async (request, reply) => {
+    const tenantId = request.adminSession!.tenant_id!;
+    const { id } = request.params as { id: string };
+
+    const rows = await fastify.db
+      .select()
+      .from(passes)
+      .where(and(eq(passes.id, id), eq(passes.tenantId, tenantId)));
+
+    if (rows.length === 0) {
+      return reply.code(404).send({ error: { code: 'NOT_FOUND', message: 'Pass not found' } });
+    }
+
+    const pass = rows[0];
+
+    // Apple URL: HMAC-signed download link
+    let appleUrl: string | null = null;
+    if (pass.appleStatus === 'success') {
+      appleUrl = buildAppleDownloadUrl(pass.id, fastify.config.BASE_URL, fastify.config.LINK_SIGNING_SECRET);
+    }
+
+    // Google URL: constructed from googleObjectId (Google Wallet save link)
+    let googleUrl: string | null = null;
+    if (pass.googleStatus === 'success' && pass.googleObjectId) {
+      googleUrl = `https://pay.google.com/gp/v/save/${pass.googleObjectId}`;
+    }
+
+    return reply.code(200).send({ appleUrl, googleUrl });
+  });
+}
