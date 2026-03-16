@@ -20,7 +20,9 @@ function TenantLayout() {
           Logout
         </button>
       </nav>
-      <Outlet />
+      <main className="p-6">
+        <Outlet />
+      </main>
     </div>
   );
 }

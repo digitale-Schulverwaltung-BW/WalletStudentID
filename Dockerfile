@@ -15,6 +15,7 @@ RUN npm run build:all
 # Stage 3: production image (no dev deps, no source)
 FROM node:24-alpine AS prod
 WORKDIR /app
+ENV NODE_ENV=production
 COPY package*.json ./
 COPY admin/package.json ./admin/
 RUN npm ci --omit=dev
