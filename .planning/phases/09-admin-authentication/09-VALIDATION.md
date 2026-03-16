@@ -1,10 +1,11 @@
 ---
 phase: 9
 slug: admin-authentication
-status: draft
-nyquist_compliant: false
-wave_0_complete: false
+status: complete
+nyquist_compliant: true
+wave_0_complete: true
 created: 2026-03-13
+audited: 2026-03-16
 ---
 
 # Phase 9 — Validation Strategy
@@ -17,7 +18,7 @@ created: 2026-03-13
 
 | Property | Value |
 |----------|-------|
-| **Framework** | Vitest 4.x |
+| **Framework** | Vitest 4.0.18 |
 | **Config file** | vitest.config.ts (root workspace) |
 | **Quick run command** | `vitest run src/routes/admin-api` |
 | **Full suite command** | `vitest run` |
@@ -38,11 +39,11 @@ created: 2026-03-13
 
 | Task ID | Plan | Wave | Requirement | Test Type | Automated Command | File Exists | Status |
 |---------|------|------|-------------|-----------|-------------------|-------------|--------|
-| 9-W0-01 | 01 | 0 | AUTH-01, AUTH-02, AUTH-03 | unit | `vitest run src/routes/admin-api/auth.test.ts` | ❌ W0 | ⬜ pending |
-| 9-W0-02 | 01 | 0 | AUTH-04 | unit | `vitest run src/plugins/admin-session.test.ts` | ❌ W0 | ⬜ pending |
-| 9-01-01 | 01 | 1 | AUTH-01, AUTH-02, AUTH-03 | unit | `vitest run src/routes/admin-api/auth.test.ts` | ❌ W0 | ⬜ pending |
-| 9-01-02 | 01 | 1 | AUTH-04 | unit | `vitest run src/plugins/admin-session.test.ts` | ❌ W0 | ⬜ pending |
-| 9-02-01 | 02 | 2 | AUTH-05 | manual | n/a | manual-only | ⬜ pending |
+| 9-W0-01 | 01 | 0 | AUTH-01, AUTH-02, AUTH-03 | unit | `vitest run src/routes/admin-api/auth.test.ts` | ✅ | ✅ green |
+| 9-W0-02 | 01 | 0 | AUTH-04 | unit | `vitest run src/plugins/admin-session.test.ts` | ✅ | ✅ green |
+| 9-01-01 | 01 | 1 | AUTH-01, AUTH-02, AUTH-03 | unit | `vitest run src/routes/admin-api/auth.test.ts` | ✅ | ✅ green |
+| 9-01-02 | 01 | 1 | AUTH-04 | unit | `vitest run src/plugins/admin-session.test.ts` | ✅ | ✅ green |
+| 9-02-01 | 02 | 2 | AUTH-05 | manual | n/a | manual-only | ✅ manual-verified |
 
 *Status: ⬜ pending · ✅ green · ❌ red · ⚠️ flaky*
 
@@ -50,8 +51,8 @@ created: 2026-03-13
 
 ## Wave 0 Requirements
 
-- [ ] `src/routes/admin-api/auth.test.ts` — stubs for AUTH-01, AUTH-02, AUTH-03
-- [ ] `src/plugins/admin-session.test.ts` — stubs for AUTH-04 (onRequest hook excludes login, rejects missing/invalid JWT)
+- [x] `src/routes/admin-api/auth.test.ts` — stubs for AUTH-01, AUTH-02, AUTH-03
+- [x] `src/plugins/admin-session.test.ts` — stubs for AUTH-04 (onRequest hook excludes login, rejects missing/invalid JWT)
 
 *Pattern to follow: existing `src/routes/admin/device-logs.test.ts` (Fastify.inject + mock-db)*
 
@@ -67,11 +68,28 @@ created: 2026-03-13
 
 ## Validation Sign-Off
 
-- [ ] All tasks have `<automated>` verify or Wave 0 dependencies
-- [ ] Sampling continuity: no 3 consecutive tasks without automated verify
-- [ ] Wave 0 covers all MISSING references
-- [ ] No watch-mode flags
-- [ ] Feedback latency < 15s
-- [ ] `nyquist_compliant: true` set in frontmatter
+- [x] All tasks have `<automated>` verify or Wave 0 dependencies
+- [x] Sampling continuity: no 3 consecutive tasks without automated verify
+- [x] Wave 0 covers all MISSING references
+- [x] No watch-mode flags
+- [x] Feedback latency < 15s
+- [x] `nyquist_compliant: true` set in frontmatter
 
-**Approval:** pending
+**Approval:** complete
+
+---
+
+## Validation Audit 2026-03-16
+
+| Metric | Count |
+|--------|-------|
+| Gaps found | 0 |
+| Resolved | 0 |
+| Escalated | 0 |
+
+All 5 requirements (AUTH-01 through AUTH-05) have verification coverage:
+- AUTH-01: 1 automated test (platform admin login → 200 + platform_admin role JWT)
+- AUTH-02: 1 automated test (tenant admin login → 200 + tenant_admin role JWT)
+- AUTH-03: 1 automated test (response body never contains "key" field)
+- AUTH-04: 5 automated tests (missing token → 401, invalid token → 401, expired JWT → 401, login exclusion, valid JWT populates session)
+- AUTH-05: manual-only (TanStack Router beforeLoad guards in browser)
