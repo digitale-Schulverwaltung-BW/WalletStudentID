@@ -50,7 +50,7 @@ export const Route = createFileRoute('/_tenant/passes/')({
     page:   typeof search.page   === 'number' ? search.page   : 1,
     sort:   typeof search.sort   === 'string' ? search.sort   : 'created_at',
     dir:    search.dir === 'asc' ? 'asc' as const : 'desc' as const,
-    status: typeof search.status === 'string' ? search.status : '',
+    status: typeof search.status === 'string' ? search.status : 'active',
     q:      typeof search.q      === 'string' ? search.q      : '',
   }),
   component: PassesPage,
@@ -73,9 +73,18 @@ const SORTABLE_COLUMNS: { key: string; label: string }[] = [
   { key: 'status',     label: 'Status'     },
   { key: 'created_at', label: 'Created'    },
   { key: 'valid_until',label: 'Valid Until' },
+  { key: 'platforms',  label: 'Platforms'  },
 ];
 
 const SORTABLE_KEYS = new Set(['name', 'status', 'created_at', 'valid_until']);
+
+function platformDotClass(status: 'success' | 'failed' | 'pending'): string {
+  switch (status) {
+    case 'success': return 'bg-green-500';
+    case 'failed':  return 'bg-red-500';
+    case 'pending': return 'bg-gray-300';
+  }
+}
 
 function statusBadgeProps(status: PassRow['status']): { label: string; variant: 'green' | 'yellow' | 'red' | 'neutral' } {
   switch (status) {
@@ -268,6 +277,12 @@ function PassesPage() {
                     </td>
                     <td className="py-3 text-muted-foreground">
                       {formatDate(validUntil)}
+                    </td>
+                    <td className="py-3">
+                      <span className="inline-flex items-center gap-1.5">
+                        <span title={`Apple: ${pass.appleStatus}`} className={`inline-block w-2 h-2 rounded-full ${platformDotClass(pass.appleStatus)}`} />
+                        <span title={`Google: ${pass.googleStatus}`} className={`inline-block w-2 h-2 rounded-full ${platformDotClass(pass.googleStatus)}`} />
+                      </span>
                     </td>
                   </tr>
                 );
