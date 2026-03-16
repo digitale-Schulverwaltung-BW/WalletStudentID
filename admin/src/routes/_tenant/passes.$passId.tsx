@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogHeader,
   DialogFooter,
   DialogTitle,
@@ -229,6 +230,7 @@ function PassDetailPage() {
         <DialogContent>
           <DialogHeader>
             <DialogTitle>Reissue Links</DialogTitle>
+            <DialogDescription>Copy the download links for Apple Wallet and Google Wallet.</DialogDescription>
           </DialogHeader>
           <div className="grid gap-4 py-2">
             {/* Apple Wallet */}
