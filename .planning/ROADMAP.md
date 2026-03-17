@@ -97,10 +97,11 @@ Plans:
   2. Modified fields are visually highlighted before saving, distinguishing changed values from unchanged ones
   3. A "Save + Push" button opens a confirmation dialog explaining that the update will be sent to the student's device
   4. After confirming, the pass data is saved to the database and a push notification is sent; the UI conveys that device update may take ~30 seconds (not instant delivery confirmation)
-**Plans**: TBD
+**Plans**: 2 plans
 
 Plans:
-- [ ] 14-01: TBD
+- [ ] 14-01-PLAN.md — TDD: PATCH /admin/api/passes/:id backend endpoint (thin wrapper over updatePass)
+- [ ] 14-02-PLAN.md — Frontend: full pass detail page rework with editable fields, 60/40 layout, live preview, Save + Push
 
 ### Phase 15: Form-Based Theme Editor
 **Goal**: Tenant admins can edit a theme's field positions, colors, and image URLs through a form UI — with live preview — without touching JSON
