@@ -1,4 +1,4 @@
-import { createFileRoute, redirect, Outlet, useNavigate } from '@tanstack/react-router';
+import { createFileRoute, redirect, Outlet, useNavigate, Link } from '@tanstack/react-router';
 import { getToken, parseToken, clearToken } from '../lib/auth';
 
 function TenantLayout() {
@@ -12,7 +12,23 @@ function TenantLayout() {
   return (
     <div>
       <nav className="flex items-center justify-between p-4 border-b">
-        <span className="font-semibold">Admin — Tenant</span>
+        <div className="flex items-center gap-6">
+          <span className="font-semibold text-sm">Admin</span>
+          <div className="flex items-center gap-4 text-sm">
+            <Link
+              to="/passes"
+              className="text-muted-foreground hover:text-foreground transition-colors [&.active]:text-foreground [&.active]:font-medium"
+            >
+              Passes
+            </Link>
+            <Link
+              to="/themes"
+              className="text-muted-foreground hover:text-foreground transition-colors [&.active]:text-foreground [&.active]:font-medium"
+            >
+              Themes
+            </Link>
+          </div>
+        </div>
         <button
           onClick={handleLogout}
           className="text-sm text-muted-foreground hover:text-foreground"
