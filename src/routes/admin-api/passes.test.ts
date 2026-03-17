@@ -3,7 +3,7 @@ import Fastify from 'fastify';
 import fp from 'fastify-plugin';
 import { errorHandlerPlugin } from '../../plugins/error-handler.js';
 import { adminApiPassesRoutes } from './passes.js';
-import { voidPass } from '../../services/pass.service.js';
+import { voidPass, updatePass } from '../../services/pass.service.js';
 import { buildAppleDownloadUrl } from '../../lib/link-tokens.js';
 
 // ---------------------------------------------------------------------------
@@ -18,6 +18,7 @@ import { buildAppleDownloadUrl } from '../../lib/link-tokens.js';
 vi.mock('../../services/pass.service.js', () => ({
   voidPass: vi.fn(),
   buildGoogleSaveUrl: vi.fn(() => Promise.resolve('https://pay.google.com/gp/v/save/fake-jwt-token')),
+  updatePass: vi.fn(),
 }));
 
 vi.mock('../../lib/link-tokens.js', () => ({
@@ -426,6 +427,92 @@ describe('POST /admin/api/passes/:id/reissue-links', () => {
     const res = await app.inject({
       method: 'POST',
       url: '/admin/api/passes/pass-uuid-1/reissue-links',
+    });
+
+    expect(res.statusCode).toBe(403);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// PEDIT-02: PATCH /admin/api/passes/:id — update pass student fields
+// ---------------------------------------------------------------------------
+
+const MOCK_STUDENT_BODY = {
+  student: {
+    first_name: 'Alice',
+    last_name: 'Jones',
+    student_shortcode: 'AJONES',
+    birthdate: '2000-01-01',
+    valid_from: '2024-01-01',
+    valid_until: '2026-01-01',
+    school_name: 'Test University',
+    school_url: 'https://test.edu',
+    verification_url: 'https://test.edu/verify',
+  },
+};
+
+const MOCK_PASS_RESPONSE = {
+  id: 'pass-uuid-1',
+  external_id: 'ext-1',
+  apple_pass_url: 'https://api.example.com/v1/passes/pass-uuid-1/apple.pkpass?token=fake',
+  google_save_url: null,
+  expires_at: '2024-12-31T00:00:00.000Z',
+  status: 'active',
+};
+
+describe('PATCH /admin/api/passes/:id', () => {
+  it('PEDIT-02: returns 200 with updated pass for tenant_admin', async () => {
+    vi.mocked(updatePass).mockResolvedValue(MOCK_PASS_RESPONSE as never);
+
+    const build = buildApp('tenant_admin', 'tenant-uuid');
+    const app = await build();
+
+    const res = await app.inject({
+      method: 'PATCH',
+      url: '/admin/api/passes/pass-uuid-1',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(MOCK_STUDENT_BODY),
+    });
+
+    expect(res.statusCode).toBe(200);
+    const body = JSON.parse(res.body) as { pass: typeof MOCK_PASS_RESPONSE };
+    expect(body.pass.id).toBe('pass-uuid-1');
+    expect(vi.mocked(updatePass)).toHaveBeenCalledOnce();
+    expect(vi.mocked(updatePass)).toHaveBeenCalledWith(
+      expect.anything(),
+      'pass-uuid-1',
+      'tenant-uuid',
+      expect.anything(),
+      MOCK_STUDENT_BODY.student,
+    );
+  });
+
+  it('PEDIT-02: returns 404 when updatePass throws NotFoundError', async () => {
+    const { NotFoundError } = await import('../../lib/errors.js');
+    vi.mocked(updatePass).mockRejectedValue(new NotFoundError('PASS_NOT_FOUND', 'Pass not found'));
+
+    const build = buildApp('tenant_admin', 'tenant-uuid');
+    const app = await build();
+
+    const res = await app.inject({
+      method: 'PATCH',
+      url: '/admin/api/passes/pass-uuid-1',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(MOCK_STUDENT_BODY),
+    });
+
+    expect(res.statusCode).toBe(404);
+  });
+
+  it('returns 403 for platform_admin role', async () => {
+    const build = buildApp('platform_admin');
+    const app = await build();
+
+    const res = await app.inject({
+      method: 'PATCH',
+      url: '/admin/api/passes/pass-uuid-1',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(MOCK_STUDENT_BODY),
     });
 
     expect(res.statusCode).toBe(403);
