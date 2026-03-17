@@ -17,7 +17,7 @@ Requirements for v2.0 "Get Visual" milestone. Each maps to roadmap phases.
 ### JSON Theme Editor
 
 - [ ] **JSEDIT-01**: CodeMirror 6 JSON editor with syntax highlighting and lint errors, side-by-side with live pass preview
-- [ ] **JSEDIT-02**: Save with unsaved-changes indicator (dot badge), discard to revert, and navigation guard (useBlocker)
+- [x] **JSEDIT-02**: Save with unsaved-changes indicator (dot badge), discard to revert, and navigation guard (useBlocker)
 
 ### Form Theme Editor
 
@@ -65,7 +65,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | PREV-03 | Phase 12 | Complete |
 | PREV-04 | Phase 12 | Complete |
 | JSEDIT-01 | Phase 13 | Pending |
-| JSEDIT-02 | Phase 13 | Pending |
+| JSEDIT-02 | Phase 13 | Complete |
 | FRMEDIT-01 | Phase 15 | Pending |
 | FRMEDIT-02 | Phase 15 | Pending |
 | PEDIT-01 | Phase 14 | Pending |
