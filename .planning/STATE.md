@@ -3,13 +3,13 @@ gsd_state_version: 1.0
 milestone: v2.0
 milestone_name: Get Visual
 status: planning
-last_updated: "2026-03-17T11:01:20.736Z"
+last_updated: "2026-03-17T11:06:58.720Z"
 last_activity: 2026-03-17 — Roadmap created; 4 phases (12-15), 11 requirements mapped
 progress:
   total_phases: 4
-  completed_phases: 1
+  completed_phases: 2
   total_plans: 5
-  completed_plans: 4
+  completed_plans: 5
   percent: 0
 ---
 
@@ -49,6 +49,7 @@ Progress: [░░░░░░░░░░] 0%
 | Phase 12 P02 | 2min | 2 tasks | 5 files |
 | Phase 13-json-theme-editor P01 | 2min | 2 tasks | 3 files |
 | Phase 13-json-theme-editor P02 | 2min | 2 tasks | 4 files |
+| Phase 13-json-theme-editor P03 | 3min | 3 tasks | 5 files |
 
 ### Decisions
 
@@ -68,6 +69,8 @@ Key architectural decisions for v2.0:
 - [Phase 12]: Face state resets to front on tab change — prevents stale Apple back-face state when switching to Google tab
 - [Phase 13-json-theme-editor]: No try/catch in route handlers — NotFoundError propagates to errorHandlerPlugin (mirrors passes.ts pattern)
 - [Phase 13-json-theme-editor]: window.confirm used for delete guard in themes list — full Dialog deferred until Plan 03 pattern established
+- [Phase 13-json-theme-editor]: PassPreviewWidget prop is config not theme — plan had wrong prop name; auto-fixed during TypeScript build
+- [Phase 13-json-theme-editor]: CodeMirror editor mounts with empty useEffect deps (seed-once pattern) to prevent re-mount when query data arrives
 
 ### Pending Todos
 
