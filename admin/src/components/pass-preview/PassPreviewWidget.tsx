@@ -1,0 +1,68 @@
+import { useState } from 'react';
+import type { ThemeConfig, StudentFieldName } from '@/lib/preview/types';
+import { renderApplePreview } from '@/lib/preview/apple.renderer';
+import { renderGooglePreview } from '@/lib/preview/google.renderer';
+import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
+import { ApplePassCard } from './ApplePassCard';
+import { AppleBackCard } from './AppleBackCard';
+import { GooglePassCard } from './GooglePassCard';
+
+interface PassPreviewWidgetProps {
+  config: ThemeConfig;
+  studentData?: Partial<Record<StudentFieldName, string>>;
+}
+
+export function PassPreviewWidget({ config, studentData }: PassPreviewWidgetProps) {
+  const [face, setFace] = useState<'front' | 'back'>('front');
+
+  // Call renderers synchronously in render body — pure functions, no side effects
+  const applePreview = renderApplePreview(config, studentData);
+  const googlePreview = renderGooglePreview(config, studentData);
+
+  const hasBackFields = (applePreview.generic.backFields?.length ?? 0) > 0;
+
+  function handleTabChange(value: string) {
+    // Reset face to front when switching platforms to avoid stale Apple back-face state
+    if (value === 'google') {
+      setFace('front');
+    }
+  }
+
+  return (
+    <div className="flex flex-col items-center gap-4 p-6 bg-neutral-800 rounded-xl min-h-[500px]">
+      <Tabs
+        defaultValue="apple"
+        className="w-full flex flex-col items-center gap-4"
+        onValueChange={handleTabChange}
+      >
+        <TabsList>
+          <TabsTrigger value="apple">Apple Wallet</TabsTrigger>
+          <TabsTrigger value="google">Google Wallet</TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="apple">
+          {face === 'front' ? (
+            <ApplePassCard
+              preview={applePreview}
+              images={config.images}
+              onFlipToBack={() => setFace('back')}
+              hasBackFields={hasBackFields}
+            />
+          ) : (
+            <AppleBackCard
+              fields={applePreview.generic.backFields ?? []}
+              onFlipToFront={() => setFace('front')}
+            />
+          )}
+        </TabsContent>
+
+        <TabsContent value="google">
+          <GooglePassCard
+            preview={googlePreview}
+            images={config.images}
+          />
+        </TabsContent>
+      </Tabs>
+    </div>
+  );
+}
