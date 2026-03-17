@@ -65,10 +65,11 @@ Full phase details: .planning/milestones/v1.5-ROADMAP.md
   3. A tab toggle switches between the Apple and Google previews without page navigation
   4. An Apple front/back toggle flips the Apple card to show the back fields list and back to the front face
   5. The widget accepts ThemeConfig as props with no API calls — it renders correctly when given hardcoded test data
-**Plans**: TBD
+**Plans**: 2 plans
 
 Plans:
-- [ ] 12-01: TBD
+- [ ] 12-01-PLAN.md — Port renderers to admin frontend with Vitest test infrastructure and studentData override
+- [ ] 12-02-PLAN.md — Build Apple/Google card components and PassPreviewWidget with tabs and face toggle
 
 ### Phase 13: JSON Theme Editor
 **Goal**: Tenant admins can edit a theme's JSON config in a code editor with live preview alongside, save changes, and discard to revert — with the backend admin API routes to persist saves
@@ -128,7 +129,7 @@ Plans:
 | 9. Admin Authentication | v1.5 | 3/3 | Complete | 2026-03-13 |
 | 10. Platform Admin Features | v1.5 | 8/8 | Complete | 2026-03-15 |
 | 11. Tenant Admin Features | v1.5 | 4/4 | Complete | 2026-03-16 |
-| 12. Preview Widget Foundation | v2.0 | 0/? | Not started | - |
+| 12. Preview Widget Foundation | v2.0 | 0/2 | Not started | - |
 | 13. JSON Theme Editor | v2.0 | 0/? | Not started | - |
 | 14. Pass Field Editor + Push | v2.0 | 0/? | Not started | - |
 | 15. Form-Based Theme Editor | v2.0 | 0/? | Not started | - |
