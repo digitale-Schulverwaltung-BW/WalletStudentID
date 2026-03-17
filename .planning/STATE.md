@@ -3,13 +3,13 @@ gsd_state_version: 1.0
 milestone: v2.0
 milestone_name: Get Visual
 status: planning
-last_updated: "2026-03-17T09:23:49.887Z"
+last_updated: "2026-03-17T09:28:26.172Z"
 last_activity: 2026-03-17 — Roadmap created; 4 phases (12-15), 11 requirements mapped
 progress:
   total_phases: 4
-  completed_phases: 0
+  completed_phases: 1
   total_plans: 2
-  completed_plans: 1
+  completed_plans: 2
   percent: 0
 ---
 
@@ -46,6 +46,7 @@ Progress: [░░░░░░░░░░] 0%
 
 ## Accumulated Context
 | Phase 12-preview-widget-foundation P01 | 4 | 2 tasks | 7 files |
+| Phase 12 P02 | 2min | 2 tasks | 5 files |
 
 ### Decisions
 
@@ -60,6 +61,9 @@ Key architectural decisions for v2.0:
 - [Phase 12-01]: Drop .js import extensions in admin/src/lib/preview/ — Vite bundler moduleResolution does not require them and they cause ERR_MODULE_NOT_FOUND
 - [Phase 12-01]: studentData override via spread { ...PLACEHOLDER, ...studentData } — absent fields automatically inherit placeholder values
 - [Phase 12-01]: vitest environment: node — preview renderers are pure functions with no DOM dependency
+- [Phase 12]: All dynamic theme colors use inline style={} — Tailwind v4 cannot generate runtime dynamic utility classes
+- [Phase 12]: Renderers called synchronously in render body — pure functions with no side effects; no useEffect or useMemo needed
+- [Phase 12]: Face state resets to front on tab change — prevents stale Apple back-face state when switching to Google tab
 
 ### Pending Todos
 

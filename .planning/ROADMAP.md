@@ -48,7 +48,7 @@ Full phase details: .planning/milestones/v1.5-ROADMAP.md
 
 **Milestone Goal:** Add live pass preview and visual theme/pass editing to the tenant admin UI — replacing JSON-only workflows with interactive editors.
 
-- [ ] **Phase 12: Preview Widget Foundation** - Pure React/CSS pass card mockups for Apple and Google, tabbed with front/back toggle
+- [x] **Phase 12: Preview Widget Foundation** - Pure React/CSS pass card mockups for Apple and Google, tabbed with front/back toggle (completed 2026-03-17)
 - [ ] **Phase 13: JSON Theme Editor** - CodeMirror 6 JSON editor side-by-side with live preview, plus admin theme API routes backend
 - [ ] **Phase 14: Pass Field Editor + Push** - Editable student fields on pass detail page with live preview and push-to-device
 - [ ] **Phase 15: Form-Based Theme Editor** - Dropdown/input form editor for themes with live preview; no JSON required
@@ -129,7 +129,7 @@ Plans:
 | 9. Admin Authentication | v1.5 | 3/3 | Complete | 2026-03-13 |
 | 10. Platform Admin Features | v1.5 | 8/8 | Complete | 2026-03-15 |
 | 11. Tenant Admin Features | v1.5 | 4/4 | Complete | 2026-03-16 |
-| 12. Preview Widget Foundation | 1/2 | In Progress|  | - |
+| 12. Preview Widget Foundation | 2/2 | Complete   | 2026-03-17 | - |
 | 13. JSON Theme Editor | v2.0 | 0/? | Not started | - |
 | 14. Pass Field Editor + Push | v2.0 | 0/? | Not started | - |
 | 15. Form-Based Theme Editor | v2.0 | 0/? | Not started | - |
