@@ -3,13 +3,13 @@ gsd_state_version: 1.0
 milestone: v2.0
 milestone_name: Get Visual
 status: planning
-last_updated: "2026-03-17T10:58:25.380Z"
+last_updated: "2026-03-17T11:01:20.736Z"
 last_activity: 2026-03-17 — Roadmap created; 4 phases (12-15), 11 requirements mapped
 progress:
   total_phases: 4
   completed_phases: 1
   total_plans: 5
-  completed_plans: 3
+  completed_plans: 4
   percent: 0
 ---
 
@@ -48,6 +48,7 @@ Progress: [░░░░░░░░░░] 0%
 | Phase 12-preview-widget-foundation P01 | 4 | 2 tasks | 7 files |
 | Phase 12 P02 | 2min | 2 tasks | 5 files |
 | Phase 13-json-theme-editor P01 | 2min | 2 tasks | 3 files |
+| Phase 13-json-theme-editor P02 | 2min | 2 tasks | 4 files |
 
 ### Decisions
 
@@ -66,6 +67,7 @@ Key architectural decisions for v2.0:
 - [Phase 12]: Renderers called synchronously in render body — pure functions with no side effects; no useEffect or useMemo needed
 - [Phase 12]: Face state resets to front on tab change — prevents stale Apple back-face state when switching to Google tab
 - [Phase 13-json-theme-editor]: No try/catch in route handlers — NotFoundError propagates to errorHandlerPlugin (mirrors passes.ts pattern)
+- [Phase 13-json-theme-editor]: window.confirm used for delete guard in themes list — full Dialog deferred until Plan 03 pattern established
 
 ### Pending Todos
 

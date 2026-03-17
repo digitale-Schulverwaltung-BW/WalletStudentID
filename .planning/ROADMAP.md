@@ -132,6 +132,6 @@ Plans:
 | 10. Platform Admin Features | v1.5 | 8/8 | Complete | 2026-03-15 |
 | 11. Tenant Admin Features | v1.5 | 4/4 | Complete | 2026-03-16 |
 | 12. Preview Widget Foundation | 2/2 | Complete    | 2026-03-17 | - |
-| 13. JSON Theme Editor | 1/3 | In Progress|  | - |
+| 13. JSON Theme Editor | 2/3 | In Progress|  | - |
 | 14. Pass Field Editor + Push | v2.0 | 0/? | Not started | - |
 | 15. Form-Based Theme Editor | v2.0 | 0/? | Not started | - |
