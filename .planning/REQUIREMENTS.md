@@ -60,23 +60,23 @@ Which phases cover which requirements. Updated during roadmap creation.
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| PREV-01 | — | Pending |
-| PREV-02 | — | Pending |
-| PREV-03 | — | Pending |
-| PREV-04 | — | Pending |
-| JSEDIT-01 | — | Pending |
-| JSEDIT-02 | — | Pending |
-| FRMEDIT-01 | — | Pending |
-| FRMEDIT-02 | — | Pending |
-| PEDIT-01 | — | Pending |
-| PEDIT-02 | — | Pending |
-| PEDIT-03 | — | Pending |
+| PREV-01 | Phase 12 | Pending |
+| PREV-02 | Phase 12 | Pending |
+| PREV-03 | Phase 12 | Pending |
+| PREV-04 | Phase 12 | Pending |
+| JSEDIT-01 | Phase 13 | Pending |
+| JSEDIT-02 | Phase 13 | Pending |
+| FRMEDIT-01 | Phase 15 | Pending |
+| FRMEDIT-02 | Phase 15 | Pending |
+| PEDIT-01 | Phase 14 | Pending |
+| PEDIT-02 | Phase 14 | Pending |
+| PEDIT-03 | Phase 14 | Pending |
 
 **Coverage:**
 - v2.0 requirements: 11 total
-- Mapped to phases: 0
-- Unmapped: 11 ⚠️
+- Mapped to phases: 11
+- Unmapped: 0 ✓
 
 ---
 *Requirements defined: 2026-03-16*
-*Last updated: 2026-03-16 after initial definition*
+*Last updated: 2026-03-17 after roadmap creation (v2.0 phases 12-15 assigned)*

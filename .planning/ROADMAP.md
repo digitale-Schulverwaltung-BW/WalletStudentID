@@ -5,6 +5,7 @@
 - ✅ **v1.0 MVP** — Phases 1-5 (shipped 2026-03-07)
 - ✅ **v1.1 Bulk Operations + Cert Alerting** — Phases 6-7 (shipped 2026-03-11)
 - ✅ **v1.5 Admin Web UI** — Phases 8-11 (shipped 2026-03-16)
+- 🚧 **v2.0 Get Visual** — Phases 12-15 (in progress)
 
 ## Phases
 
@@ -43,6 +44,75 @@ Full phase details: .planning/milestones/v1.5-ROADMAP.md
 
 </details>
 
+### 🚧 v2.0 Get Visual (In Progress)
+
+**Milestone Goal:** Add live pass preview and visual theme/pass editing to the tenant admin UI — replacing JSON-only workflows with interactive editors.
+
+- [ ] **Phase 12: Preview Widget Foundation** - Pure React/CSS pass card mockups for Apple and Google, tabbed with front/back toggle
+- [ ] **Phase 13: JSON Theme Editor** - CodeMirror 6 JSON editor side-by-side with live preview, plus admin theme API routes backend
+- [ ] **Phase 14: Pass Field Editor + Push** - Editable student fields on pass detail page with live preview and push-to-device
+- [ ] **Phase 15: Form-Based Theme Editor** - Dropdown/input form editor for themes with live preview; no JSON required
+
+## Phase Details
+
+### Phase 12: Preview Widget Foundation
+**Goal**: Tenant admins can see a live mockup of both Apple and Google pass cards, switching between platforms and Apple front/back faces
+**Depends on**: Phase 11 (v1.5 admin UI foundation)
+**Requirements**: PREV-01, PREV-02, PREV-03, PREV-04
+**Success Criteria** (what must be TRUE):
+  1. An Apple pass card mockup renders with correct aspect ratio, header/primary/secondary/auxiliary field zones, a QR code placeholder, and colors drawn from the current ThemeConfig
+  2. A Google Wallet card mockup renders with a header strip, hero image band, and textModulesData rows
+  3. A tab toggle switches between the Apple and Google previews without page navigation
+  4. An Apple front/back toggle flips the Apple card to show the back fields list and back to the front face
+  5. The widget accepts ThemeConfig as props with no API calls — it renders correctly when given hardcoded test data
+**Plans**: TBD
+
+Plans:
+- [ ] 12-01: TBD
+
+### Phase 13: JSON Theme Editor
+**Goal**: Tenant admins can edit a theme's JSON config in a code editor with live preview alongside, save changes, and discard to revert — with the backend admin API routes to persist saves
+**Depends on**: Phase 12
+**Requirements**: JSEDIT-01, JSEDIT-02
+**Success Criteria** (what must be TRUE):
+  1. A CodeMirror 6 editor shows the current theme JSON with syntax highlighting and inline lint error markers for invalid JSON
+  2. The pass preview updates in real time as the admin types valid JSON (parse errors keep the last valid preview with a non-blocking "Fix JSON errors to update preview" message)
+  3. A dot badge appears on the Save button when the editor content differs from the last saved state
+  4. Clicking Discard reverts the editor to the last saved theme JSON
+  5. Navigating away with unsaved changes triggers a confirmation guard (useBlocker) before leaving the page
+**Plans**: TBD
+
+Plans:
+- [ ] 13-01: TBD
+
+### Phase 14: Pass Field Editor + Push
+**Goal**: Tenant admins can edit student data fields directly on the pass detail page, see a live preview of how the pass will look, and push the update to the student's installed pass
+**Depends on**: Phase 12
+**Requirements**: PEDIT-01, PEDIT-02, PEDIT-03
+**Success Criteria** (what must be TRUE):
+  1. All student data fields on the pass detail page are editable inline, pre-populated with current pass values
+  2. Modified fields are visually highlighted before saving, distinguishing changed values from unchanged ones
+  3. A "Save + Push" button opens a confirmation dialog explaining that the update will be sent to the student's device
+  4. After confirming, the pass data is saved to the database and a push notification is sent; the UI conveys that device update may take ~30 seconds (not instant delivery confirmation)
+**Plans**: TBD
+
+Plans:
+- [ ] 14-01: TBD
+
+### Phase 15: Form-Based Theme Editor
+**Goal**: Tenant admins can edit a theme's field positions, colors, and image URLs through a form UI — with live preview — without touching JSON
+**Depends on**: Phase 13
+**Requirements**: FRMEDIT-01, FRMEDIT-02
+**Success Criteria** (what must be TRUE):
+  1. Dropdowns allow assigning student data fields to canonical pass positions (header, primary, secondary, auxiliary, back), with per-position count limits shown inline
+  2. Color picker inputs (background, foreground, label) accept hex values and update the live pass preview immediately
+  3. Image URL inputs (logo, icon, hero) show an inline error fallback when the URL cannot be loaded
+  4. Saving from the form sends the complete ThemeConfig (deep merge with existing data) — editing only colors leaves positions and overrides intact
+**Plans**: TBD
+
+Plans:
+- [ ] 15-01: TBD
+
 ## Progress
 
 | Phase | Milestone | Plans Complete | Status | Completed |
@@ -58,3 +128,7 @@ Full phase details: .planning/milestones/v1.5-ROADMAP.md
 | 9. Admin Authentication | v1.5 | 3/3 | Complete | 2026-03-13 |
 | 10. Platform Admin Features | v1.5 | 8/8 | Complete | 2026-03-15 |
 | 11. Tenant Admin Features | v1.5 | 4/4 | Complete | 2026-03-16 |
+| 12. Preview Widget Foundation | v2.0 | 0/? | Not started | - |
+| 13. JSON Theme Editor | v2.0 | 0/? | Not started | - |
+| 14. Pass Field Editor + Push | v2.0 | 0/? | Not started | - |
+| 15. Form-Based Theme Editor | v2.0 | 0/? | Not started | - |

@@ -2,12 +2,12 @@
 gsd_state_version: 1.0
 milestone: v2.0
 milestone_name: Get Visual
-status: defining_requirements
+status: ready_to_plan
 stopped_at: null
-last_updated: "2026-03-16"
-last_activity: 2026-03-16 — Milestone v2.0 started
+last_updated: "2026-03-17"
+last_activity: 2026-03-17 — Roadmap created for v2.0 (Phases 12-15)
 progress:
-  total_phases: 0
+  total_phases: 4
   completed_phases: 0
   total_plans: 0
   completed_plans: 0
@@ -21,14 +21,29 @@ progress:
 See: .planning/PROJECT.md (updated 2026-03-16)
 
 **Core value:** When a school management system creates a pass, the student receives working download links for both Apple and Google wallets.
-**Current focus:** Defining requirements for v2.0 Get Visual
+**Current focus:** Phase 12 — Preview Widget Foundation
 
 ## Current Position
 
-Phase: Not started (defining requirements)
-Plan: —
-Status: Defining requirements
-Last activity: 2026-03-16 — Milestone v2.0 started
+Phase: 12 of 15 (Preview Widget Foundation)
+Plan: — (not yet planned)
+Status: Ready to plan
+Last activity: 2026-03-17 — Roadmap created; 4 phases (12-15), 11 requirements mapped
+
+Progress: [░░░░░░░░░░] 0%
+
+## Performance Metrics
+
+**Velocity:**
+- Total plans completed: 0 (v2.0)
+- Average duration: —
+- Total execution time: —
+
+**By Phase:**
+
+| Phase | Plans | Total | Avg/Plan |
+|-------|-------|-------|----------|
+| - | - | - | - |
 
 ## Accumulated Context
 
@@ -36,10 +51,18 @@ Last activity: 2026-03-16 — Milestone v2.0 started
 
 All milestone decisions captured in PROJECT.md Key Decisions table.
 
+Key architectural decisions for v2.0:
+- Preview widget is pure client-side (no server round-trips); renderer functions duplicated into admin/src/lib/preview/
+- CodeMirror 6 chosen over Monaco (React 19 compatible; 10x smaller bundle)
+- Admin theme API routes at /admin/api/themes use session JWT (not tenantAuth); thin layer over existing theme.service.ts
+- Phase 13 admin backend routes merged into JSON Theme Editor phase (no standalone backend phase — no orphaned phase)
+- Phase 14 (Pass Field Editor) depends only on Phase 12; can be planned/executed in parallel with Phase 13 if needed
+
 ### Pending Todos
 
 None.
 
 ### Blockers/Concerns
 
-None.
+- [Phase 15] react-hook-form useFieldArray behavior with position-constrained repeaters needs verification during Phase 15 planning
+- [Phase 13] Confirm routeTree.gen.ts commit status before adding new routes (CI build order: vite build before tsc -b)
