@@ -26,9 +26,9 @@ Requirements for v2.0 "Get Visual" milestone. Each maps to roadmap phases.
 
 ### Pass Field Editor
 
-- [ ] **PEDIT-01**: Editable student data fields on pass detail page with live pass preview alongside
+- [x] **PEDIT-01**: Editable student data fields on pass detail page with live pass preview alongside
 - [x] **PEDIT-02**: Save + Push button with confirmation dialog — PATCH pass data, triggers APNs push + Google Wallet update
-- [ ] **PEDIT-03**: Field-level change indicators highlighting modified fields before saving
+- [x] **PEDIT-03**: Field-level change indicators highlighting modified fields before saving
 
 ## v2.1+ Requirements
 
@@ -68,9 +68,9 @@ Which phases cover which requirements. Updated during roadmap creation.
 | JSEDIT-02 | Phase 13 | Complete |
 | FRMEDIT-01 | Phase 15 | Pending |
 | FRMEDIT-02 | Phase 15 | Pending |
-| PEDIT-01 | Phase 14 | Pending |
+| PEDIT-01 | Phase 14 | Complete |
 | PEDIT-02 | Phase 14 | Complete |
-| PEDIT-03 | Phase 14 | Pending |
+| PEDIT-03 | Phase 14 | Complete |
 
 **Coverage:**
 - v2.0 requirements: 11 total

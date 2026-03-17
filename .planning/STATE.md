@@ -3,13 +3,13 @@ gsd_state_version: 1.0
 milestone: v2.0
 milestone_name: Get Visual
 status: planning
-last_updated: "2026-03-17T14:18:22.132Z"
+last_updated: "2026-03-17T14:22:22.922Z"
 last_activity: 2026-03-17 — Roadmap created; 4 phases (12-15), 11 requirements mapped
 progress:
   total_phases: 4
-  completed_phases: 2
+  completed_phases: 3
   total_plans: 7
-  completed_plans: 6
+  completed_plans: 7
   percent: 0
 ---
 
@@ -51,6 +51,7 @@ Progress: [░░░░░░░░░░] 0%
 | Phase 13-json-theme-editor P02 | 2min | 2 tasks | 4 files |
 | Phase 13-json-theme-editor P03 | 3min | 3 tasks | 5 files |
 | Phase 14-pass-field-editor-push P01 | 2min | 1 tasks | 2 files |
+| Phase 14-pass-field-editor-push P02 | 5min | 1 tasks | 1 files |
 
 ### Decisions
 
@@ -74,6 +75,9 @@ Key architectural decisions for v2.0:
 - [Phase 13-json-theme-editor]: CodeMirror editor mounts with empty useEffect deps (seed-once pattern) to prevent re-mount when query data arrives
 - [Phase 14-pass-field-editor-push]: No try/catch in PATCH route — NotFoundError propagates to errorHandlerPlugin (mirrors DELETE pattern)
 - [Phase 14-pass-field-editor-push]: body.student cast as CreatePassInput['student'] is intentional — extra/missing keys safe at runtime
+- [Phase 14-pass-field-editor-push]: Seed-once form pattern: useEffect with Object.keys(formValues).length === 0 guard prevents re-seed on re-render
+- [Phase 14-pass-field-editor-push]: isDirty computed inline via Object.keys(formValues).some() — avoids extra useState and useEffect
+- [Phase 14-pass-field-editor-push]: Static Tailwind ring classes for dirty indicator — Tailwind v4 cannot generate dynamic utility classes at runtime
 
 ### Pending Todos
 
