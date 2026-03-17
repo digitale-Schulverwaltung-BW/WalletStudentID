@@ -9,8 +9,8 @@ Requirements for v2.0 "Get Visual" milestone. Each maps to roadmap phases.
 
 ### Preview Widget
 
-- [ ] **PREV-01**: Live Apple pass card mockup with correct aspect ratio, header/primary/secondary/auxiliary/back zones, QR placeholder, and colors from ThemeConfig
-- [ ] **PREV-02**: Live Google Wallet card mockup with header strip, hero image band, and textModulesData rows
+- [x] **PREV-01**: Live Apple pass card mockup with correct aspect ratio, header/primary/secondary/auxiliary/back zones, QR placeholder, and colors from ThemeConfig
+- [x] **PREV-02**: Live Google Wallet card mockup with header strip, hero image band, and textModulesData rows
 - [ ] **PREV-03**: Tabbed Apple/Google toggle to switch between platform previews
 - [ ] **PREV-04**: Apple front/back toggle to flip between front face and back fields
 
@@ -60,8 +60,8 @@ Which phases cover which requirements. Updated during roadmap creation.
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| PREV-01 | Phase 12 | Pending |
-| PREV-02 | Phase 12 | Pending |
+| PREV-01 | Phase 12 | Complete |
+| PREV-02 | Phase 12 | Complete |
 | PREV-03 | Phase 12 | Pending |
 | PREV-04 | Phase 12 | Pending |
 | JSEDIT-01 | Phase 13 | Pending |

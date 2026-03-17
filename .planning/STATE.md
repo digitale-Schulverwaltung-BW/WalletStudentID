@@ -2,15 +2,14 @@
 gsd_state_version: 1.0
 milestone: v2.0
 milestone_name: Get Visual
-status: ready_to_plan
-stopped_at: null
-last_updated: "2026-03-17"
-last_activity: 2026-03-17 — Roadmap created for v2.0 (Phases 12-15)
+status: planning
+last_updated: "2026-03-17T09:23:49.887Z"
+last_activity: 2026-03-17 — Roadmap created; 4 phases (12-15), 11 requirements mapped
 progress:
   total_phases: 4
   completed_phases: 0
-  total_plans: 0
-  completed_plans: 0
+  total_plans: 2
+  completed_plans: 1
   percent: 0
 ---
 
@@ -46,6 +45,7 @@ Progress: [░░░░░░░░░░] 0%
 | - | - | - | - |
 
 ## Accumulated Context
+| Phase 12-preview-widget-foundation P01 | 4 | 2 tasks | 7 files |
 
 ### Decisions
 
@@ -57,6 +57,9 @@ Key architectural decisions for v2.0:
 - Admin theme API routes at /admin/api/themes use session JWT (not tenantAuth); thin layer over existing theme.service.ts
 - Phase 13 admin backend routes merged into JSON Theme Editor phase (no standalone backend phase — no orphaned phase)
 - Phase 14 (Pass Field Editor) depends only on Phase 12; can be planned/executed in parallel with Phase 13 if needed
+- [Phase 12-01]: Drop .js import extensions in admin/src/lib/preview/ — Vite bundler moduleResolution does not require them and they cause ERR_MODULE_NOT_FOUND
+- [Phase 12-01]: studentData override via spread { ...PLACEHOLDER, ...studentData } — absent fields automatically inherit placeholder values
+- [Phase 12-01]: vitest environment: node — preview renderers are pure functions with no DOM dependency
 
 ### Pending Todos
 

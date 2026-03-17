@@ -129,7 +129,7 @@ Plans:
 | 9. Admin Authentication | v1.5 | 3/3 | Complete | 2026-03-13 |
 | 10. Platform Admin Features | v1.5 | 8/8 | Complete | 2026-03-15 |
 | 11. Tenant Admin Features | v1.5 | 4/4 | Complete | 2026-03-16 |
-| 12. Preview Widget Foundation | v2.0 | 0/2 | Not started | - |
+| 12. Preview Widget Foundation | 1/2 | In Progress|  | - |
 | 13. JSON Theme Editor | v2.0 | 0/? | Not started | - |
 | 14. Pass Field Editor + Push | v2.0 | 0/? | Not started | - |
 | 15. Form-Based Theme Editor | v2.0 | 0/? | Not started | - |
