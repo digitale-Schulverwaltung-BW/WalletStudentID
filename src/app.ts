@@ -34,6 +34,7 @@ import { adminApiCredentialsRoutes } from './routes/admin-api/credentials.js';
 import { adminApiApiKeysRoutes } from './routes/admin-api/api-keys.js';
 import { adminApiJobsRoutes } from './routes/admin-api/jobs.js';
 import { adminApiPassesRoutes } from './routes/admin-api/passes.js';
+import { adminApiThemesRoutes } from './routes/admin-api/themes.js';
 import { registerBulkWorkers } from './workers/bulk.worker.js';
 
 export async function buildApp() {
@@ -216,6 +217,9 @@ export async function buildApp() {
 
   // Register admin passes routes (tenant admin pass management)
   await fastify.register(adminApiPassesRoutes, { prefix: '/admin/api' });
+
+  // Register admin themes routes (tenant admin theme management)
+  await fastify.register(adminApiThemesRoutes, { prefix: '/admin/api' });
 
   // Register admin SPA last — after all /v1/* routes and callbacks.
   // The plugin is a no-op if dist/admin/index.html doesn't exist (dev mode).
