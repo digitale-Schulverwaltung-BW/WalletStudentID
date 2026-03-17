@@ -1,7 +1,8 @@
 import type { FastifyInstance } from 'fastify';
 import { eq, and, ilike, or, asc, desc, count, sql } from 'drizzle-orm';
 import { passes } from '../../db/schema.js';
-import { voidPass, buildGoogleSaveUrl } from '../../services/pass.service.js';
+import { voidPass, buildGoogleSaveUrl, updatePass } from '../../services/pass.service.js';
+import type { CreatePassInput } from '../../services/pass.service.js';
 import { buildAppleDownloadUrl } from '../../lib/link-tokens.js';
 
 export async function adminApiPassesRoutes(fastify: FastifyInstance): Promise<void> {
@@ -101,6 +102,18 @@ export async function adminApiPassesRoutes(fastify: FastifyInstance): Promise<vo
     await voidPass(fastify.db, id, tenantId, fastify.config);
 
     return reply.code(204).send();
+  });
+
+  // PATCH /passes/:id — update student fields, push to Apple/Google
+  fastify.patch('/passes/:id', async (request, reply) => {
+    const tenantId = request.adminSession!.tenant_id!;
+    const { id } = request.params as { id: string };
+    const body = request.body as { student: Record<string, string> };
+    const response = await updatePass(
+      fastify.db, id, tenantId, fastify.config,
+      body.student as CreatePassInput['student'],
+    );
+    return reply.code(200).send({ pass: response });
   });
 
   // POST /passes/:id/reissue-links — regenerate download links
