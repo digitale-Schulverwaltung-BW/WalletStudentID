@@ -81,10 +81,12 @@ Plans:
   3. A dot badge appears on the Save button when the editor content differs from the last saved state
   4. Clicking Discard reverts the editor to the last saved theme JSON
   5. Navigating away with unsaved changes triggers a confirmation guard (useBlocker) before leaving the page
-**Plans**: TBD
+**Plans**: 3 plans
 
 Plans:
-- [ ] 13-01: TBD
+- [ ] 13-01-PLAN.md — Backend admin API routes for themes (adminApiThemesRoutes, TDD)
+- [ ] 13-02-PLAN.md — Themes nav link, layout route, and themes list page
+- [ ] 13-03-PLAN.md — JSON editor page with CodeMirror 6, live preview, save/discard, navigation guard
 
 ### Phase 14: Pass Field Editor + Push
 **Goal**: Tenant admins can edit student data fields directly on the pass detail page, see a live preview of how the pass will look, and push the update to the student's installed pass
