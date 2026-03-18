@@ -59,17 +59,17 @@ created: 2026-03-17
 
 ## Manual-Only Verifications
 
-| Behavior | Requirement | Why Manual | Test Instructions |
-|----------|-------------|------------|-------------------|
-| CodeMirror editor renders with JSON syntax highlighting and lint markers | JSEDIT-01 | DOM-dependent; vitest runs in node environment (no jsdom) | Open `/themes/:id/edit`, verify syntax colors and red gutter icon on invalid JSON |
-| Live preview updates in real time on valid JSON typing (debounced ~300ms) | JSEDIT-01 | Requires mounted editor + live preview interaction | Type a valid JSON change; verify preview updates within ~300ms |
-| Preview retains last valid state when JSON has parse errors | JSEDIT-01 | Integration behavior across two components | Introduce a syntax error mid-type; verify preview stays at last valid config and warning banner appears |
-| Dot badge appears on Save button when editor differs from saved state | JSEDIT-02 | Requires mounted component with dirty state tracking | Edit the JSON; verify dot badge appears on Save button |
-| Save button disabled with tooltip when JSON has parse errors | JSEDIT-02 | UI state behavior requiring mounted component | Introduce JSON error; verify Save is disabled and tooltip shows "Fix JSON errors before saving" |
-| Discard reverts editor to last saved JSON | JSEDIT-02 | Imperative view.dispatch() behavior | Make changes, click Discard; verify editor content reverts to last saved state |
-| useBlocker confirmation dialog when navigating away with unsaved changes | JSEDIT-02 | Requires TanStack Router navigation context | Make unsaved edits, click a nav link; verify dialog appears with Stay/Leave options |
-| Toast notification on successful save | JSEDIT-02 | Requires Sonner Toaster mounted in root | Save a valid theme; verify "Theme saved" toast appears bottom-right |
-| Toast error on save failure | JSEDIT-02 | Requires network error simulation | (Network tab: block PATCH) Save; verify error toast with failure detail |
+| Behavior | Requirement | Why Manual | Test Instructions | Status |
+|----------|-------------|------------|-------------------|--------|
+| CodeMirror editor renders with JSON syntax highlighting and lint markers | JSEDIT-01 | DOM-dependent; vitest runs in node environment (no jsdom) | Open `/themes/:id/edit`, verify syntax colors and red gutter icon on invalid JSON | ✅ verified (fixed: custom linter using Lezer tree for accurate error position) |
+| Live preview updates in real time on valid JSON typing (debounced ~300ms) | JSEDIT-01 | Requires mounted editor + live preview interaction | Type a valid JSON change; verify preview updates within ~300ms | ✅ verified |
+| Preview retains last valid state when JSON has parse errors | JSEDIT-01 | Integration behavior across two components | Introduce a syntax error mid-type; verify preview stays at last valid config and warning banner appears | ✅ verified |
+| Dot badge appears on Save button when editor differs from saved state | JSEDIT-02 | Requires mounted component with dirty state tracking | Edit the JSON; verify dot badge appears on Save button | ✅ verified |
+| Save button disabled with tooltip when JSON has parse errors | JSEDIT-02 | UI state behavior requiring mounted component | Introduce JSON error; verify Save is disabled and tooltip shows "Fix JSON errors before saving" | ✅ verified |
+| Discard reverts editor to last saved JSON | JSEDIT-02 | Imperative view.dispatch() behavior | Make changes, click Discard; verify editor content reverts to last saved state | ✅ verified |
+| useBlocker confirmation dialog when navigating away with unsaved changes | JSEDIT-02 | Requires TanStack Router navigation context | Make unsaved edits, click a nav link; verify dialog appears with Stay/Leave options | ✅ verified |
+| Toast notification on successful save | JSEDIT-02 | Requires Sonner Toaster mounted in root | Save a valid theme; verify "Theme saved" toast appears bottom-right | ✅ verified |
+| Toast error on save failure | JSEDIT-02 | Requires network error simulation | (Network tab: block PATCH) Save; verify error toast with failure detail | ✅ verified |
 
 ---
 

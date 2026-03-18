@@ -60,10 +60,10 @@ created: 2026-03-17
 
 ## Manual-Only Verifications
 
-| Behavior | Requirement | Why Manual | Test Instructions |
-|----------|-------------|------------|-------------------|
-| Tab switching renders correct card | PREV-03 | Visual/interactive — no JSDOM or @testing-library setup in admin | Load widget in browser with hardcoded ThemeConfig, click Apple/Google tabs, verify correct card renders |
-| Front/back toggle shows fields | PREV-04 | Visual/interactive — same reason | On Apple tab, click flip toggle, verify back fields list shows; click again, verify front face returns |
+| Behavior | Requirement | Why Manual | Test Instructions | Status |
+|----------|-------------|------------|-------------------|--------|
+| Tab switching renders correct card | PREV-03 | Visual/interactive — no JSDOM or @testing-library setup in admin | Load widget in browser with hardcoded ThemeConfig, click Apple/Google tabs, verify correct card renders | ✅ verified |
+| Front/back toggle shows fields | PREV-04 | Visual/interactive — same reason | On Apple tab, click flip toggle, verify back fields list shows; click again, verify front face returns | ✅ verified |
 
 ---
 

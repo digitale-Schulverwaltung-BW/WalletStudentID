@@ -59,12 +59,12 @@ created: 2026-03-17
 
 ## Manual-Only Verifications
 
-| Behavior | Requirement | Why Manual | Test Instructions |
-|----------|-------------|------------|-------------------|
-| Form fields editable with live preview update | PEDIT-01 | No jsdom/React Testing Library in admin frontend | Load pass detail page, type in a field, verify preview updates |
-| Modified fields show dirty highlight + dot badge | PEDIT-03 | No jsdom/React Testing Library in admin frontend | Edit a field, verify yellow highlight on changed inputs, dot badge in header |
-| Save + Push dialog confirms and triggers push | PEDIT-01, PEDIT-03 | UI interaction | Click Save + Push, confirm dialog, verify Sonner toast with ~30s note |
-| Unsaved changes blocker on navigation | PEDIT-01 | useBlocker UI interaction | Edit a field, try to navigate away, verify confirmation dialog |
+| Behavior | Requirement | Why Manual | Test Instructions | Status |
+|----------|-------------|------------|-------------------|--------|
+| Form fields editable with live preview update | PEDIT-01 | No jsdom/React Testing Library in admin frontend | Load pass detail page, type in a field, verify preview updates | ✅ verified |
+| Modified fields show dirty highlight + dot badge | PEDIT-03 | No jsdom/React Testing Library in admin frontend | Edit a field, verify yellow highlight on changed inputs, dot badge in header | ✅ verified |
+| Save + Push dialog confirms and triggers push | PEDIT-01, PEDIT-03 | UI interaction | Click Save + Push, confirm dialog, verify Sonner toast with ~30s note | ✅ verified |
+| Unsaved changes blocker on navigation | PEDIT-01 | useBlocker UI interaction | Edit a field, try to navigate away, verify confirmation dialog | ✅ verified |
 
 ---
 

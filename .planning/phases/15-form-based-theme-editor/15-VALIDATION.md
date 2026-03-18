@@ -57,15 +57,15 @@ created: 2026-03-18
 
 ## Manual-Only Verifications
 
-| Behavior | Requirement | Why Manual | Test Instructions |
-|----------|-------------|------------|-------------------|
-| Form tab renders with dropdowns, add/remove buttons, count badges | FRMEDIT-01 | No jsdom environment — DOM rendering not automatable | Open `/themes/:themeId/edit`, click Form tab, verify all position sections visible with add buttons and count badges |
-| Color picker swatch and hex text sync bidirectionally | FRMEDIT-02 | DOM interaction required | Change swatch → verify hex text updates; type valid hex → verify swatch updates; type invalid hex → verify red border, swatch unchanged |
-| Image URL shows inline thumbnail on success, error message on failure | FRMEDIT-02 | Network/DOM required | Enter valid image URL → verify thumbnail appears; enter broken URL → verify error message; clear URL → verify neither shown |
-| Tab switch Form→JSON serializes form state into editor | FRMEDIT-01/02 | CodeMirror integration | Edit fields in Form tab, switch to JSON tab, verify JSON reflects form values |
-| Tab switch JSON→Form with invalid JSON shows banner, no crash | FRMEDIT-01/02 | Error handling path | Type invalid JSON in JSON tab, switch to Form tab, verify error banner shown, form fields unchanged |
-| Live preview updates on any valid form change | FRMEDIT-02 | Visual/DOM required | Change color or position field → verify pass preview updates without delay |
-| Save deep-merges ThemeConfig (colors only edit leaves positions intact) | FRMEDIT-01/02 | End-to-end save required | Edit only colors, save, reload — verify positions unchanged |
+| Behavior | Requirement | Why Manual | Test Instructions | Status |
+|----------|-------------|------------|-------------------|--------|
+| Form tab renders with dropdowns, add/remove buttons, count badges | FRMEDIT-01 | No jsdom environment — DOM rendering not automatable | Open `/themes/:themeId/edit`, click Form tab, verify all position sections visible with add buttons and count badges | ✅ verified |
+| Color picker swatch and hex text sync bidirectionally | FRMEDIT-02 | DOM interaction required | Change swatch → verify hex text updates; type valid hex → verify swatch updates; type invalid hex → verify red border, swatch unchanged | ✅ verified |
+| Image URL shows inline thumbnail on success, error message on failure | FRMEDIT-02 | Network/DOM required | Enter valid image URL → verify thumbnail appears; enter broken URL → verify error message; clear URL → verify neither shown | ✅ verified (fixed: ImageUrlRow uses useEffect+fresh Image(); ImageSlot resets broken state on url change) |
+| Tab switch Form→JSON serializes form state into editor | FRMEDIT-01/02 | CodeMirror integration | Edit fields in Form tab, switch to JSON tab, verify JSON reflects form values | ✅ verified |
+| Tab switch JSON→Form with invalid JSON shows banner, no crash | FRMEDIT-01/02 | Error handling path | Type invalid JSON in JSON tab, switch to Form tab, verify error banner shown, form fields unchanged | ✅ verified |
+| Live preview updates on any valid form change | FRMEDIT-02 | Visual/DOM required | Change color or position field → verify pass preview updates without delay | ✅ verified |
+| Save deep-merges ThemeConfig (colors only edit leaves positions intact) | FRMEDIT-01/02 | End-to-end save required | Edit only colors, save, reload — verify positions unchanged | ✅ verified |
 
 ---
 

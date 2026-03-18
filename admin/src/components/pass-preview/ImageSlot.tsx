@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Image, ImageOff } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
@@ -10,6 +10,9 @@ interface ImageSlotProps {
 
 export function ImageSlot({ url, label, className }: ImageSlotProps) {
   const [broken, setBroken] = useState(false);
+
+  // Reset broken state whenever the URL changes so a corrected URL gets a fresh load attempt.
+  useEffect(() => { setBroken(false); }, [url]);
 
   // No URL provided — show dashed empty slot
   if (!url) {
