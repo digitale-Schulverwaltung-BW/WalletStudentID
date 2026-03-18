@@ -137,4 +137,4 @@ Plans:
 | 12. Preview Widget Foundation | 2/2 | Complete    | 2026-03-17 | - |
 | 13. JSON Theme Editor | 3/3 | Complete    | 2026-03-17 | - |
 | 14. Pass Field Editor + Push | 2/2 | Complete   | 2026-03-17 | - |
-| 15. Form-Based Theme Editor | v2.0 | 0/? | Not started | - |
+| 15. Form-Based Theme Editor | 1/3 | In Progress|  | - |

@@ -21,8 +21,8 @@ Requirements for v2.0 "Get Visual" milestone. Each maps to roadmap phases.
 
 ### Form Theme Editor
 
-- [ ] **FRMEDIT-01**: Field position dropdowns to assign fields to canonical positions with per-position count limits displayed inline
-- [ ] **FRMEDIT-02**: Color pickers (background, foreground, label) with hex input and image URL inputs with error fallback
+- [x] **FRMEDIT-01**: Field position dropdowns to assign fields to canonical positions with per-position count limits displayed inline
+- [x] **FRMEDIT-02**: Color pickers (background, foreground, label) with hex input and image URL inputs with error fallback
 
 ### Pass Field Editor
 
@@ -66,8 +66,8 @@ Which phases cover which requirements. Updated during roadmap creation.
 | PREV-04 | Phase 12 | Complete |
 | JSEDIT-01 | Phase 13 | Complete |
 | JSEDIT-02 | Phase 13 | Complete |
-| FRMEDIT-01 | Phase 15 | Pending |
-| FRMEDIT-02 | Phase 15 | Pending |
+| FRMEDIT-01 | Phase 15 | Complete |
+| FRMEDIT-02 | Phase 15 | Complete |
 | PEDIT-01 | Phase 14 | Complete |
 | PEDIT-02 | Phase 14 | Complete |
 | PEDIT-03 | Phase 14 | Complete |
