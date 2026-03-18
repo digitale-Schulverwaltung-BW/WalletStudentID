@@ -105,14 +105,37 @@ export async function adminApiPassesRoutes(fastify: FastifyInstance): Promise<vo
   });
 
   // PATCH /passes/:id — update student fields, push to Apple/Google
-  fastify.patch('/passes/:id', async (request, reply) => {
+  fastify.patch('/passes/:id', {
+    schema: {
+      body: {
+        type: 'object',
+        required: ['student'],
+        properties: {
+          student: {
+            type: 'object',
+            required: ['first_name', 'last_name', 'student_shortcode', 'birthdate', 'valid_from', 'valid_until', 'school_name', 'school_url', 'verification_url'],
+            properties: {
+              first_name:        { type: 'string' },
+              last_name:         { type: 'string' },
+              student_shortcode: { type: 'string' },
+              birthdate:         { type: 'string' },
+              valid_from:        { type: 'string' },
+              valid_until:       { type: 'string' },
+              school_name:       { type: 'string' },
+              school_url:        { type: 'string' },
+              verification_url:  { type: 'string' },
+            },
+            additionalProperties: false,
+          },
+        },
+        additionalProperties: false,
+      },
+    },
+  }, async (request, reply) => {
     const tenantId = request.adminSession!.tenant_id!;
     const { id } = request.params as { id: string };
-    const body = request.body as { student: Record<string, string> };
-    const response = await updatePass(
-      fastify.db, id, tenantId, fastify.config,
-      body.student as CreatePassInput['student'],
-    );
+    const { student } = request.body as { student: CreatePassInput['student'] };
+    const response = await updatePass(fastify.db, id, tenantId, fastify.config, student);
     return reply.code(200).send({ pass: response });
   });
 

@@ -41,19 +41,34 @@ const MOCK_THEME_1 = {
   config: {
     colors: { background: '#003366', foreground: '#ffffff', label: '#aaccff' },
     positions: { header: [], primary: [], secondary: [], auxiliary: [], back: [] },
-    images: { logo: null, icon: null, strip: null },
+    images: {},
   },
   isDefault: false,
-  status: 'active',
-  createdAt: '2024-01-15T10:00:00.000Z',
-  updatedAt: '2024-01-15T10:00:00.000Z',
+  status: 'active' as const,
+  createdAt: new Date('2024-01-15T10:00:00.000Z'),
+  updatedAt: new Date('2024-01-15T10:00:00.000Z'),
 };
 
 const MOCK_THEME_WITH_PREVIEW = {
   ...MOCK_THEME_1,
   preview: {
-    apple: { fields: [] },
-    google: { fields: [] },
+    apple: {
+      generic: {},
+      backgroundColor: 'rgb(0, 51, 102)',
+      foregroundColor: 'rgb(255, 255, 255)',
+      labelColor: 'rgb(170, 204, 255)',
+      passTypeIdentifier: 'pass.com.example',
+      serialNumber: '00000000-0000-0000-0000-000000000000',
+      barcode: { format: 'PKBarcodeFormatQR' as const, message: '', messageEncoding: 'iso-8859-1' },
+    },
+    google: {
+      id: '0000000000000000000.tenant-uuid_00000000',
+      classId: '0000000000000000000.tenant-uuid.theme-uuid-1',
+      state: 'ACTIVE' as const,
+      cardTitle: { defaultValue: { language: 'en-US', value: 'Student ID' } },
+      barcode: { type: 'QR_CODE' as const, value: '' },
+      hexBackgroundColor: '#003366',
+    },
   },
 };
 

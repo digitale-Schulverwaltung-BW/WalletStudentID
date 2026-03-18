@@ -18,14 +18,57 @@ export type StudentFieldName =
   | 'school_url';
 
 // ---------------------------------------------------------------------------
-// Canonical field — a reference to a student data field with optional label
+// Canonical field — a reference to one or more student data fields
 // ---------------------------------------------------------------------------
 
-export interface CanonicalField {
-  /** Which student data field to display */
-  field: StudentFieldName;
-  /** Optional label override (default: field name humanized, e.g. "First Name") */
-  label?: string;
+/**
+ * A single-field slot: { field: 'first_name', label?: 'Given Name' }
+ * A composite slot:    { fields: ['first_name', 'last_name'], separator?: ' ', label?: 'Full Name' }
+ *
+ * Composite fields are joined by `separator` (default: ' ') and rendered as one
+ * pass field. The `label` falls back to humanized field names joined with ' & '.
+ */
+export type CanonicalField =
+  | { field: StudentFieldName; fields?: never; separator?: never; label?: string }
+  | { fields: StudentFieldName[]; field?: never; separator?: string; label?: string };
+
+// ---------------------------------------------------------------------------
+// Shared resolution helpers — used by renderers and pass.service
+// ---------------------------------------------------------------------------
+
+function humanizeFieldName(field: StudentFieldName): string {
+  return field
+    .split('_')
+    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+    .join(' ');
+}
+
+/** Returns the stable key/id for a pass field slot (used as Apple key and Google id). */
+export function resolveFieldKey(f: CanonicalField): string {
+  if (f.fields) return f.fields.join('_');
+  if (typeof f.field !== 'string') {
+    throw new TypeError(
+      'Invalid CanonicalField: "field" must be a string. ' +
+      'To combine multiple fields use "fields" (plural array), e.g. { fields: ["first_name", "last_name"] }',
+    );
+  }
+  return f.field;
+}
+
+/** Returns the display label for a pass field slot. */
+export function resolveFieldLabel(f: CanonicalField): string {
+  if (f.label) return f.label;
+  if (f.fields) return f.fields.map(humanizeFieldName).join(' & ');
+  return humanizeFieldName(f.field);
+}
+
+/** Returns the resolved value for a pass field slot given a student data record. */
+export function resolveFieldValue(
+  f: CanonicalField,
+  data: Record<StudentFieldName, string>,
+): string {
+  if (f.fields) return f.fields.map((fn) => data[fn]).join(f.separator ?? ' ');
+  return data[f.field];
 }
 
 // ---------------------------------------------------------------------------
@@ -60,7 +103,7 @@ export interface ThemeConfig {
    */
   colors: {
     background: string;  // hex e.g. "#1a237e"
-    foreground: string;  // hex — body text color
+    foreground: string;  // hex — body text color (Apple: foregroundColor; Google: N/A — text color is auto-determined by platform)
     label: string;       // hex — label text color (Apple: labelColor; Google: N/A, ignored)
   };
 
@@ -98,6 +141,9 @@ export interface ThemeConfig {
    * Shallow-merged over renderer output at the end.
    * Protected fields (barcode, passTypeIdentifier, serialNumber for Apple) are stripped before merge.
    */
+  /** Field + optional label displayed to the right of the logo image in the Apple pass header. Apple only — ignored by Google. */
+  apple_logo_text?: { field: StudentFieldName; label?: string };
+
   apple_overrides?:  Record<string, unknown>;
   google_overrides?: Record<string, unknown>;
 }
@@ -112,6 +158,13 @@ export interface ApplePassField {
   value: string;  // placeholder in preview; real value substituted at pass generation time
 }
 
+/**
+ * NOTE: The frontend copy of this type (admin/src/lib/preview/types.ts) extends
+ * ApplePassPreview with two preview-only fields: `logoText?` and `logoLabel?`.
+ * Those fields are intentionally absent here — the backend renderer outputs pass
+ * data structures, not rendered preview values. Keep the two copies in sync on
+ * all other fields.
+ */
 export interface ApplePassPreview {
   generic: {
     headerFields?:    ApplePassField[];

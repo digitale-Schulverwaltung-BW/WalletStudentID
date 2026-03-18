@@ -18,14 +18,40 @@ export type StudentFieldName =
   | 'school_url';
 
 // ---------------------------------------------------------------------------
-// Canonical field — a reference to a student data field with optional label
+// Canonical field — a reference to one or more student data fields
 // ---------------------------------------------------------------------------
 
-export interface CanonicalField {
-  /** Which student data field to display */
-  field: StudentFieldName;
-  /** Optional label override (default: field name humanized, e.g. "First Name") */
-  label?: string;
+export type CanonicalField =
+  | { field: StudentFieldName; fields?: never; separator?: never; label?: string }
+  | { fields: StudentFieldName[]; field?: never; separator?: string; label?: string };
+
+// ---------------------------------------------------------------------------
+// Shared resolution helpers
+// ---------------------------------------------------------------------------
+
+function humanizeFieldName(field: StudentFieldName): string {
+  return field
+    .split('_')
+    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+    .join(' ');
+}
+
+export function resolveFieldKey(f: CanonicalField): string {
+  return Array.isArray(f.fields) ? f.fields.join('_') : (f.field ?? '');
+}
+
+export function resolveFieldLabel(f: CanonicalField): string {
+  if (f.label) return f.label;
+  if (Array.isArray(f.fields)) return f.fields.map(humanizeFieldName).join(' & ');
+  return f.field ? humanizeFieldName(f.field) : '';
+}
+
+export function resolveFieldValue(
+  f: CanonicalField,
+  data: Record<StudentFieldName, string>,
+): string {
+  if (Array.isArray(f.fields)) return f.fields.map((fn) => data[fn]).join(f.separator ?? ' ');
+  return f.field ? data[f.field] : '';
 }
 
 // ---------------------------------------------------------------------------
@@ -60,7 +86,7 @@ export interface ThemeConfig {
    */
   colors: {
     background: string;  // hex e.g. "#1a237e"
-    foreground: string;  // hex — body text color
+    foreground: string;  // hex — body text color (Apple: foregroundColor; Google: N/A — text color is auto-determined by platform)
     label: string;       // hex — label text color (Apple: labelColor; Google: N/A, ignored)
   };
 
@@ -98,6 +124,9 @@ export interface ThemeConfig {
    * Shallow-merged over renderer output at the end.
    * Protected fields (barcode, passTypeIdentifier, serialNumber for Apple) are stripped before merge.
    */
+  /** Field + optional label displayed to the right of the logo image in the Apple pass header. Apple only — ignored by Google. */
+  apple_logo_text?: { field: StudentFieldName; label?: string };
+
   apple_overrides?:  Record<string, unknown>;
   google_overrides?: Record<string, unknown>;
 }
@@ -112,6 +141,15 @@ export interface ApplePassField {
   value: string;  // placeholder in preview; real value substituted at pass generation time
 }
 
+/**
+ * Frontend-extended version of ApplePassPreview.
+ * Adds two preview-only fields absent from the backend copy (src/lib/renderers/types.ts):
+ *   - `logoText`  — the resolved value rendered in the pass logo-text area
+ *   - `logoLabel` — a display-only label shown above logoText in the preview widget
+ *                   (Apple pass.json has no label concept for logoText)
+ * The backend renderer outputs pass data structures, not rendered preview values,
+ * so it has no need for these fields. Keep all other fields in sync with the backend copy.
+ */
 export interface ApplePassPreview {
   generic: {
     headerFields?:    ApplePassField[];
@@ -123,6 +161,8 @@ export interface ApplePassPreview {
   backgroundColor:    string;  // "rgb(r, g, b)"
   foregroundColor:    string;  // "rgb(r, g, b)"
   labelColor:         string;  // "rgb(r, g, b)"
+  logoText?:          string;  // resolved field value — frontend preview only
+  logoLabel?:         string;  // display label above logoText — frontend preview only
   passTypeIdentifier: string;  // system constant from tenant credentials
   serialNumber:       string;  // placeholder
   barcode: {
