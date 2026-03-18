@@ -6,9 +6,11 @@ interface ImageSlotProps {
   url?: string;
   label: string;
   className?: string;
+  /** CSS color for placeholder icons/text/borders. Defaults to white. */
+  placeholderColor?: string;
 }
 
-export function ImageSlot({ url, label, className }: ImageSlotProps) {
+export function ImageSlot({ url, label, className, placeholderColor = '#ffffff' }: ImageSlotProps) {
   const [broken, setBroken] = useState(false);
 
   // Reset broken state whenever the URL changes so a corrected URL gets a fresh load attempt.
@@ -19,12 +21,13 @@ export function ImageSlot({ url, label, className }: ImageSlotProps) {
     return (
       <div
         className={cn(
-          'flex flex-col items-center justify-center gap-1 border-2 border-dashed border-white/30 rounded',
+          'flex flex-col items-center justify-center gap-1 border-2 border-dashed rounded',
           className,
         )}
+        style={{ borderColor: `color-mix(in srgb, ${placeholderColor} 30%, transparent)` }}
       >
-        <Image className="w-5 h-5 text-white/50" />
-        <span className="text-xs text-white/50">{label}</span>
+        <Image className="w-5 h-5" style={{ color: `color-mix(in srgb, ${placeholderColor} 50%, transparent)` }} />
+        <span className="text-xs" style={{ color: `color-mix(in srgb, ${placeholderColor} 50%, transparent)` }}>{label}</span>
       </div>
     );
   }
@@ -34,11 +37,12 @@ export function ImageSlot({ url, label, className }: ImageSlotProps) {
     return (
       <div
         className={cn(
-          'flex flex-col items-center justify-center gap-1 rounded bg-white/10',
+          'flex flex-col items-center justify-center gap-1 rounded',
           className,
         )}
+        style={{ backgroundColor: `color-mix(in srgb, ${placeholderColor} 10%, transparent)` }}
       >
-        <ImageOff className="w-5 h-5 text-white/40" />
+        <ImageOff className="w-5 h-5" style={{ color: `color-mix(in srgb, ${placeholderColor} 40%, transparent)` }} />
       </div>
     );
   }

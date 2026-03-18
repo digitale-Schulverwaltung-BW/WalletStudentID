@@ -54,6 +54,8 @@ function resolveImagesFromSnapshot(studentData: StudentData): {
   logo_2x_url?: string;
   thumbnail_url?: string;
   thumbnail_2x_url?: string;
+  strip_url?: string;
+  strip_2x_url?: string;
   icon_url?: string;
   hero_url?: string;
 } {
@@ -64,6 +66,8 @@ function resolveImagesFromSnapshot(studentData: StudentData): {
     logo_2x_url:      studentData.logo_2x_url,
     thumbnail_url:    studentData.thumbnail_url,
     thumbnail_2x_url: studentData.thumbnail_2x_url,
+    strip_url:        studentData.strip_url,
+    strip_2x_url:     studentData.strip_2x_url,
     icon_url:         studentData.icon_url,
     hero_url:         studentData.hero_url,
   };

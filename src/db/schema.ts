@@ -33,6 +33,8 @@ export interface StudentData {
   logo_2x_url?: string;
   thumbnail_url?: string;
   thumbnail_2x_url?: string;
+  strip_url?: string;       // storeCard strip image
+  strip_2x_url?: string;    // storeCard strip image @2x
   icon_url?: string;
   hero_url?: string;
   // Authentication token for Apple Phase 4 callbacks (random UUID, stored at pass creation)

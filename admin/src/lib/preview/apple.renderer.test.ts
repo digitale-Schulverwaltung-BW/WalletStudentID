@@ -58,7 +58,7 @@ describe('renderApplePreview — canonical field mapping to ApplePassField', () 
     const result = renderApplePreview(
       makeConfig({ positions: { header: [{ field: 'first_name', label: 'Given Name' }] } }),
     );
-    expect(result.generic.headerFields).toEqual([
+    expect(result.generic!.headerFields).toEqual([
       { key: 'first_name', label: 'Given Name', value: 'Jane' },
     ]);
   });
@@ -67,7 +67,7 @@ describe('renderApplePreview — canonical field mapping to ApplePassField', () 
     const result = renderApplePreview(
       makeConfig({ positions: { primary: [{ field: 'last_name' }] } }),
     );
-    expect(result.generic.primaryFields).toEqual([
+    expect(result.generic!.primaryFields).toEqual([
       { key: 'last_name', label: 'Last Name', value: 'Smith' },
     ]);
   });
@@ -83,16 +83,16 @@ describe('renderApplePreview — canonical field mapping to ApplePassField', () 
         },
       }),
     );
-    expect(result.generic.secondaryFields).toHaveLength(2);
-    expect(result.generic.secondaryFields![0]).toMatchObject({ key: 'student_shortcode', value: 'JS2024' });
-    expect(result.generic.secondaryFields![1]).toMatchObject({ key: 'school_name', value: 'Example University' });
+    expect(result.generic!.secondaryFields).toHaveLength(2);
+    expect(result.generic!.secondaryFields![0]).toMatchObject({ key: 'student_shortcode', value: 'JS2024' });
+    expect(result.generic!.secondaryFields![1]).toMatchObject({ key: 'school_name', value: 'Example University' });
   });
 
   it('maps positions.auxiliary to auxiliaryFields', () => {
     const result = renderApplePreview(
       makeConfig({ positions: { auxiliary: [{ field: 'valid_until', label: 'Expires' }] } }),
     );
-    expect(result.generic.auxiliaryFields).toEqual([
+    expect(result.generic!.auxiliaryFields).toEqual([
       { key: 'valid_until', label: 'Expires', value: '2025-08-31' },
     ]);
   });
@@ -101,7 +101,7 @@ describe('renderApplePreview — canonical field mapping to ApplePassField', () 
     const result = renderApplePreview(
       makeConfig({ positions: { back: [{ field: 'school_url' }] } }),
     );
-    expect(result.generic.backFields).toEqual([
+    expect(result.generic!.backFields).toEqual([
       { key: 'school_url', label: 'School Url', value: 'https://example.edu' },
     ]);
   });
@@ -112,38 +112,38 @@ describe('renderApplePreview — label fallback to humanize()', () => {
     const result = renderApplePreview(
       makeConfig({ positions: { primary: [{ field: 'first_name' }] } }),
     );
-    expect(result.generic.primaryFields![0].label).toBe('First Name');
+    expect(result.generic!.primaryFields![0].label).toBe('First Name');
   });
 
   it('uses humanize() for multi-word fields like student_shortcode', () => {
     const result = renderApplePreview(
       makeConfig({ positions: { primary: [{ field: 'student_shortcode' }] } }),
     );
-    expect(result.generic.primaryFields![0].label).toBe('Student Shortcode');
+    expect(result.generic!.primaryFields![0].label).toBe('Student Shortcode');
   });
 
   it('uses explicit label override when provided', () => {
     const result = renderApplePreview(
       makeConfig({ positions: { primary: [{ field: 'first_name', label: 'Custom Label' }] } }),
     );
-    expect(result.generic.primaryFields![0].label).toBe('Custom Label');
+    expect(result.generic!.primaryFields![0].label).toBe('Custom Label');
   });
 });
 
 describe('renderApplePreview — omit undefined keys', () => {
   it('does not include headerFields key when positions.header is absent', () => {
     const result = renderApplePreview(makeConfig({ positions: {} }));
-    expect(result.generic).not.toHaveProperty('headerFields');
+    expect(result.generic!).not.toHaveProperty('headerFields');
   });
 
   it('does not include secondaryFields key when positions.secondary is absent', () => {
     const result = renderApplePreview(makeConfig({ positions: {} }));
-    expect(result.generic).not.toHaveProperty('secondaryFields');
+    expect(result.generic!).not.toHaveProperty('secondaryFields');
   });
 
   it('does not include backFields key when positions.back is an empty array', () => {
     const result = renderApplePreview(makeConfig({ positions: { back: [] } }));
-    expect(result.generic).not.toHaveProperty('backFields');
+    expect(result.generic!).not.toHaveProperty('backFields');
   });
 });
 
@@ -159,7 +159,7 @@ describe('renderApplePreview — protected field stripping from apple_overrides'
     // The top-level barcode must remain the system default, not overridden
     expect(result.barcode.format).toBe('PKBarcodeFormatQR');
     // barcode should NOT appear on result.generic
-    expect(result.generic).not.toHaveProperty('barcode');
+    expect(result.generic!).not.toHaveProperty('barcode');
   });
 
   it('strips passTypeIdentifier from apple_overrides before merging onto generic', () => {
@@ -169,7 +169,7 @@ describe('renderApplePreview — protected field stripping from apple_overrides'
       }),
     );
     expect(result.passTypeIdentifier).toBe('{{TENANT_PASS_TYPE_IDENTIFIER}}');
-    expect(result.generic).not.toHaveProperty('passTypeIdentifier');
+    expect(result.generic!).not.toHaveProperty('passTypeIdentifier');
   });
 
   it('strips serialNumber from apple_overrides before merging onto generic', () => {
@@ -179,7 +179,7 @@ describe('renderApplePreview — protected field stripping from apple_overrides'
       }),
     );
     expect(result.serialNumber).toBe('00000000-0000-0000-0000-000000000000');
-    expect(result.generic).not.toHaveProperty('serialNumber');
+    expect(result.generic!).not.toHaveProperty('serialNumber');
   });
 });
 
@@ -190,12 +190,12 @@ describe('renderApplePreview — apple_overrides merged onto generic', () => {
         apple_overrides: { transitType: 'PKTransitTypeGeneric' },
       }),
     );
-    expect((result.generic as Record<string, unknown>)['transitType']).toBe('PKTransitTypeGeneric');
+    expect((result.generic! as Record<string, unknown>)['transitType']).toBe('PKTransitTypeGeneric');
   });
 
   it('does not mutate result when apple_overrides is absent', () => {
     const result = renderApplePreview(makeConfig());
-    expect(result.generic).toEqual({});
+    expect(result.generic!).toEqual({});
   });
 });
 
@@ -227,7 +227,7 @@ describe('renderApplePreview — no platform bleed from Google fields', () => {
     );
     // google_overrides should not appear in the apple output
     expect(result).not.toHaveProperty('someGoogleField');
-    expect(result.generic).not.toHaveProperty('someGoogleField');
+    expect(result.generic!).not.toHaveProperty('someGoogleField');
   });
 
   it('accepts a config with images.hero (Google-only) without error', () => {
@@ -247,13 +247,13 @@ describe('renderApplePreview -- studentData override', () => {
   it('uses studentData values when provided', () => {
     const config = makeConfig({ positions: { header: [{ field: 'first_name' }] } });
     const result = renderApplePreview(config, { first_name: 'John' });
-    expect(result.generic.headerFields![0].value).toBe('John');
+    expect(result.generic!.headerFields![0].value).toBe('John');
   });
 
   it('falls back to PLACEHOLDER for fields not in studentData', () => {
     const config = makeConfig({ positions: { secondary: [{ field: 'last_name' }] } });
     const result = renderApplePreview(config, { first_name: 'John' });
-    expect(result.generic.secondaryFields![0].value).toBe('Smith');
+    expect(result.generic!.secondaryFields![0].value).toBe('Smith');
   });
 
   it('produces identical output when studentData is undefined', () => {

@@ -59,6 +59,8 @@ export interface CreatePassInput {
   logo_2x_url?:      string;
   thumbnail_url?:    string;
   thumbnail_2x_url?: string;
+  strip_url?:        string;    // storeCard strip image override
+  strip_2x_url?:     string;    // storeCard strip image @2x override
   icon_url?:         string;
   hero_url?:         string;
 }
@@ -252,6 +254,8 @@ export async function createPass(
     logo_2x_url?: string;
     thumbnail_url?: string;
     thumbnail_2x_url?: string;
+    strip_url?: string;
+    strip_2x_url?: string;
     icon_url?: string;
     hero_url?: string;
   } = {
@@ -259,6 +263,8 @@ export async function createPass(
     logo_2x_url:      input.logo_2x_url      ?? undefined,
     thumbnail_url:    input.thumbnail_url    ?? theme.config.images?.thumbnail     ?? undefined,
     thumbnail_2x_url: input.thumbnail_2x_url ?? undefined,
+    strip_url:        input.strip_url        ?? theme.config.images?.strip         ?? undefined,
+    strip_2x_url:     input.strip_2x_url     ?? undefined,
     icon_url:         input.icon_url         ?? theme.config.images?.icon          ?? undefined,
     hero_url:         input.hero_url         ?? theme.config.images?.hero          ?? undefined,
   };
@@ -291,7 +297,7 @@ export async function createPass(
       authenticationToken: authToken,
       student: input.student,
       themeConfig: theme.config,
-      images: resolvedImageUrls as { logo_url: string; logo_2x_url?: string; thumbnail_url?: string; thumbnail_2x_url?: string; icon_url?: string; hero_url?: string },
+      images: resolvedImageUrls as { logo_url: string; logo_2x_url?: string; thumbnail_url?: string; thumbnail_2x_url?: string; strip_url?: string; strip_2x_url?: string; icon_url?: string; hero_url?: string },
     }),
     createGooglePass({
       serviceAccountEmail,

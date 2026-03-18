@@ -19,7 +19,10 @@ export function PassPreviewWidget({ config, studentData }: PassPreviewWidgetProp
   const applePreview = renderApplePreview(config, studentData);
   const googlePreview = renderGooglePreview(config, studentData);
 
-  const hasBackFields = (applePreview.generic.backFields?.length ?? 0) > 0;
+  const appleFields = applePreview.passStyle === 'storeCard'
+    ? applePreview.storeCard
+    : applePreview.generic;
+  const hasBackFields = (appleFields?.backFields?.length ?? 0) > 0;
 
   function handleTabChange(value: string) {
     // Reset face to front when switching platforms to avoid stale Apple back-face state
@@ -50,7 +53,7 @@ export function PassPreviewWidget({ config, studentData }: PassPreviewWidgetProp
             />
           ) : (
             <AppleBackCard
-              fields={applePreview.generic.backFields ?? []}
+              fields={appleFields?.backFields ?? []}
               onFlipToFront={() => setFace('front')}
             />
           )}

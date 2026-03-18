@@ -1,5 +1,5 @@
 import { QrCode, RotateCcw } from 'lucide-react';
-import type { ApplePassPreview, ThemeConfig } from '@/lib/preview/types';
+import type { ApplePassPreview, AppleFieldArrays, ThemeConfig } from '@/lib/preview/types';
 import { ImageSlot } from './ImageSlot';
 
 interface ApplePassCardProps {
@@ -10,7 +10,16 @@ interface ApplePassCardProps {
 }
 
 export function ApplePassCard({ preview, images, onFlipToBack, hasBackFields }: ApplePassCardProps) {
-  const { generic, backgroundColor, foregroundColor, labelColor, logoText, logoLabel } = preview;
+  const { passStyle, backgroundColor, foregroundColor, labelColor, logoText, logoLabel } = preview;
+
+  // Extract field arrays from the style-keyed property
+  const fields: AppleFieldArrays = passStyle === 'storeCard'
+    ? (preview.storeCard ?? {})
+    : (preview.generic ?? {});
+
+  const isStoreCard = passStyle === 'storeCard';
+  // Store card: max 4 sec/aux fields. Generic: max 2.
+  const secAuxSlice = isStoreCard ? 4 : 2;
 
   return (
     <div
@@ -24,6 +33,7 @@ export function ApplePassCard({ preview, images, onFlipToBack, hasBackFields }: 
           url={images?.logo}
           label="Logo"
           className="h-[36px] w-[120px] object-contain"
+          placeholderColor={foregroundColor}
         />
         {/* Logo text — sits to the right of the logo, left-aligned, grows to push header field right */}
         {logoText && (
@@ -38,44 +48,56 @@ export function ApplePassCard({ preview, images, onFlipToBack, hasBackFields }: 
             </p>
           </div>
         )}
-        {/* Header field */}
-        {generic.headerFields?.[0] && (
-          <div className="text-right flex-shrink-0">
+        {/* Header fields — generic: max 1, storeCard: up to 3 */}
+        {fields.headerFields?.map((field) => (
+          <div key={field.key} className="text-right flex-shrink-0">
             <p className="text-[10px] uppercase tracking-wide" style={{ color: labelColor }}>
-              {generic.headerFields[0].label}
+              {field.label}
             </p>
             <p className="text-sm font-semibold" style={{ color: foregroundColor }}>
-              {generic.headerFields[0].value}
+              {field.value}
             </p>
           </div>
-        )}
+        ))}
       </div>
 
+      {/* Strip image — storeCard only, full width below header */}
+      {isStoreCard && (images?.strip || preview.stripUrl) && (
+        <ImageSlot
+          url={images?.strip ?? preview.stripUrl}
+          label="Strip"
+          className="w-full h-[100px] object-cover"
+          placeholderColor={foregroundColor}
+        />
+      )}
+
       {/* Primary zone (~80px) */}
-      {generic.primaryFields && generic.primaryFields.length > 0 && (
+      {fields.primaryFields && fields.primaryFields.length > 0 && (
         <div className="flex items-start justify-between px-3 py-2 gap-2" style={{ minHeight: '80px' }}>
           <div className="flex-1 min-w-0">
             <p className="text-[10px] uppercase tracking-wide" style={{ color: labelColor }}>
-              {generic.primaryFields[0].label}
+              {fields.primaryFields[0].label}
             </p>
             <p className="text-2xl font-bold truncate" style={{ color: foregroundColor }}>
-              {generic.primaryFields[0].value}
+              {fields.primaryFields[0].value}
             </p>
           </div>
-          {images?.thumbnail && (
+          {/* Thumbnail — generic only */}
+          {!isStoreCard && (images?.thumbnail || preview.thumbnailUrl) && (
             <ImageSlot
-              url={images.thumbnail}
+              url={images?.thumbnail ?? preview.thumbnailUrl}
               label="Photo"
               className="w-[90px] h-[90px] rounded object-cover flex-shrink-0"
+              placeholderColor={foregroundColor}
             />
           )}
         </div>
       )}
 
       {/* Secondary row (~44px) */}
-      {generic.secondaryFields && generic.secondaryFields.length > 0 && (
+      {fields.secondaryFields && fields.secondaryFields.length > 0 && (
         <div className="flex px-3 py-2 gap-4" style={{ minHeight: '44px' }}>
-          {generic.secondaryFields.slice(0, 2).map((field) => (
+          {fields.secondaryFields.slice(0, secAuxSlice).map((field) => (
             <div key={field.key} className="flex-1 min-w-0">
               <p className="text-[9px] uppercase tracking-wide" style={{ color: labelColor }}>
                 {field.label}
@@ -89,9 +111,9 @@ export function ApplePassCard({ preview, images, onFlipToBack, hasBackFields }: 
       )}
 
       {/* Auxiliary row (~44px) */}
-      {generic.auxiliaryFields && generic.auxiliaryFields.length > 0 && (
+      {fields.auxiliaryFields && fields.auxiliaryFields.length > 0 && (
         <div className="flex px-3 py-2 gap-4" style={{ minHeight: '44px' }}>
-          {generic.auxiliaryFields.slice(0, 2).map((field) => (
+          {fields.auxiliaryFields.slice(0, secAuxSlice).map((field) => (
             <div key={field.key} className="flex-1 min-w-0">
               <p className="text-[9px] uppercase tracking-wide" style={{ color: labelColor }}>
                 {field.label}
@@ -106,8 +128,11 @@ export function ApplePassCard({ preview, images, onFlipToBack, hasBackFields }: 
 
       {/* QR placeholder zone (~120px) */}
       <div className="flex items-center justify-center py-4">
-        <div className="flex items-center justify-center w-[100px] h-[100px] border-2 border-white/20 rounded-lg">
-          <QrCode className="w-12 h-12 text-white/30" />
+        <div
+          className="flex items-center justify-center w-[100px] h-[100px] rounded-lg"
+          style={{ border: `2px solid color-mix(in srgb, ${foregroundColor} 20%, transparent)` }}
+        >
+          <QrCode className="w-12 h-12" style={{ color: `color-mix(in srgb, ${foregroundColor} 30%, transparent)` }} />
         </div>
       </div>
 

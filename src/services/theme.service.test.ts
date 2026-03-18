@@ -7,7 +7,10 @@ import type { ThemeConfig } from '../lib/renderers/types.js';
 // Shared ThemeConfig factory for validation tests
 // ---------------------------------------------------------------------------
 
-function makeConfig(positionOverrides: ThemeConfig['positions'] = {}): ThemeConfig {
+function makeConfig(
+  positionOverrides: ThemeConfig['positions'] = {},
+  extraConfig: Partial<ThemeConfig> = {},
+): ThemeConfig {
   return {
     positions: positionOverrides,
     colors: {
@@ -15,6 +18,7 @@ function makeConfig(positionOverrides: ThemeConfig['positions'] = {}): ThemeConf
       foreground: '#ffffff',
       label: '#bbdefb',
     },
+    ...extraConfig,
   };
 }
 
@@ -114,22 +118,21 @@ describe('validateThemeConstraints — secondary: max 2', () => {
   });
 });
 
-describe('validateThemeConstraints — auxiliary: max 3', () => {
-  it('does not throw when auxiliary has exactly 3 fields', () => {
+describe('validateThemeConstraints — auxiliary: max 2 (generic)', () => {
+  it('does not throw when auxiliary has exactly 2 fields', () => {
     expect(() =>
       validateThemeConstraints(
         makeConfig({
           auxiliary: [
             { field: 'first_name' },
             { field: 'last_name' },
-            { field: 'birthdate' },
           ],
         }),
       ),
     ).not.toThrow();
   });
 
-  it('throws APPLE_FIELD_LIMIT_EXCEEDED when auxiliary has 4 fields', () => {
+  it('throws APPLE_FIELD_LIMIT_EXCEEDED when auxiliary has 3 fields', () => {
     try {
       validateThemeConstraints(
         makeConfig({
@@ -137,7 +140,6 @@ describe('validateThemeConstraints — auxiliary: max 3', () => {
             { field: 'first_name' },
             { field: 'last_name' },
             { field: 'birthdate' },
-            { field: 'valid_from' },
           ],
         }),
       );
@@ -149,6 +151,21 @@ describe('validateThemeConstraints — auxiliary: max 3', () => {
       expect(detail).toBeDefined();
       expect(detail!.field).toBe('positions.auxiliary.fields');
     }
+  });
+
+  it('allows 4 auxiliary fields for storeCard style', () => {
+    expect(() =>
+      validateThemeConstraints(
+        makeConfig({
+          auxiliary: [
+            { field: 'first_name' },
+            { field: 'last_name' },
+            { field: 'birthdate' },
+            { field: 'valid_from' },
+          ],
+        }, { apple_pass_style: 'storeCard' }),
+      ),
+    ).not.toThrow();
   });
 });
 
@@ -309,7 +326,7 @@ describe('validateThemeConfig — returns { apple, google } on valid config', ()
     const result = validateThemeConfig(
       makeConfig({ primary: [{ field: 'first_name' }] }),
     );
-    expect(result.apple.generic.primaryFields).toHaveLength(1);
+    expect(result.apple.generic!.primaryFields).toHaveLength(1);
   });
 });
 

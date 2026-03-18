@@ -9,7 +9,8 @@
  * their original indices when serializing back to ThemeConfig.
  */
 
-import type { CanonicalField, StudentFieldName, ThemeConfig } from '../../lib/preview/types';
+import type { CanonicalField, StudentFieldName, ThemeConfig, ApplePassStyle } from '../../lib/preview/types';
+import { APPLE_LIMITS_BY_STYLE, APPLE_SEC_AUX_COMBINED } from '../../lib/preview/types';
 
 // ---------------------------------------------------------------------------
 // Types
@@ -44,7 +45,9 @@ export interface FormValues {
   logoUrl: string;
   heroUrl: string;
   thumbUrl: string;
+  stripUrl: string;
   iconUrl: string;
+  applePassStyle: ApplePassStyle;
 }
 
 export type PositionName = 'header' | 'primary' | 'secondary' | 'auxiliary' | 'back';
@@ -60,19 +63,30 @@ export type CombinedSlots = Record<PositionName, CombinedSlotEntry[]>;
 // ---------------------------------------------------------------------------
 
 /**
- * Maximum editable slot counts per position (Apple Wallet generic pass limits).
+ * Get maximum editable slot counts per position for a given Apple pass style.
  * `back` is unlimited in Apple Wallet; Google Wallet maps sec/aux/back to
  * textModulesData in canonical order without a hard UI cap.
  */
-export const POSITION_CAPS: Record<PositionName, number> = {
-  header: 1,
-  primary: 1,
-  secondary: 2,
-  auxiliary: 2,
-  back: Infinity,
-} as const;
+export function getPositionCaps(style: ApplePassStyle): Record<PositionName, number> {
+  const limits = APPLE_LIMITS_BY_STYLE[style];
+  return {
+    header: limits.header,
+    primary: limits.primary,
+    secondary: limits.secondary,
+    auxiliary: limits.auxiliary,
+    back: Infinity,
+  };
+}
 
-/** Apple Wallet secondary + auxiliary combined field limit. */
+/** Default caps for backward compatibility (generic style). */
+export const POSITION_CAPS: Record<PositionName, number> = getPositionCaps('generic');
+
+/** Get combined secondary+auxiliary limit for a given style. null = no combined limit. */
+export function getSecAuxCombinedMax(style: ApplePassStyle): number | null {
+  return APPLE_SEC_AUX_COMBINED[style];
+}
+
+/** Apple Wallet secondary + auxiliary combined field limit (generic default). */
 export const SEC_AUX_COMBINED_MAX = 4;
 
 /** Default slot inserted when the user clicks "+ Add field". */
@@ -143,7 +157,9 @@ export function themeConfigToForm(config: ThemeConfig): {
     logoUrl: config.images?.logo ?? '',
     heroUrl: config.images?.hero ?? '',
     thumbUrl: config.images?.thumbnail ?? '',
+    stripUrl: config.images?.strip ?? '',
     iconUrl: config.images?.icon ?? '',
+    applePassStyle: config.apple_pass_style ?? 'generic',
   };
 
   const combinedSlots: CombinedSlots = {
@@ -257,12 +273,14 @@ export function formToThemeConfig(
     ...(formValues.logoUrl && { logo: formValues.logoUrl }),
     ...(formValues.heroUrl && { hero: formValues.heroUrl }),
     ...(formValues.thumbUrl && { thumbnail: formValues.thumbUrl }),
+    ...(formValues.stripUrl && { strip: formValues.stripUrl }),
     ...(formValues.iconUrl && { icon: formValues.iconUrl }),
   };
   const images = Object.keys(imagesObj).length > 0 ? imagesObj : undefined;
 
   return {
     ...existingConfig,
+    apple_pass_style: formValues.applePassStyle,
     positions,
     colors,
     ...(images !== undefined ? { images } : {}),

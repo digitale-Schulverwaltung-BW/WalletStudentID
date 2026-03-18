@@ -1,6 +1,7 @@
 import { QrCode } from 'lucide-react';
 import type { GooglePassPreview, ThemeConfig } from '@/lib/preview/types';
 import { ImageSlot } from './ImageSlot';
+import { shouldUseDarkText } from './color-utils';
 
 interface GooglePassCardProps {
   preview: GooglePassPreview;
@@ -9,6 +10,12 @@ interface GooglePassCardProps {
 
 export function GooglePassCard({ preview, images }: GooglePassCardProps) {
   const { cardTitle, header, subheader, textModulesData, hexBackgroundColor } = preview;
+
+  const dark = shouldUseDarkText(hexBackgroundColor);
+  const textColor = dark ? '#1f1f1f' : '#ffffff';
+  const mutedColor = dark ? 'rgba(31,31,31,0.6)' : 'rgba(255,255,255,0.6)';
+  const subtleColor = dark ? 'rgba(31,31,31,0.8)' : 'rgba(255,255,255,0.8)';
+  const borderColor = dark ? 'rgba(31,31,31,0.1)' : 'rgba(255,255,255,0.1)';
 
   return (
     <div
@@ -22,19 +29,20 @@ export function GooglePassCard({ preview, images }: GooglePassCardProps) {
           url={images?.icon}
           label="Icon"
           className="w-[48px] h-[48px] rounded-full object-cover flex-shrink-0"
+          placeholderColor={textColor}
         />
         {/* Title + header/subheader */}
         <div className="flex-1 min-w-0">
-          <p className="text-xs font-semibold text-white truncate">
+          <p className="text-xs font-semibold truncate" style={{ color: textColor }}>
             {cardTitle.defaultValue.value}
           </p>
           {header && (
-            <p className="text-sm font-bold text-white truncate">
+            <p className="text-sm font-bold truncate" style={{ color: textColor }}>
               {header.defaultValue.value}
             </p>
           )}
           {subheader && (
-            <p className="text-xs text-white/80 truncate">
+            <p className="text-xs truncate" style={{ color: subtleColor }}>
               {subheader.defaultValue.value}
             </p>
           )}
@@ -47,6 +55,7 @@ export function GooglePassCard({ preview, images }: GooglePassCardProps) {
           url={images.hero}
           label="Hero Image"
           className="w-full h-[104px] object-cover"
+          placeholderColor={textColor}
         />
       )}
 
@@ -56,10 +65,11 @@ export function GooglePassCard({ preview, images }: GooglePassCardProps) {
           {textModulesData.map((mod, idx) => (
             <div
               key={mod.id}
-              className={`px-4 py-2 ${idx < textModulesData.length - 1 ? 'border-b border-white/10' : ''}`}
+              className="px-4 py-2"
+              style={idx < textModulesData.length - 1 ? { borderBottom: `1px solid ${borderColor}` } : undefined}
             >
-              <p className="text-[10px] uppercase tracking-wide text-white/60">{mod.header}</p>
-              <p className="text-sm text-white mt-0.5">{mod.body}</p>
+              <p className="text-[10px] uppercase tracking-wide" style={{ color: mutedColor }}>{mod.header}</p>
+              <p className="text-sm mt-0.5" style={{ color: textColor }}>{mod.body}</p>
             </div>
           ))}
         </div>
@@ -67,8 +77,11 @@ export function GooglePassCard({ preview, images }: GooglePassCardProps) {
 
       {/* QR placeholder zone */}
       <div className="flex items-center justify-center py-4">
-        <div className="flex items-center justify-center w-[100px] h-[100px] border-2 border-white/30 rounded-lg">
-          <QrCode className="w-12 h-12 text-white/30" />
+        <div
+          className="flex items-center justify-center w-[100px] h-[100px] rounded-lg"
+          style={{ border: `2px solid ${borderColor}` }}
+        >
+          <QrCode className="w-12 h-12" style={{ color: mutedColor }} />
         </div>
       </div>
     </div>

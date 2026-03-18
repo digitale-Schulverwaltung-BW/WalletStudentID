@@ -30,6 +30,8 @@ const emptyFormValues: FormValues = {
   heroUrl: '',
   thumbUrl: '',
   iconUrl: '',
+  stripUrl: '',
+  applePassStyle: 'generic' as const,
 };
 
 const emptyCombinedSlots: CombinedSlots = {

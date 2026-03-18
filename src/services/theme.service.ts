@@ -2,7 +2,8 @@ import { eq, and, desc } from 'drizzle-orm';
 import { themes } from '../db/schema.js';
 import { withTenant } from '../plugins/database.js';
 import { ValidationError, NotFoundError, ConflictError } from '../lib/errors.js';
-import type { ThemeConfig, RenderingPreview } from '../lib/renderers/types.js';
+import type { ThemeConfig, RenderingPreview, ApplePassStyle } from '../lib/renderers/types.js';
+import { APPLE_LIMITS_BY_STYLE, APPLE_SEC_AUX_COMBINED } from '../lib/renderers/types.js';
 import { renderApplePreview } from '../lib/renderers/apple.renderer.js';
 import { renderGooglePreview } from '../lib/renderers/google.renderer.js';
 import type { Database } from '../plugins/database.js';
@@ -14,29 +15,19 @@ import type { Database } from '../plugins/database.js';
 export type ThemeRecord = typeof themes.$inferSelect;
 
 // ---------------------------------------------------------------------------
-// Apple platform constraints (per PLAN 02-03 specification)
-// header: 1, primary: 1, secondary: 2, auxiliary: 3, back: unlimited
-// Combined secondary + auxiliary constraint: max 4 (for square barcode / QR code layout)
-// ---------------------------------------------------------------------------
-
-const APPLE_LIMITS: Record<string, number> = {
-  header:    1,
-  primary:   1,
-  secondary: 2,
-  auxiliary: 3,
-  back:      Infinity,
-};
-
-// ---------------------------------------------------------------------------
 // Platform constraint validation (Layer 2 — service layer)
 // Layer 1 (Ajv/Fastify structural shape) is handled at the route layer.
+// Apple field limits are defined per style in APPLE_LIMITS_BY_STYLE (types.ts).
 // ---------------------------------------------------------------------------
 
 /**
  * Validate a ThemeConfig against Apple platform constraints.
+ * Limits are resolved from the config's apple_pass_style (defaults to 'generic').
  * Throws ValidationError with field-level errors if any constraint is violated.
  */
 export function validateThemeConstraints(config: ThemeConfig): void {
+  const style: ApplePassStyle = config.apple_pass_style ?? 'generic';
+  const limits = APPLE_LIMITS_BY_STYLE[style];
   const errors: Array<{ field: string; code: string; message: string }> = [];
 
   for (const position of Object.keys(config.positions) as Array<keyof typeof config.positions>) {
@@ -66,26 +57,29 @@ export function validateThemeConstraints(config: ThemeConfig): void {
       }
     });
 
-    const limit = APPLE_LIMITS[position as string];
+    const limit = limits[position as string];
     if (limit !== undefined && fieldDefs.length > limit) {
       errors.push({
         field: `positions.${position}.fields`,
         code: 'APPLE_FIELD_LIMIT_EXCEEDED',
-        message: `Apple generic pass allows max ${limit} field(s) in ${position}, got ${fieldDefs.length}`,
+        message: `Apple ${style} pass allows max ${limit} field(s) in ${position}, got ${fieldDefs.length}`,
       });
     }
   }
 
-  // Combined secondary + auxiliary slot count constraint (Apple generic pass with square barcode)
-  const secondary = config.positions.secondary?.length ?? 0;
-  const auxiliary = config.positions.auxiliary?.length ?? 0;
-  const total = secondary + auxiliary;
-  if (total > 4) {
-    errors.push({
-      field: 'positions.secondary+auxiliary',
-      code: 'APPLE_COMBINED_FIELD_LIMIT_EXCEEDED',
-      message: `Apple generic pass: secondary + auxiliary fields combined max 4, got ${total}`,
-    });
+  // Combined secondary + auxiliary slot count constraint (style-dependent)
+  const combinedLimit = APPLE_SEC_AUX_COMBINED[style];
+  if (combinedLimit !== null) {
+    const secondary = config.positions.secondary?.length ?? 0;
+    const auxiliary = config.positions.auxiliary?.length ?? 0;
+    const total = secondary + auxiliary;
+    if (total > combinedLimit) {
+      errors.push({
+        field: 'positions.secondary+auxiliary',
+        code: 'APPLE_COMBINED_FIELD_LIMIT_EXCEEDED',
+        message: `Apple ${style} pass: secondary + auxiliary fields combined max ${combinedLimit}, got ${total}`,
+      });
+    }
   }
 
   if (errors.length > 0) {

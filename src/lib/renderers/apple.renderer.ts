@@ -1,4 +1,4 @@
-import type { ThemeConfig, ApplePassPreview, ApplePassField, CanonicalField, StudentFieldName } from './types.js';
+import type { ThemeConfig, ApplePassPreview, ApplePassField, AppleFieldArrays, CanonicalField, StudentFieldName, ApplePassStyle } from './types.js';
 import { resolveFieldKey, resolveFieldLabel, resolveFieldValue } from './types.js';
 
 // ---------------------------------------------------------------------------
@@ -34,12 +34,16 @@ const PLACEHOLDER: Record<StudentFieldName, string> = {
  *
  * - Hex colors are converted to rgb() format required by Apple PassKit.
  * - Each canonical position maps to the corresponding Apple field array.
- * - apple_overrides are shallow-merged onto result.generic at the end.
+ * - Field arrays are placed under a style-keyed property (`generic` or `storeCard`)
+ *   to mirror Apple's actual pass.json structure.
+ * - apple_overrides are shallow-merged onto the style-keyed object at the end.
  *   Protected fields (barcode, passTypeIdentifier, serialNumber) are stripped
  *   from overrides before merging — these are system fields and must not be
  *   overridden via theme config.
  */
 export function renderApplePreview(config: ThemeConfig): ApplePassPreview {
+  const style: ApplePassStyle = config.apple_pass_style ?? 'generic';
+
   /** Map a canonical field list to Apple field objects, omitting undefined arrays */
   function toFields(fields: CanonicalField[] | undefined): ApplePassField[] | undefined {
     if (!fields || fields.length === 0) return undefined;
@@ -50,42 +54,46 @@ export function renderApplePreview(config: ThemeConfig): ApplePassPreview {
     }));
   }
 
-  // Build generic object — only include keys that have values (no undefined keys)
-  const generic: ApplePassPreview['generic'] = {};
+  // Build field arrays — only include keys that have values (no undefined keys)
+  const fieldArrays: AppleFieldArrays = {};
   const headerFields    = toFields(config.positions.header);
   const primaryFields   = toFields(config.positions.primary);
   const secondaryFields = toFields(config.positions.secondary);
   const auxiliaryFields = toFields(config.positions.auxiliary);
   const backFields      = toFields(config.positions.back);
 
-  if (headerFields)    generic.headerFields    = headerFields;
-  if (primaryFields)   generic.primaryFields   = primaryFields;
-  if (secondaryFields) generic.secondaryFields = secondaryFields;
-  if (auxiliaryFields) generic.auxiliaryFields = auxiliaryFields;
-  if (backFields)      generic.backFields      = backFields;
+  if (headerFields)    fieldArrays.headerFields    = headerFields;
+  if (primaryFields)   fieldArrays.primaryFields   = primaryFields;
+  if (secondaryFields) fieldArrays.secondaryFields = secondaryFields;
+  if (auxiliaryFields) fieldArrays.auxiliaryFields  = auxiliaryFields;
+  if (backFields)      fieldArrays.backFields       = backFields;
 
-  const result: ApplePassPreview = {
-    generic,
+  const result = {
+    passStyle: style,
+    [style]: fieldArrays,
     backgroundColor:    hexToRgb(config.colors.background),
     foregroundColor:    hexToRgb(config.colors.foreground),
     labelColor:         hexToRgb(config.colors.label),
     passTypeIdentifier: '{{TENANT_PASS_TYPE_IDENTIFIER}}',
     serialNumber:       '00000000-0000-0000-0000-000000000000',
     barcode: {
-      format:          'PKBarcodeFormatQR',
+      format:          'PKBarcodeFormatQR' as const,
       message:         'https://example.edu/verify/{{SERIAL}}',
       messageEncoding: 'iso-8859-1',
     },
-  };
+    ...(style === 'storeCard'
+      ? { stripUrl: config.images?.strip }
+      : { thumbnailUrl: config.images?.thumbnail }),
+  } as ApplePassPreview;
 
-  // Shallow-merge apple_overrides onto result.generic
+  // Shallow-merge apple_overrides onto the style-keyed field arrays
   // Strip protected system fields before merging to prevent override of barcode/passTypeIdentifier/serialNumber
   if (config.apple_overrides) {
     const safeOverrides = { ...config.apple_overrides };
     delete safeOverrides['barcode'];
     delete safeOverrides['passTypeIdentifier'];
     delete safeOverrides['serialNumber'];
-    Object.assign(result.generic, safeOverrides);
+    Object.assign(result[style]!, safeOverrides);
   }
 
   return result;

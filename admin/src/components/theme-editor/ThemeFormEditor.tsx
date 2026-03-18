@@ -2,15 +2,15 @@ import { forwardRef, useEffect, useImperativeHandle, useState } from 'react';
 import { useFieldArray, useForm } from 'react-hook-form';
 
 import { Input } from '@/components/ui/input';
-import type { ThemeConfig } from '@/lib/preview/types';
+import type { ThemeConfig, ApplePassStyle } from '@/lib/preview/types';
 import { ColorRow } from './ColorRow';
 import { ImageUrlRow } from './ImageUrlRow';
 import { PositionSection } from './PositionSection';
 import {
   DEFAULT_SLOT,
-  POSITION_CAPS,
-  SEC_AUX_COMBINED_MAX,
   STUDENT_FIELD_OPTIONS,
+  getPositionCaps,
+  getSecAuxCombinedMax,
   type CombinedSlots,
   type FormValues,
   formToThemeConfig,
@@ -45,7 +45,9 @@ export const ThemeFormEditor = forwardRef<ThemeFormEditorHandle, ThemeFormEditor
         logoUrl: '',
         heroUrl: '',
         thumbUrl: '',
+        stripUrl: '',
         iconUrl: '',
+        applePassStyle: 'generic',
       },
     });
 
@@ -66,7 +68,13 @@ export const ThemeFormEditor = forwardRef<ThemeFormEditorHandle, ThemeFormEditor
     const [logoUrl, setLogoUrl] = useState(config.images?.logo ?? '');
     const [heroUrl, setHeroUrl] = useState(config.images?.hero ?? '');
     const [thumbUrl, setThumbUrl] = useState(config.images?.thumbnail ?? '');
+    const [stripUrl, setStripUrl] = useState(config.images?.strip ?? '');
     const [iconUrl, setIconUrl] = useState(config.images?.icon ?? '');
+
+    // Apple pass style state
+    const [applePassStyle, setApplePassStyle] = useState<ApplePassStyle>(config.apple_pass_style ?? 'generic');
+    const caps = getPositionCaps(applePassStyle);
+    const secAuxMax = getSecAuxCombinedMax(applePassStyle);
 
     // Apple-only fields
     const [appleLogoTextField, setAppleLogoTextField] = useState<StudentFieldName | ''>(config.apple_logo_text?.field ?? '');
@@ -87,24 +95,31 @@ export const ThemeFormEditor = forwardRef<ThemeFormEditorHandle, ThemeFormEditor
       // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []); // intentionally empty deps — seed once at mount only
 
-    // Combined sec+aux disable logic
+    // Combined sec+aux disable logic (style-aware)
     const secAuxTotal = secondaryFields.length + auxiliaryFields.length;
     const disableAddSecondary =
-      secondaryFields.length >= POSITION_CAPS.secondary || secAuxTotal >= SEC_AUX_COMBINED_MAX;
+      secondaryFields.length >= caps.secondary || (secAuxMax !== null && secAuxTotal >= secAuxMax);
     const disableAddAuxiliary =
-      auxiliaryFields.length >= POSITION_CAPS.auxiliary || secAuxTotal >= SEC_AUX_COMBINED_MAX;
+      auxiliaryFields.length >= caps.auxiliary || (secAuxMax !== null && secAuxTotal >= secAuxMax);
+
+    // Helper: build the current images object from state
+    function buildImages(): NonNullable<ThemeConfig['images']> {
+      return {
+        ...(logoUrl ? { logo: logoUrl } : {}),
+        ...(heroUrl ? { hero: heroUrl } : {}),
+        ...(thumbUrl ? { thumbnail: thumbUrl } : {}),
+        ...(stripUrl ? { strip: stripUrl } : {}),
+        ...(iconUrl ? { icon: iconUrl } : {}),
+      };
+    }
 
     // Helper: build a current ThemeConfig from form state + color/image/text state
     function buildCurrentConfig(): ThemeConfig {
       return formToThemeConfig(getValues(), combinedSlots, {
         ...config,
+        apple_pass_style: applePassStyle,
         colors: { background: bgColor, foreground: fgColor, label: labelColor },
-        images: {
-          ...(logoUrl ? { logo: logoUrl } : {}),
-          ...(heroUrl ? { hero: heroUrl } : {}),
-          ...(thumbUrl ? { thumbnail: thumbUrl } : {}),
-          ...(iconUrl ? { icon: iconUrl } : {}),
-        },
+        images: buildImages(),
         apple_logo_text: appleLogoTextField ? { field: appleLogoTextField, ...(appleLogoTextLabel ? { label: appleLogoTextLabel } : {}) } : undefined,
       });
     }
@@ -127,171 +142,116 @@ export const ThemeFormEditor = forwardRef<ThemeFormEditorHandle, ThemeFormEditor
         setLogoUrl(newConfig.images?.logo ?? '');
         setHeroUrl(newConfig.images?.hero ?? '');
         setThumbUrl(newConfig.images?.thumbnail ?? '');
+        setStripUrl(newConfig.images?.strip ?? '');
         setIconUrl(newConfig.images?.icon ?? '');
+        setApplePassStyle(newConfig.apple_pass_style ?? 'generic');
         setAppleLogoTextField(newConfig.apple_logo_text?.field ?? '');
         setAppleLogoTextLabel(newConfig.apple_logo_text?.label ?? '');
       },
     }));
 
-    // Color change handlers — update state and notify parent immediately
-    function handleBgColorChange(v: string) {
-      setBgColor(v);
-      setValue('bgColor', v);
+    // Shared helper: notify parent with current config after a state change
+    function notifyConfigChange(overrides: Partial<ThemeConfig> = {}) {
       onConfigChange(
         formToThemeConfig(getValues(), combinedSlots, {
           ...config,
-          colors: { background: v, foreground: fgColor, label: labelColor },
-          images: {
-            ...(logoUrl ? { logo: logoUrl } : {}),
-            ...(heroUrl ? { hero: heroUrl } : {}),
-            ...(thumbUrl ? { thumbnail: thumbUrl } : {}),
-            ...(iconUrl ? { icon: iconUrl } : {}),
-          },
+          apple_pass_style: applePassStyle,
+          colors: { background: bgColor, foreground: fgColor, label: labelColor },
+          images: buildImages(),
+          apple_logo_text: appleLogoTextField ? { field: appleLogoTextField, ...(appleLogoTextLabel ? { label: appleLogoTextLabel } : {}) } : undefined,
+          ...overrides,
         }),
       );
+    }
+
+    // Color change handlers
+    function handleBgColorChange(v: string) {
+      setBgColor(v);
+      setValue('bgColor', v);
+      notifyConfigChange({ colors: { background: v, foreground: fgColor, label: labelColor } });
     }
 
     function handleFgColorChange(v: string) {
       setFgColor(v);
       setValue('fgColor', v);
-      onConfigChange(
-        formToThemeConfig(getValues(), combinedSlots, {
-          ...config,
-          colors: { background: bgColor, foreground: v, label: labelColor },
-          images: {
-            ...(logoUrl ? { logo: logoUrl } : {}),
-            ...(heroUrl ? { hero: heroUrl } : {}),
-            ...(thumbUrl ? { thumbnail: thumbUrl } : {}),
-            ...(iconUrl ? { icon: iconUrl } : {}),
-          },
-        }),
-      );
+      notifyConfigChange({ colors: { background: bgColor, foreground: v, label: labelColor } });
     }
 
     function handleLabelColorChange(v: string) {
       setLabelColor(v);
       setValue('labelColor', v);
-      onConfigChange(
-        formToThemeConfig(getValues(), combinedSlots, {
-          ...config,
-          colors: { background: bgColor, foreground: fgColor, label: v },
-          images: {
-            ...(logoUrl ? { logo: logoUrl } : {}),
-            ...(heroUrl ? { hero: heroUrl } : {}),
-            ...(thumbUrl ? { thumbnail: thumbUrl } : {}),
-            ...(iconUrl ? { icon: iconUrl } : {}),
-          },
-        }),
-      );
+      notifyConfigChange({ colors: { background: bgColor, foreground: fgColor, label: v } });
     }
 
     // Image change handlers
     function makeImageChangeHandler(
       setter: (v: string) => void,
-      field: 'logoUrl' | 'heroUrl' | 'thumbUrl' | 'iconUrl',
-      buildImages: (v: string) => NonNullable<ThemeConfig['images']>,
+      field: 'logoUrl' | 'heroUrl' | 'thumbUrl' | 'stripUrl' | 'iconUrl',
     ) {
       return (v: string) => {
         setter(v);
         setValue(field, v);
-        onConfigChange(
-          formToThemeConfig(getValues(), combinedSlots, {
-            ...config,
-            colors: { background: bgColor, foreground: fgColor, label: labelColor },
-            images: buildImages(v),
-          }),
-        );
+        handleFormChange();
       };
     }
 
-    const handleLogoUrlChange = makeImageChangeHandler(setLogoUrl, 'logoUrl', (v) => ({
-      ...(v ? { logo: v } : {}),
-      ...(heroUrl ? { hero: heroUrl } : {}),
-      ...(thumbUrl ? { thumbnail: thumbUrl } : {}),
-      ...(iconUrl ? { icon: iconUrl } : {}),
-    }));
+    const handleLogoUrlChange = makeImageChangeHandler(setLogoUrl, 'logoUrl');
+    const handleHeroUrlChange = makeImageChangeHandler(setHeroUrl, 'heroUrl');
+    const handleThumbUrlChange = makeImageChangeHandler(setThumbUrl, 'thumbUrl');
+    const handleStripUrlChange = makeImageChangeHandler(setStripUrl, 'stripUrl');
+    const handleIconUrlChange = makeImageChangeHandler(setIconUrl, 'iconUrl');
 
-    const handleHeroUrlChange = makeImageChangeHandler(setHeroUrl, 'heroUrl', (v) => ({
-      ...(logoUrl ? { logo: logoUrl } : {}),
-      ...(v ? { hero: v } : {}),
-      ...(thumbUrl ? { thumbnail: thumbUrl } : {}),
-      ...(iconUrl ? { icon: iconUrl } : {}),
-    }));
-
-    const handleThumbUrlChange = makeImageChangeHandler(setThumbUrl, 'thumbUrl', (v) => ({
-      ...(logoUrl ? { logo: logoUrl } : {}),
-      ...(heroUrl ? { hero: heroUrl } : {}),
-      ...(v ? { thumbnail: v } : {}),
-      ...(iconUrl ? { icon: iconUrl } : {}),
-    }));
-
-    const handleIconUrlChange = makeImageChangeHandler(setIconUrl, 'iconUrl', (v) => ({
-      ...(logoUrl ? { logo: logoUrl } : {}),
-      ...(heroUrl ? { hero: heroUrl } : {}),
-      ...(thumbUrl ? { thumbnail: thumbUrl } : {}),
-      ...(v ? { icon: v } : {}),
-    }));
-
-    function notifyAppleLogoText(field: StudentFieldName | '', label: string) {
-      onConfigChange(
-        formToThemeConfig(getValues(), combinedSlots, {
-          ...config,
-          colors: { background: bgColor, foreground: fgColor, label: labelColor },
-          images: {
-            ...(logoUrl ? { logo: logoUrl } : {}),
-            ...(heroUrl ? { hero: heroUrl } : {}),
-            ...(thumbUrl ? { thumbnail: thumbUrl } : {}),
-            ...(iconUrl ? { icon: iconUrl } : {}),
-          },
-          apple_logo_text: field ? { field, ...(label ? { label } : {}) } : undefined,
-        }),
-      );
+    // Apple pass style handler
+    function handleApplePassStyleChange(style: ApplePassStyle) {
+      setApplePassStyle(style);
+      setValue('applePassStyle', style);
+      handleFormChange();
     }
 
     function handleAppleLogoTextFieldChange(field: StudentFieldName | '') {
       setAppleLogoTextField(field);
-      notifyAppleLogoText(field, appleLogoTextLabel);
+      notifyConfigChange({ apple_logo_text: field ? { field, ...(appleLogoTextLabel ? { label: appleLogoTextLabel } : {}) } : undefined });
     }
 
     function handleAppleLogoTextLabelChange(label: string) {
       setAppleLogoTextLabel(label);
-      notifyAppleLogoText(appleLogoTextField, label);
+      notifyConfigChange({ apple_logo_text: appleLogoTextField ? { field: appleLogoTextField, ...(label ? { label } : {}) } : undefined });
     }
 
     return (
       <div className="space-y-6">
-        {/* Field Positions */}
+        {/* Layout — shared field positions */}
         <section className="space-y-4">
-          <h2 className="text-base font-semibold">Field Positions</h2>
+          <h2 className="text-base font-semibold">Layout</h2>
           <form onChange={handleFormChange} className="space-y-4">
             <PositionSection
               title="Header"
               positionName="header"
-              cap={POSITION_CAPS.header}
+              cap={caps.header}
               fields={headerFields}
               combinedSlots={combinedSlots.header}
               control={control}
               onAppend={() => { appendHeader({ ...DEFAULT_SLOT }); handleFormChange(); }}
               onRemove={(i) => { removeHeader(i); handleFormChange(); }}
-              disableAdd={headerFields.length >= POSITION_CAPS.header}
+              disableAdd={headerFields.length >= caps.header}
             />
 
             <PositionSection
               title="Primary"
               positionName="primary"
-              cap={POSITION_CAPS.primary}
+              cap={caps.primary}
               fields={primaryFields}
               combinedSlots={combinedSlots.primary}
               control={control}
               onAppend={() => { appendPrimary({ ...DEFAULT_SLOT }); handleFormChange(); }}
               onRemove={(i) => { removePrimary(i); handleFormChange(); }}
-              disableAdd={primaryFields.length >= POSITION_CAPS.primary}
+              disableAdd={primaryFields.length >= caps.primary}
             />
 
             <PositionSection
               title="Secondary"
               positionName="secondary"
-              cap={POSITION_CAPS.secondary}
+              cap={caps.secondary}
               fields={secondaryFields}
               combinedSlots={combinedSlots.secondary}
               control={control}
@@ -300,14 +260,16 @@ export const ThemeFormEditor = forwardRef<ThemeFormEditorHandle, ThemeFormEditor
               disableAdd={disableAddSecondary}
             />
 
-            <p className="text-xs text-muted-foreground">
-              Secondary + Auxiliary combined: {secAuxTotal} / {SEC_AUX_COMBINED_MAX} (Apple limit)
-            </p>
+            {secAuxMax !== null && (
+              <p className="text-xs text-muted-foreground">
+                Secondary + Auxiliary combined: {secAuxTotal} / {secAuxMax} (Apple limit)
+              </p>
+            )}
 
             <PositionSection
               title="Auxiliary"
               positionName="auxiliary"
-              cap={POSITION_CAPS.auxiliary}
+              cap={caps.auxiliary}
               fields={auxiliaryFields}
               combinedSlots={combinedSlots.auxiliary}
               control={control}
@@ -319,7 +281,7 @@ export const ThemeFormEditor = forwardRef<ThemeFormEditorHandle, ThemeFormEditor
             <PositionSection
               title="Back"
               positionName="back"
-              cap={POSITION_CAPS.back}
+              cap={caps.back}
               fields={backFields}
               combinedSlots={combinedSlots.back}
               control={control}
@@ -334,29 +296,32 @@ export const ThemeFormEditor = forwardRef<ThemeFormEditorHandle, ThemeFormEditor
         <section className="space-y-3">
           <h2 className="text-base font-semibold">Colors</h2>
           <ColorRow label="Background" value={bgColor} onChange={handleBgColorChange} />
-          <ColorRow label="Foreground" value={fgColor} onChange={handleFgColorChange} badge="Apple only" />
-          <ColorRow label="Label" value={labelColor} onChange={handleLabelColorChange} badge="Apple only" />
         </section>
 
-        {/* Images */}
-        <section className="space-y-3">
-          <h2 className="text-base font-semibold">Images</h2>
-          <ImageUrlRow label="Logo" value={logoUrl} onChange={handleLogoUrlChange} />
-          <ImageUrlRow label="Hero" value={heroUrl} onChange={handleHeroUrlChange} />
-          <ImageUrlRow label="Thumbnail" value={thumbUrl} onChange={handleThumbUrlChange} />
-          <ImageUrlRow label="Icon" value={iconUrl} onChange={handleIconUrlChange} />
-        </section>
-
-        {/* Apple-only fields */}
+        {/* Apple Wallet */}
         <section className="space-y-3">
           <h2 className="text-base font-semibold">Apple Wallet</h2>
+
+          {/* Pass Style */}
           <div className="flex items-center gap-3">
-            <span className="w-24 text-sm font-medium flex flex-col items-start gap-0.5">
-              <span>Logo text</span>
-              <span className="text-[10px] font-normal text-muted-foreground border rounded px-1 py-px leading-tight">
-                Apple only
-              </span>
-            </span>
+            <span className="w-24 text-sm font-medium">Pass Style</span>
+            <select
+              value={applePassStyle}
+              onChange={(e) => handleApplePassStyleChange(e.target.value as ApplePassStyle)}
+              className="flex h-9 rounded-md border px-3 py-1 text-sm shadow-sm focus-visible:outline-none"
+            >
+              <option value="generic">Generic</option>
+              <option value="storeCard">Store Card</option>
+            </select>
+          </div>
+
+          {/* Apple-only colors */}
+          <ColorRow label="Foreground" value={fgColor} onChange={handleFgColorChange} />
+          <ColorRow label="Label" value={labelColor} onChange={handleLabelColorChange} />
+
+          {/* Logo text */}
+          <div className="flex items-center gap-3">
+            <span className="w-24 text-sm font-medium">Logo text</span>
             <select
               value={appleLogoTextField}
               onChange={(e) => handleAppleLogoTextFieldChange(e.target.value as StudentFieldName | '')}
@@ -374,6 +339,21 @@ export const ThemeFormEditor = forwardRef<ThemeFormEditorHandle, ThemeFormEditor
               className="flex-1"
             />
           </div>
+
+          {/* Apple images: Logo, Thumbnail/Strip, Icon */}
+          <ImageUrlRow label="Logo" value={logoUrl} onChange={handleLogoUrlChange} />
+          {applePassStyle === 'generic' ? (
+            <ImageUrlRow label="Thumbnail" value={thumbUrl} onChange={handleThumbUrlChange} />
+          ) : (
+            <ImageUrlRow label="Strip" value={stripUrl} onChange={handleStripUrlChange} />
+          )}
+          <ImageUrlRow label="Icon" value={iconUrl} onChange={handleIconUrlChange} />
+        </section>
+
+        {/* Google Wallet */}
+        <section className="space-y-3">
+          <h2 className="text-base font-semibold">Google Wallet</h2>
+          <ImageUrlRow label="Hero" value={heroUrl} onChange={handleHeroUrlChange} />
         </section>
       </div>
     );

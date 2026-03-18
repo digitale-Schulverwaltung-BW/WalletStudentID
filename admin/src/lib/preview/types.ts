@@ -18,6 +18,12 @@ export type StudentFieldName =
   | 'school_url';
 
 // ---------------------------------------------------------------------------
+// Apple pass styles
+// ---------------------------------------------------------------------------
+
+export type ApplePassStyle = 'generic' | 'storeCard';
+
+// ---------------------------------------------------------------------------
 // Canonical field — a reference to one or more student data fields
 // ---------------------------------------------------------------------------
 
@@ -60,22 +66,29 @@ export function resolveFieldValue(
 
 export interface ThemeConfig {
   /**
+   * Apple pass style — determines field limits and image layout.
+   * Defaults to 'generic' when absent (backward compatible).
+   * Google Wallet always uses GenericObject regardless of this setting.
+   */
+  apple_pass_style?: ApplePassStyle;
+
+  /**
    * Canonical positions — omitting a position hides it entirely on both platforms.
    * Field counts per position are validated against platform constraints at theme creation.
    *
-   * Apple generic pass limits (with square barcode):
-   *   header: max 1, primary: max 1, secondary: max 2, auxiliary: max 2,
-   *   secondary + auxiliary combined: max 4, back: unlimited
+   * Apple field limits vary by pass style (see APPLE_LIMITS_BY_STYLE):
+   *   generic:   header 1, primary 1, secondary 2, auxiliary 2, sec+aux ≤ 4
+   *   storeCard: header 3, primary 1, secondary 4, auxiliary 4
    *
    * Google Wallet GenericObject mapping:
    *   header → .header (LocalizedString), primary → .subheader (LocalizedString),
    *   secondary/auxiliary/back → .textModulesData[] (in canonical order)
    */
   positions: {
-    header?:    CanonicalField[];  // Apple: max 1; Google: maps to .header property
+    header?:    CanonicalField[];  // Apple: style-dependent; Google: maps to .header property
     primary?:   CanonicalField[];  // Apple: max 1; Google: maps to .subheader property
-    secondary?: CanonicalField[];  // Apple: max 2 (sec+aux combined <=4); Google: textModulesData[0..1]
-    auxiliary?: CanonicalField[];  // Apple: max 2 (sec+aux combined <=4); Google: textModulesData[2..3]
+    secondary?: CanonicalField[];  // Apple: style-dependent; Google: textModulesData[0..n]
+    auxiliary?: CanonicalField[];  // Apple: style-dependent; Google: textModulesData[n..]
     back?:      CanonicalField[];  // Apple: unlimited; Google: additional textModulesData
   };
 
@@ -114,8 +127,9 @@ export interface ThemeConfig {
    */
   images?: {
     logo?:      string;  // URL or asset key
-    hero?:      string;  // URL or asset key — Google heroImage; Apple: strip
-    thumbnail?: string;  // URL or asset key — Apple thumbnail; Google: logo fallback
+    hero?:      string;  // URL or asset key — Google heroImage
+    thumbnail?: string;  // URL or asset key — Apple generic thumbnail (90×90 @1x); Google: logo fallback
+    strip?:     string;  // URL or asset key — Apple storeCard strip image (375×144 @1x, 1125×432 @3x)
     icon?:      string;  // URL or asset key — Apple required; Google: logo
   };
 
@@ -141,6 +155,15 @@ export interface ApplePassField {
   value: string;  // placeholder in preview; real value substituted at pass generation time
 }
 
+/** Field arrays shared by all Apple pass styles. */
+export interface AppleFieldArrays {
+  headerFields?:    ApplePassField[];
+  primaryFields?:   ApplePassField[];
+  secondaryFields?: ApplePassField[];
+  auxiliaryFields?: ApplePassField[];
+  backFields?:      ApplePassField[];
+}
+
 /**
  * Frontend-extended version of ApplePassPreview.
  * Adds two preview-only fields absent from the backend copy (src/lib/renderers/types.ts):
@@ -149,15 +172,12 @@ export interface ApplePassField {
  *                   (Apple pass.json has no label concept for logoText)
  * The backend renderer outputs pass data structures, not rendered preview values,
  * so it has no need for these fields. Keep all other fields in sync with the backend copy.
+ *
+ * The field arrays live under a style-keyed property (`generic` or `storeCard`)
+ * to mirror Apple's actual pass.json structure.
  */
-export interface ApplePassPreview {
-  generic: {
-    headerFields?:    ApplePassField[];
-    primaryFields?:   ApplePassField[];
-    secondaryFields?: ApplePassField[];
-    auxiliaryFields?: ApplePassField[];
-    backFields?:      ApplePassField[];
-  };
+interface ApplePassPreviewBase {
+  passStyle:          ApplePassStyle;
   backgroundColor:    string;  // "rgb(r, g, b)"
   foregroundColor:    string;  // "rgb(r, g, b)"
   labelColor:         string;  // "rgb(r, g, b)"
@@ -170,7 +190,33 @@ export interface ApplePassPreview {
     message:         string;
     messageEncoding: string;
   };
+  stripUrl?:          string;  // present when storeCard
+  thumbnailUrl?:      string;  // present when generic
 }
+
+export type ApplePassPreview = ApplePassPreviewBase & (
+  | { generic: AppleFieldArrays; storeCard?: never }
+  | { storeCard: AppleFieldArrays; generic?: never }
+);
+
+// ---------------------------------------------------------------------------
+// Apple field limits by pass style
+// ---------------------------------------------------------------------------
+
+export const APPLE_LIMITS_BY_STYLE: Record<ApplePassStyle, Record<string, number>> = {
+  generic: {
+    header: 1, primary: 1, secondary: 2, auxiliary: 2, back: Infinity,
+  },
+  storeCard: {
+    header: 3, primary: 1, secondary: 4, auxiliary: 4, back: Infinity,
+  },
+};
+
+/** Combined secondary+auxiliary limit per style. null = no combined limit. */
+export const APPLE_SEC_AUX_COMBINED: Record<ApplePassStyle, number | null> = {
+  generic:   4,
+  storeCard: null,
+};
 
 // ---------------------------------------------------------------------------
 // Google pass output types

@@ -53,6 +53,7 @@ const MOCK_THEME_WITH_PREVIEW = {
   ...MOCK_THEME_1,
   preview: {
     apple: {
+      passStyle: 'generic' as const,
       generic: {},
       backgroundColor: 'rgb(0, 51, 102)',
       foregroundColor: 'rgb(255, 255, 255)',

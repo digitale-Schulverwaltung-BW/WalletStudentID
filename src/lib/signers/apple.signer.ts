@@ -45,6 +45,8 @@ export interface AppleSignerInput {
     logo_2x_url?:      string;
     thumbnail_url?:    string;
     thumbnail_2x_url?: string;
+    strip_url?:        string;    // storeCard strip image
+    strip_2x_url?:     string;    // storeCard strip image @2x
     icon_url?:         string;
     hero_url?:         string;
   };
@@ -189,14 +191,25 @@ export async function generateApplePkpass(input: AppleSignerInput): Promise<Buff
   // ------------------------------------------------------------------
   // Step 1 (cont): Validate all provided image URLs via HEAD request
   // ------------------------------------------------------------------
+  const appleStyle = input.themeConfig.apple_pass_style ?? 'generic';
+
   const imageEntries: Array<[string, string]> = [
     ['logo.png',             input.images.logo_url],
     ...(input.images.logo_2x_url      ? [['logo@2x.png',       input.images.logo_2x_url]      as [string, string]] : []),
-    ...(input.images.thumbnail_url    ? [['thumbnail.png',     input.images.thumbnail_url]    as [string, string]] : []),
-    ...(input.images.thumbnail_2x_url ? [['thumbnail@2x.png',  input.images.thumbnail_2x_url] as [string, string]] : []),
     ['icon.png', input.images.icon_url ?? input.images.logo_url],
-    ...(input.images.hero_url         ? [['background.png',    input.images.hero_url]         as [string, string]] : []),
   ];
+
+  if (appleStyle === 'storeCard') {
+    // Strip image for store card
+    if (input.images.strip_url)    imageEntries.push(['strip.png',    input.images.strip_url]);
+    if (input.images.strip_2x_url) imageEntries.push(['strip@2x.png', input.images.strip_2x_url]);
+  } else {
+    // Thumbnail image for generic
+    if (input.images.thumbnail_url)    imageEntries.push(['thumbnail.png',    input.images.thumbnail_url]);
+    if (input.images.thumbnail_2x_url) imageEntries.push(['thumbnail@2x.png', input.images.thumbnail_2x_url]);
+  }
+
+  if (input.images.hero_url) imageEntries.push(['background.png', input.images.hero_url]);
 
   // Validate all URLs (parallel HEAD requests)
   await Promise.all(imageEntries.map(([, url]) => validateImageUrl(url)));
@@ -277,7 +290,7 @@ export async function generateApplePkpass(input: AppleSignerInput): Promise<Buff
       },
     );
 
-    pass.type = 'generic';
+    pass.type = input.themeConfig.apple_pass_style ?? 'generic';
     pass.setBarcodes(input.student.verification_url);
     pass.setExpirationDate(new Date(input.student.valid_until));
 

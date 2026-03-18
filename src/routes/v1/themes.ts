@@ -46,11 +46,12 @@ const configSchema = {
   required: ['positions', 'colors'],
   additionalProperties: false,
   properties: {
+    apple_pass_style: { type: 'string', enum: ['generic', 'storeCard'] },
     positions: {
       type: 'object',
       additionalProperties: false,
       properties: {
-        header:    { type: 'array', items: canonicalFieldSchema, maxItems: 1 },
+        header:    { type: 'array', items: canonicalFieldSchema, maxItems: 3 },  // max across all styles (generic=1, storeCard=3); service layer enforces per-style
         primary:   { type: 'array', items: canonicalFieldSchema, maxItems: 1 },
         secondary: { type: 'array', items: canonicalFieldSchema, maxItems: 4 },
         auxiliary: { type: 'array', items: canonicalFieldSchema, maxItems: 4 },
@@ -74,8 +75,18 @@ const configSchema = {
         logo:      { type: 'string', format: 'uri' },
         hero:      { type: 'string', format: 'uri' },
         thumbnail: { type: 'string', format: 'uri' },
+        strip:     { type: 'string', format: 'uri' },
         icon:      { type: 'string', format: 'uri' },
       },
+    },
+    apple_logo_text: {
+      type: 'object',
+      additionalProperties: false,
+      properties: {
+        field: { type: 'string', enum: FIELD_NAMES },
+        label: { type: 'string', minLength: 1, maxLength: 50 },
+      },
+      required: ['field'],
     },
     apple_overrides:  { type: 'object' },
     google_overrides: { type: 'object' },
