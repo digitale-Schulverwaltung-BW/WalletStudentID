@@ -51,7 +51,7 @@ Full phase details: .planning/milestones/v1.5-ROADMAP.md
 - [x] **Phase 12: Preview Widget Foundation** - Pure React/CSS pass card mockups for Apple and Google, tabbed with front/back toggle (completed 2026-03-17)
 - [x] **Phase 13: JSON Theme Editor** - CodeMirror 6 JSON editor side-by-side with live preview, plus admin theme API routes backend (completed 2026-03-17)
 - [x] **Phase 14: Pass Field Editor + Push** - Editable student fields on pass detail page with live preview and push-to-device (completed 2026-03-17)
-- [ ] **Phase 15: Form-Based Theme Editor** - Dropdown/input form editor for themes with live preview; no JSON required
+- [x] **Phase 15: Form-Based Theme Editor** - Dropdown/input form editor for themes with live preview; no JSON required (completed 2026-03-18)
 
 ## Phase Details
 
@@ -137,4 +137,4 @@ Plans:
 | 12. Preview Widget Foundation | 2/2 | Complete    | 2026-03-17 | - |
 | 13. JSON Theme Editor | 3/3 | Complete    | 2026-03-17 | - |
 | 14. Pass Field Editor + Push | 2/2 | Complete   | 2026-03-17 | - |
-| 15. Form-Based Theme Editor | 2/3 | In Progress|  | - |
+| 15. Form-Based Theme Editor | 3/3 | Complete   | 2026-03-18 | - |
