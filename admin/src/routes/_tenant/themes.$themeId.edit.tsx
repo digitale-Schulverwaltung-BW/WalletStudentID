@@ -5,6 +5,7 @@ import { toast } from 'sonner';
 import type { EditorView } from '@codemirror/view';
 import { apiFetch } from '@/lib/api-client';
 import { JsonEditor } from '@/components/theme-editor/JsonEditor';
+import { ThemeFormEditor, type ThemeFormEditorHandle } from '@/components/theme-editor/ThemeFormEditor';
 import { PassPreviewWidget } from '@/components/pass-preview/PassPreviewWidget';
 import { Button } from '@/components/ui/button';
 import {
@@ -15,6 +16,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import type { ThemeConfig } from '@/lib/preview/types';
 
 // ── Types ─────────────────────────────────────────────────────────────────────
@@ -42,6 +44,11 @@ const DEFAULT_THEME_JSON = JSON.stringify(
   null,
   2,
 );
+
+const DEFAULT_CONFIG: ThemeConfig = {
+  positions: { header: [{ field: 'school_name' }], primary: [{ field: 'last_name' }] },
+  colors: { background: '#1a237e', foreground: '#ffffff', label: '#bbdefb' },
+};
 
 // ── Route ─────────────────────────────────────────────────────────────────────
 
@@ -73,11 +80,14 @@ function ThemeEditorPage() {
   const lastSavedRef = useRef<string>(initialJson);
   const editorViewRef = useRef<EditorView | null>(null);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const formEditorRef = useRef<ThemeFormEditorHandle | null>(null);
 
   const [themeName, setThemeName] = useState(initialName);
   const [isDirty, setIsDirty] = useState(false);
   const [hasJsonError, setHasJsonError] = useState(false);
   const [lastValidConfig, setLastValidConfig] = useState<ThemeConfig | null>(null);
+  const [activeTab, setActiveTab] = useState<'form' | 'json'>('form');
+  const [formTabJsonError, setFormTabJsonError] = useState(false);
 
   // Sync theme name when query data loads (for existing themes)
   useEffect(() => {
@@ -127,6 +137,39 @@ function ThemeEditorPage() {
     }
   }
 
+  function handleFormConfigChange(config: ThemeConfig) {
+    setLastValidConfig(config);
+    const currentJson = JSON.stringify(config, null, 2);
+    setIsDirty(currentJson !== lastSavedRef.current);
+  }
+
+  function handleTabChange(tab: 'form' | 'json') {
+    if (tab === 'json' && activeTab === 'form') {
+      // Form → JSON: serialize form state into CodeMirror
+      const config = formEditorRef.current?.getConfig() ?? (lastValidConfig ?? DEFAULT_CONFIG);
+      const json = JSON.stringify(config, null, 2);
+      if (editorViewRef.current) {
+        editorViewRef.current.dispatch({
+          changes: { from: 0, to: editorViewRef.current.state.doc.length, insert: json },
+        });
+      }
+      setFormTabJsonError(false);
+    }
+    if (tab === 'form' && activeTab === 'json') {
+      // JSON → Form: parse current editor text, reset form
+      const text = editorViewRef.current?.state.doc.toString() ?? '{}';
+      try {
+        const config = JSON.parse(text) as ThemeConfig;
+        formEditorRef.current?.resetFromConfig(config);
+        setFormTabJsonError(false);
+      } catch {
+        setFormTabJsonError(true);
+        return; // do NOT switch — stay on json tab
+      }
+    }
+    setActiveTab(tab);
+  }
+
   const saveMutation = useMutation({
     mutationFn: (body: { name: string; config: ThemeConfig }) => {
       if (isNew) {
@@ -153,26 +196,33 @@ function ThemeEditorPage() {
   });
 
   function handleSave() {
-    if (hasJsonError || saveMutation.isPending) return;
-    const currentText = editorViewRef.current?.state.doc.toString() ?? lastSavedRef.current;
-    try {
-      const config = JSON.parse(currentText) as ThemeConfig;
-      saveMutation.mutate({ name: themeName, config });
-    } catch {
-      // hasJsonError should have caught this
+    if (saveMutation.isPending) return;
+    let config: ThemeConfig;
+    if (activeTab === 'form') {
+      config = formEditorRef.current?.getConfig() ?? (lastValidConfig ?? DEFAULT_CONFIG);
+    } else {
+      if (hasJsonError) return;
+      const currentText = editorViewRef.current?.state.doc.toString() ?? lastSavedRef.current;
+      try { config = JSON.parse(currentText) as ThemeConfig; } catch { return; }
     }
+    saveMutation.mutate({ name: themeName, config });
   }
 
   function handleDiscard() {
     const saved = lastSavedRef.current;
+    // Reset JSON editor
     if (editorViewRef.current) {
       const view = editorViewRef.current;
-      view.dispatch({
-        changes: { from: 0, to: view.state.doc.length, insert: saved },
-      });
+      view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: saved } });
     }
+    // Reset form editor
+    try {
+      const config = JSON.parse(saved) as ThemeConfig;
+      formEditorRef.current?.resetFromConfig(config);
+    } catch { /* ignore — malformed saved state unlikely */ }
     setIsDirty(false);
     setHasJsonError(false);
+    setFormTabJsonError(false);
   }
 
   // Navigation guard
@@ -209,11 +259,11 @@ function ThemeEditorPage() {
           <Button
             size="sm"
             onClick={handleSave}
-            disabled={hasJsonError || saveMutation.isPending}
-            title={hasJsonError ? 'Fix JSON errors before saving' : undefined}
+            disabled={saveMutation.isPending || (activeTab === 'json' && hasJsonError)}
+            title={activeTab === 'json' && hasJsonError ? 'Fix JSON errors before saving' : undefined}
             className="relative"
           >
-            {isDirty && !hasJsonError && (
+            {isDirty && !(activeTab === 'json' && hasJsonError) && (
               <span className="absolute -top-1 -right-1 w-2 h-2 rounded-full bg-orange-400" />
             )}
             {saveMutation.isPending ? 'Saving...' : 'Save'}
@@ -224,18 +274,46 @@ function ThemeEditorPage() {
       {/* Editor + Preview split */}
       <div className="flex flex-1 overflow-hidden lg:flex-row flex-col">
         {/* Editor pane: 60% on large screens, full-width on small */}
-        <div className="lg:w-3/5 w-full overflow-auto p-4">
-          {isLoading ? (
-            <div className="text-sm text-muted-foreground">Loading theme...</div>
-          ) : error ? (
-            <div className="text-sm text-red-600">Failed to load theme.</div>
-          ) : (
-            <JsonEditor
-              initialValue={initialJson}
-              onChange={handleEditorChange}
-              viewRef={editorViewRef}
-            />
-          )}
+        <div className="lg:w-3/5 w-full overflow-auto">
+          <Tabs value={activeTab} onValueChange={(v) => handleTabChange(v as 'form' | 'json')}>
+            <TabsList className="mx-4 mt-4">
+              <TabsTrigger value="form">Form</TabsTrigger>
+              <TabsTrigger value="json">JSON</TabsTrigger>
+            </TabsList>
+
+            <TabsContent value="form" className="p-4">
+              {formTabJsonError && (
+                <div className="mb-3 text-xs text-red-600 bg-red-50 border border-red-200 rounded px-3 py-2">
+                  JSON has errors — fix them in the JSON tab first before switching to Form
+                </div>
+              )}
+              {isLoading ? (
+                <div className="text-sm text-muted-foreground">Loading theme...</div>
+              ) : error ? (
+                <div className="text-sm text-red-600">Failed to load theme.</div>
+              ) : (
+                <ThemeFormEditor
+                  ref={formEditorRef}
+                  config={lastValidConfig ?? DEFAULT_CONFIG}
+                  onConfigChange={handleFormConfigChange}
+                />
+              )}
+            </TabsContent>
+
+            <TabsContent value="json" className="p-4">
+              {isLoading ? (
+                <div className="text-sm text-muted-foreground">Loading theme...</div>
+              ) : error ? (
+                <div className="text-sm text-red-600">Failed to load theme.</div>
+              ) : (
+                <JsonEditor
+                  initialValue={initialJson}
+                  onChange={handleEditorChange}
+                  viewRef={editorViewRef}
+                />
+              )}
+            </TabsContent>
+          </Tabs>
         </div>
 
         {/* Preview pane: 40% on large screens, full-width on small */}
