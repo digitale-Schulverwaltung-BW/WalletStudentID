@@ -112,10 +112,12 @@ Plans:
   2. Color picker inputs (background, foreground, label) accept hex values and update the live pass preview immediately
   3. Image URL inputs (logo, icon, hero) show an inline error fallback when the URL cannot be loaded
   4. Saving from the form sends the complete ThemeConfig (deep merge with existing data) — editing only colors leaves positions and overrides intact
-**Plans**: TBD
+**Plans**: 3 plans
 
 Plans:
-- [ ] 15-01: TBD
+- [ ] 15-01-PLAN.md — Install react-hook-form; TDD utility layer (formToThemeConfig, themeConfigToForm, isValidHex)
+- [ ] 15-02-PLAN.md — Build ThemeFormEditor and sub-components (PositionSection, FieldSlotRow, ColorRow, ImageUrlRow)
+- [ ] 15-03-PLAN.md — Wire ThemeFormEditor into theme edit page with JSON|Form tab toggle and unified save/dirty/discard
 
 ## Progress
 
