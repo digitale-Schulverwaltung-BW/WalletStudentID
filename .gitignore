@@ -10,3 +10,4 @@ drizzle/meta/
 coverage/
 .DS_Store
 admin/tsconfig.tsbuildinfo
+.superpowers/
