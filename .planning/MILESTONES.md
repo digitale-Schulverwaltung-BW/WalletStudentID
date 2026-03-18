@@ -1,5 +1,25 @@
 # Milestones
 
+## v2.0 Get Visual (Shipped: 2026-03-18)
+
+**Phases completed:** 4 phases (12-15), 10 plans
+**Timeline:** 2026-03-17 → 2026-03-18 (2 days)
+**Code:** ~23,200 lines TypeScript | ~320+ tests green
+
+**Key accomplishments:**
+- Apple/Google pass preview renderers ported to admin frontend as pure functions with Vitest test infrastructure; `PassPreviewWidget` with platform tabs and Apple front/back face toggle
+- `ImageSlot` component centralizing broken/empty image rendering reused across all three pass card components
+- Admin theme CRUD API (`GET/POST/PATCH/DELETE /admin/api/themes`, `POST /themes/:id/default`) with full TDD test suite
+- CodeMirror 6 JSON editor with live preview, save/discard dot badge, `useBlocker` navigation guard, and Sonner toast notifications — replacing raw JSON file editing
+- Editable pass detail page: all 9 student fields inline with amber dirty rings, Save+Push dialog triggering `PATCH /admin/api/passes/:id` + APNs/Google push
+- `ThemeFormEditor`: position dropdowns with sec+aux combined cap, color pickers with hex validation, image URL inputs with thumbnail preview; JSON|Form tab toggle with bidirectional state sync
+
+**Tech debt resolved:** Pre-existing `null` vs `string | undefined` TS error in `themes.test.ts`; INT-01 type divergence documented; INT-02 PATCH body cast replaced with JSON schema validation; 3 stale-state bugs fixed (JsonEditor lint, ImageUrlRow, ImageSlot)
+
+**Archive:** .planning/milestones/v2.0-ROADMAP.md | .planning/milestones/v2.0-REQUIREMENTS.md
+
+---
+
 ## v1.5 Admin Web UI (Shipped: 2026-03-16)
 
 **Phases completed:** 4 phases (8-11), 17 plans

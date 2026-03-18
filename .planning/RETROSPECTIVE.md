@@ -163,15 +163,69 @@
 
 ---
 
+---
+
+## Milestone: v2.0 Get Visual
+
+**Shipped:** 2026-03-18
+**Phases:** 4 (12-15) | **Plans:** 10
+**Timeline:** 2026-03-17 → 2026-03-18 (2 days)
+
+### What Was Built
+
+- Apple/Google pass preview renderers ported to admin frontend as pure functions (`admin/src/lib/preview/`); `PassPreviewWidget` with platform tabs, Apple front/back toggle, and `ImageSlot` component for broken/empty image states
+- Admin theme CRUD API (`GET/POST/PATCH/DELETE /admin/api/themes`, `POST /themes/:id/default`) with full TDD test suite
+- CodeMirror 6 JSON editor: syntax highlighting, Lezer-based lint markers, ~300ms debounced live preview, dot-badge dirty state, useBlocker navigation guard, Sonner toast notifications
+- Editable pass detail page: all 9 student fields inline with amber dirty rings, Save+Push confirmation dialog triggering `PATCH /admin/api/passes/:id` + APNs/Google push
+- `ThemeFormEditor`: position dropdowns with sec+aux count caps, color pickers with hex validation and live preview, image URL inputs with inline thumbnail; JSON|Form tab toggle with forwardRef/useImperativeHandle for bidirectional state sync
+
+### What Worked
+
+- **Pure preview renderer pattern**: Duplicating renderer functions to `admin/src/lib/preview/` (no API calls) made live preview instant and testable in isolation with Vitest. The `{ ...PLACEHOLDER, ...studentData }` spread pattern for absent fields was clean and composable.
+- **Lezer syntax tree for error positioning**: The two-path linter (V8 fast path for `"at position N"`, Lezer tree walk fallback for WebKit) covered all browser environments without a dependency on engine-specific error message formats.
+- **forwardRef/useImperativeHandle for ThemeFormEditor**: Exposing `getConfig()`/`resetFromConfig()` imperatively to the parent tab container cleanly solved the JSON|Form sync requirement without lifting all form state up. Clean separation of concerns.
+- **ImageSlot `useEffect([url])` reset**: A single effect resetting `broken` on URL change fixed the stale-state bug across all three pass card components. The pattern is generalizable to any component that mirrors prop changes into local error state.
+- **Audit found no structural gaps**: `gaps: []` in the milestone audit meant all cross-phase integration was correct as-built. The pre-existing TypeScript error in `themes.test.ts` and two stale-state bugs (JsonEditor, ImageUrlRow/ImageSlot) were the only fixes needed.
+
+### What Was Inefficient
+
+- **Two-pass stale-state fix (ImageUrlRow + ImageSlot)**: The first fix (ImageUrlRow `useEffect` + `new Image()`) was correct but insufficient — the pass preview still showed stale error state because `ImageSlot` had its own independent `broken` state. The root cause (stale local state not reset on prop change) was the same in both components but required two separate investigations. A shared `useImageState(url)` hook would have prevented this pattern from appearing in two places.
+- **CodeMirror lint markers required two iterations**: The initial V8-only approach worked on Chrome but not Safari/WebKit. The Lezer fallback was the right solution but needed user feedback to discover. A cross-browser lint test (or checking the CodeMirror docs for recommended approaches) would have saved one iteration.
+- **Nyquist VALIDATION.md files left in draft**: All phases 12-15 have VALIDATION.md files but remain `nyquist_compliant: false`. The per-task verification map structure is correct but sign-off was deferred because jsdom isn't configured in the admin Vitest setup — DOM-dependent tests could not be automated. This is a recurring pattern (same for phases 6-11) that will need a decision: add jsdom, or accept manual-only sign-off as sufficient.
+
+### Patterns Established
+
+- Preview renderers as pure functions in `admin/src/lib/preview/` — duplicated from backend, vitest-tested, no API calls
+- `ImageSlot` as centralized broken/empty image renderer — reused across ApplePassCard, GooglePassCard, and ImageUrlRow
+- `ThemeFormEditor` forwardRef/useImperativeHandle pattern for imperative cross-tab state sync
+- Color/image inputs managed via `useState` (not react-hook-form) for immediate live preview on each keystroke
+- `static` Tailwind classes for dynamic-at-runtime styling — no dynamic utility class generation in Tailwind v4
+- `CombinedSlotEntry.originalIndex` preserved through themeConfigToForm/formToThemeConfig round-trips to maintain canonical field ordering
+
+### Key Lessons
+
+- Browser img elements cache error state — when `src` changes, `onerror` may not re-fire if the DOM element is reused. Use `new Image()` per URL, or `useEffect([url])` to reset local error state.
+- `useEffect([url])` reset is the canonical fix for "stale error state from a previous prop value" — apply it in any component that stores per-prop error state locally.
+- Lezer syntax tree walk (`syntaxTree(view.state).cursor()` + `cursor.type.isError`) is the engine-agnostic way to find JSON error positions in CodeMirror 6 — always pair with a V8 fast path for numeric positions.
+- `forwardRef` + `useImperativeHandle` is the right tool when a child needs to expose imperative get/set to a parent tab container — don't lift all state to the parent just to sync tabs.
+
+### Cost Observations
+
+- Model mix: sonnet throughout
+- Sessions: 2 active days
+- Notable: 2 days from roadmap to shipped; no gap-closure phases needed; audit confirmed no structural gaps; 3 stale-state bugs fixed as tech debt cleanup
+
+---
+
 ## Cross-Milestone Trends
 
-| Metric | v1.0 | v1.1 | v1.5 |
-|--------|------|------|------|
-| Timeline | 4 days | 7 days | 3 days |
-| Phases | 5 | 2 | 4 |
-| Plans | 19 | 11 | 17 |
-| Tests at ship | 258/258 | 266/266 | 320+/320+ |
-| Gap closure plans | 0 | 3 (06-05, 06-06, 07-05) | 1 (10-08) |
-| Post-phase fixes | 0 | 0 | 3 (envelope unwrap, Google JWT, Outlet routing) |
-| UAT bugs found | 0 | 2 (partial PATCH schema, tenantId WHERE clause) | 0 (all caught by audit) |
-| Notable bugs | googleapis ESM auth, passkit-generator props clone, icon.png required | pg-boss array job[0].data, test helper undefined swallow, double-prefix plugin | { pass } envelope mismatch, direct googleObjectId vs JWT, passes.tsx missing Outlet |
+| Metric | v1.0 | v1.1 | v1.5 | v2.0 |
+|--------|------|------|------|------|
+| Timeline | 4 days | 7 days | 3 days | 2 days |
+| Phases | 5 | 2 | 4 | 4 |
+| Plans | 19 | 11 | 17 | 10 |
+| Tests at ship | 258/258 | 266/266 | 320+/320+ | 320+/320+ |
+| Gap closure plans | 0 | 3 (06-05, 06-06, 07-05) | 1 (10-08) | 0 |
+| Post-phase fixes | 0 | 0 | 3 (envelope unwrap, Google JWT, Outlet routing) | 3 (TS errors, JsonEditor lint, ImageUrlRow+ImageSlot) |
+| UAT bugs found | 0 | 2 (partial PATCH schema, tenantId WHERE clause) | 0 (all caught by audit) | 2 (CodeMirror lint markers, image URL preview) |
+| Notable bugs | googleapis ESM auth, passkit-generator props clone, icon.png required | pg-boss array job[0].data, test helper undefined swallow, double-prefix plugin | { pass } envelope mismatch, direct googleObjectId vs JWT, passes.tsx missing Outlet | Lezer two-path linter needed, img element error caching (ImageUrlRow + ImageSlot same root cause) |
