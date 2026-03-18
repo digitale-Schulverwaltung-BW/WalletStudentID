@@ -2,6 +2,7 @@ import { JWT } from 'google-auth-library';
 import jwt from 'jsonwebtoken';
 import { AppError } from '../errors.js';
 import type { ThemeConfig, StudentFieldName } from '../renderers/types.js';
+import { resolveFieldKey, resolveFieldLabel, resolveFieldValue } from '../renderers/types.js';
 
 // ---------------------------------------------------------------------------
 // Types
@@ -48,35 +49,6 @@ export interface GoogleSignerOutput {
 // Internal helpers
 // ---------------------------------------------------------------------------
 
-/** Convert snake_case field name to Title Case label (e.g. "first_name" → "First Name") */
-function humanize(field: StudentFieldName): string {
-  return field
-    .split('_')
-    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
-    .join(' ');
-}
-
-/** Resolve the real value for a student field (maps StudentFieldName to actual student data) */
-function resolveValue(
-  field: StudentFieldName,
-  student: GoogleSignerInput['student'],
-): string {
-  switch (field) {
-    case 'first_name':        return student.first_name;
-    case 'last_name':         return student.last_name;
-    case 'student_shortcode': return student.student_shortcode;
-    case 'birthdate':         return student.birthdate;
-    case 'valid_from':        return student.valid_from;
-    case 'valid_until':       return student.valid_until;
-    case 'school_name':       return student.school_name;
-    case 'school_url':        return student.school_url;
-    default: {
-      const _exhaustive: never = field;
-      return String(_exhaustive);
-    }
-  }
-}
-
 /**
  * Build textModulesData in explicit canonical order: secondary → auxiliary → back.
  * IMPORTANT: Do NOT use Object.entries(themeConfig.positions) — key order is not guaranteed.
@@ -87,31 +59,32 @@ function buildTextModules(
   themeConfig: ThemeConfig,
 ): Array<{ id: string; header: string; body: string }> {
   const modules: Array<{ id: string; header: string; body: string }> = [];
+  const data = student as unknown as Record<StudentFieldName, string>;
 
   // secondary → textModulesData (first)
   for (const f of themeConfig.positions.secondary ?? []) {
     modules.push({
-      id:     f.field,
-      header: f.label ?? humanize(f.field),
-      body:   resolveValue(f.field, student),
+      id:     resolveFieldKey(f),
+      header: resolveFieldLabel(f),
+      body:   resolveFieldValue(f, data),
     });
   }
 
   // auxiliary → textModulesData (after secondary)
   for (const f of themeConfig.positions.auxiliary ?? []) {
     modules.push({
-      id:     f.field,
-      header: f.label ?? humanize(f.field),
-      body:   resolveValue(f.field, student),
+      id:     resolveFieldKey(f),
+      header: resolveFieldLabel(f),
+      body:   resolveFieldValue(f, data),
     });
   }
 
   // back → additional textModulesData
   for (const f of themeConfig.positions.back ?? []) {
     modules.push({
-      id:     `back_${f.field}`,
-      header: f.label ?? humanize(f.field),
-      body:   resolveValue(f.field, student),
+      id:     `back_${resolveFieldKey(f)}`,
+      header: resolveFieldLabel(f),
+      body:   resolveFieldValue(f, data),
     });
   }
 
@@ -167,7 +140,18 @@ export async function walletPatch(path: string, token: string, body: unknown): P
  */
 async function ensureGoogleClass(classId: string, token: string, callbackUrl: string): Promise<void> {
   const status = await walletGet(`/genericClass/${encodeURIComponent(classId)}`, token);
-  if (status === 200) return; // already exists
+  if (status === 200) {
+    // Class exists — patch callbackOptions.url if we have a non-empty URL.
+    // This repairs classes created before callbacks were configured (existing deployments).
+    if (callbackUrl) {
+      await walletPatch(
+        `/genericClass/${encodeURIComponent(classId)}`,
+        token,
+        { callbackOptions: { url: callbackUrl } },
+      );
+    }
+    return;
+  }
   // 404 = class does not exist, create it
   await walletPost('/genericClass', token, {
     id: classId,

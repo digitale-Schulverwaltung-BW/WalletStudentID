@@ -2,6 +2,7 @@ import { PKPass } from 'passkit-generator';
 import forge from 'node-forge';
 import { AppError, ValidationError } from '../errors.js';
 import type { ThemeConfig, StudentFieldName, CanonicalField } from '../renderers/types.js';
+import { resolveFieldKey, resolveFieldLabel, resolveFieldValue } from '../renderers/types.js';
 
 // ---------------------------------------------------------------------------
 // Input type
@@ -61,34 +62,26 @@ function hexToRgb(hex: string): string {
   return `rgb(${r}, ${g}, ${b})`;
 }
 
-/** Convert snake_case field name to Title Case label (e.g. "first_name" → "First Name") */
-function humanizeLabel(field: StudentFieldName): string {
-  return field
-    .split('_')
-    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
-    .join(' ');
-}
-
 /** Format a date string as MM/YYYY for pass display */
 function formatDateMmYyyy(isoDate: string): string {
   return new Date(isoDate).toLocaleDateString('en-US', { month: '2-digit', year: 'numeric' });
 }
 
-/** Map a StudentFieldName to the actual student data value */
-function resolveStudentValue(
-  fieldName: StudentFieldName,
-  student: AppleSignerInput['student'],
-): string {
-  switch (fieldName) {
-    case 'first_name':        return student.first_name;
-    case 'last_name':         return student.last_name;
-    case 'student_shortcode': return student.student_shortcode;
-    case 'birthdate':         return student.birthdate;
-    case 'valid_from':        return formatDateMmYyyy(student.valid_from);
-    case 'valid_until':       return formatDateMmYyyy(student.valid_until);
-    case 'school_name':       return student.school_name;
-    case 'school_url':        return student.school_url;
-  }
+/**
+ * Build a pre-processed student data record for field resolution.
+ * valid_from and valid_until are formatted as MM/YYYY for Apple pass display.
+ */
+function buildStudentData(student: AppleSignerInput['student']): Record<StudentFieldName, string> {
+  return {
+    first_name:        student.first_name,
+    last_name:         student.last_name,
+    student_shortcode: student.student_shortcode,
+    birthdate:         student.birthdate,
+    valid_from:        formatDateMmYyyy(student.valid_from),
+    valid_until:       formatDateMmYyyy(student.valid_until),
+    school_name:       student.school_name,
+    school_url:        student.school_url,
+  };
 }
 
 // ---------------------------------------------------------------------------
@@ -279,6 +272,7 @@ export async function generateApplePkpass(input: AppleSignerInput): Promise<Buff
         backgroundColor:     hexToRgb(colors.background),
         foregroundColor:     hexToRgb(colors.foreground),
         labelColor:          hexToRgb(colors.label),
+        ...(input.themeConfig.apple_logo_text ? { logoText: buildStudentData(input.student)[input.themeConfig.apple_logo_text.field] } : {}),
         ...safeOverrides,
       },
     );
@@ -291,6 +285,7 @@ export async function generateApplePkpass(input: AppleSignerInput): Promise<Buff
     // Step 4: Map student fields to Apple field arrays from themeConfig
     // ------------------------------------------------------------------
     const positions = input.themeConfig.positions;
+    const studentData = buildStudentData(input.student);
 
     /** Push canonical fields to an Apple field array */
     function applyFields(
@@ -298,11 +293,11 @@ export async function generateApplePkpass(input: AppleSignerInput): Promise<Buff
       target: { push: (field: { key: string; label: string; value: string }) => void },
     ): void {
       if (!fields || fields.length === 0) return;
-      for (const canonicalField of fields) {
+      for (const f of fields) {
         target.push({
-          key:   canonicalField.field,
-          label: canonicalField.label ?? humanizeLabel(canonicalField.field),
-          value: resolveStudentValue(canonicalField.field, input.student),
+          key:   resolveFieldKey(f),
+          label: resolveFieldLabel(f),
+          value: resolveFieldValue(f, studentData),
         });
       }
     }

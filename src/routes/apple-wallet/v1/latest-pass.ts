@@ -9,6 +9,7 @@ import { generateApplePkpass } from '../../../lib/signers/apple.signer.js';
 import { decryptFromDb } from '../../../lib/encryption.js';
 import { getTheme } from '../../../services/theme.service.js';
 import { AppError } from '../../../lib/errors.js';
+import { appleWebServiceURL } from '../../../config.js';
 import { extractApplePassToken, verifyApplePassToken } from './device-registration.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -102,7 +103,7 @@ async function latestPassRoutes(fastify: FastifyInstance): Promise<void> {
         passTypeIdentifier,
         serialNumber: pass.id,
         teamIdentifier,
-        webServiceURL: fastify.config.APPLE_WALLET_WEB_SERVICE_URL,
+        webServiceURL: appleWebServiceURL(fastify.config),
         authenticationToken: studentData.authToken ?? pass.id,
         student: studentData,
         themeConfig: theme.config,

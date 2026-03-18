@@ -8,6 +8,7 @@ import { decryptFromDb } from '../../lib/encryption.js';
 import { generateApplePkpass } from '../../lib/signers/apple.signer.js';
 import { getTheme } from '../../services/theme.service.js';
 import { AppError } from '../../lib/errors.js';
+import { appleWebServiceURL } from '../../config.js';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
@@ -169,7 +170,7 @@ async function passDownloadRoutes(fastify: FastifyInstance): Promise<void> {
         passTypeIdentifier,
         serialNumber:        passUuid,
         teamIdentifier,
-        webServiceURL:       fastify.config.APPLE_WALLET_WEB_SERVICE_URL,
+        webServiceURL:       appleWebServiceURL(fastify.config),
         authenticationToken: studentData.authToken ?? passUuid,
         student:             studentData,
         themeConfig:         theme.config,

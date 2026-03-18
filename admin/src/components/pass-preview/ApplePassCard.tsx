@@ -10,7 +10,7 @@ interface ApplePassCardProps {
 }
 
 export function ApplePassCard({ preview, images, onFlipToBack, hasBackFields }: ApplePassCardProps) {
-  const { generic, backgroundColor, foregroundColor, labelColor } = preview;
+  const { generic, backgroundColor, foregroundColor, labelColor, logoText, logoLabel } = preview;
 
   return (
     <div
@@ -25,6 +25,19 @@ export function ApplePassCard({ preview, images, onFlipToBack, hasBackFields }: 
           label="Logo"
           className="h-[36px] w-[120px] object-contain"
         />
+        {/* Logo text — sits to the right of the logo, left-aligned, grows to push header field right */}
+        {logoText && (
+          <div className="flex-1 min-w-0">
+            {logoLabel && (
+              <p className="text-[10px] uppercase tracking-wide" style={{ color: labelColor }}>
+                {logoLabel}
+              </p>
+            )}
+            <p className="text-sm font-semibold truncate" style={{ color: foregroundColor }}>
+              {logoText}
+            </p>
+          </div>
+        )}
         {/* Header field */}
         {generic.headerFields?.[0] && (
           <div className="text-right flex-shrink-0">

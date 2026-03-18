@@ -11,12 +11,12 @@ export function GooglePassCard({ preview, images }: GooglePassCardProps) {
   const { cardTitle, header, subheader, textModulesData, hexBackgroundColor } = preview;
 
   return (
-    <div className="w-[320px] rounded-[12px] shadow-xl overflow-hidden bg-white">
+    <div
+      className="w-[320px] rounded-[12px] shadow-xl overflow-hidden"
+      style={{ backgroundColor: hexBackgroundColor }}
+    >
       {/* Header strip band (~56px) */}
-      <div
-        className="flex items-center px-3 gap-3"
-        style={{ backgroundColor: hexBackgroundColor, minHeight: '56px' }}
-      >
+      <div className="flex items-center px-3 gap-3" style={{ minHeight: '56px' }}>
         {/* Logo — circular */}
         <ImageSlot
           url={images?.icon}
@@ -56,10 +56,10 @@ export function GooglePassCard({ preview, images }: GooglePassCardProps) {
           {textModulesData.map((mod, idx) => (
             <div
               key={mod.id}
-              className={`px-4 py-2 ${idx < textModulesData.length - 1 ? 'border-b border-gray-100' : ''}`}
+              className={`px-4 py-2 ${idx < textModulesData.length - 1 ? 'border-b border-white/10' : ''}`}
             >
-              <p className="text-[10px] uppercase tracking-wide text-gray-500">{mod.header}</p>
-              <p className="text-sm text-gray-900 mt-0.5">{mod.body}</p>
+              <p className="text-[10px] uppercase tracking-wide text-white/60">{mod.header}</p>
+              <p className="text-sm text-white mt-0.5">{mod.body}</p>
             </div>
           ))}
         </div>
@@ -67,8 +67,8 @@ export function GooglePassCard({ preview, images }: GooglePassCardProps) {
 
       {/* QR placeholder zone */}
       <div className="flex items-center justify-center py-4">
-        <div className="flex items-center justify-center w-[100px] h-[100px] border-2 border-gray-200 rounded-lg">
-          <QrCode className="w-12 h-12 text-gray-300" />
+        <div className="flex items-center justify-center w-[100px] h-[100px] border-2 border-white/30 rounded-lg">
+          <QrCode className="w-12 h-12 text-white/30" />
         </div>
       </div>
     </div>

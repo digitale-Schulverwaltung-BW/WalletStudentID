@@ -85,9 +85,20 @@ function ThemeEditorPage() {
   const [themeName, setThemeName] = useState(initialName);
   const [isDirty, setIsDirty] = useState(false);
   const [hasJsonError, setHasJsonError] = useState(false);
-  const [lastValidConfig, setLastValidConfig] = useState<ThemeConfig | null>(null);
+  const [lastValidConfig, setLastValidConfig] = useState<ThemeConfig | null>(() => {
+    if (isNew) {
+      try {
+        return JSON.parse(DEFAULT_THEME_JSON) as ThemeConfig;
+      } catch { return null; }
+    }
+    return null;
+  });
   const [activeTab, setActiveTab] = useState<'form' | 'json'>('form');
   const [formTabJsonError, setFormTabJsonError] = useState(false);
+  // JSON editor seed — key forces a remount with fresh content on each Form→JSON switch
+  const [jsonEditorSeed, setJsonEditorSeed] = useState<{ key: number; value: string }>(
+    () => ({ key: 0, value: initialJson }),
+  );
 
   // Sync theme name when query data loads (for existing themes)
   useEffect(() => {
@@ -145,14 +156,11 @@ function ThemeEditorPage() {
 
   function handleTabChange(tab: 'form' | 'json') {
     if (tab === 'json' && activeTab === 'form') {
-      // Form → JSON: serialize form state into CodeMirror
+      // Form → JSON: serialize form state and reseed the editor
+      // (editorViewRef.current is null while JSON tab is unmounted, so we remount with fresh content)
       const config = formEditorRef.current?.getConfig() ?? (lastValidConfig ?? DEFAULT_CONFIG);
       const json = JSON.stringify(config, null, 2);
-      if (editorViewRef.current) {
-        editorViewRef.current.dispatch({
-          changes: { from: 0, to: editorViewRef.current.state.doc.length, insert: json },
-        });
-      }
+      setJsonEditorSeed((s) => ({ key: s.key + 1, value: json }));
       setFormTabJsonError(false);
     }
     if (tab === 'form' && activeTab === 'json') {
@@ -287,14 +295,14 @@ function ThemeEditorPage() {
                   JSON has errors — fix them in the JSON tab first before switching to Form
                 </div>
               )}
-              {isLoading ? (
-                <div className="text-sm text-muted-foreground">Loading theme...</div>
-              ) : error ? (
+              {error ? (
                 <div className="text-sm text-red-600">Failed to load theme.</div>
+              ) : isLoading || !lastValidConfig ? (
+                <div className="text-sm text-muted-foreground">Loading theme...</div>
               ) : (
                 <ThemeFormEditor
                   ref={formEditorRef}
-                  config={lastValidConfig ?? DEFAULT_CONFIG}
+                  config={lastValidConfig}
                   onConfigChange={handleFormConfigChange}
                 />
               )}
@@ -307,7 +315,8 @@ function ThemeEditorPage() {
                 <div className="text-sm text-red-600">Failed to load theme.</div>
               ) : (
                 <JsonEditor
-                  initialValue={initialJson}
+                  key={jsonEditorSeed.key}
+                  initialValue={jsonEditorSeed.value}
                   onChange={handleEditorChange}
                   viewRef={editorViewRef}
                 />

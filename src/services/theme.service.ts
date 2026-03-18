@@ -40,20 +40,43 @@ export function validateThemeConstraints(config: ThemeConfig): void {
   const errors: Array<{ field: string; code: string; message: string }> = [];
 
   for (const position of Object.keys(config.positions) as Array<keyof typeof config.positions>) {
-    const fields = config.positions[position];
-    if (!fields || fields.length === 0) continue;
+    const fieldDefs = config.positions[position];
+    if (!fieldDefs || fieldDefs.length === 0) continue;
+
+    // Validate each field definition has exactly one of field/fields (and correct types)
+    fieldDefs.forEach((f, i) => {
+      if (!f.field && !f.fields) {
+        errors.push({
+          field: `positions.${position}[${i}]`,
+          code: 'FIELD_REQUIRED',
+          message: 'Each slot must have either "field" (single field name) or "fields" (array of field names)',
+        });
+      } else if (f.field && f.fields) {
+        errors.push({
+          field: `positions.${position}[${i}]`,
+          code: 'FIELD_CONFLICT',
+          message: 'A field definition must have either "field" or "fields", not both',
+        });
+      } else if (f.field !== undefined && typeof f.field !== 'string') {
+        errors.push({
+          field: `positions.${position}[${i}].field`,
+          code: 'INVALID_FIELD_TYPE',
+          message: 'Use "fields" (plural array) to combine multiple fields; "field" must be a single field name string',
+        });
+      }
+    });
 
     const limit = APPLE_LIMITS[position as string];
-    if (limit !== undefined && fields.length > limit) {
+    if (limit !== undefined && fieldDefs.length > limit) {
       errors.push({
         field: `positions.${position}.fields`,
         code: 'APPLE_FIELD_LIMIT_EXCEEDED',
-        message: `Apple generic pass allows max ${limit} field(s) in ${position}, got ${fields.length}`,
+        message: `Apple generic pass allows max ${limit} field(s) in ${position}, got ${fieldDefs.length}`,
       });
     }
   }
 
-  // Combined secondary + auxiliary constraint (Apple generic pass with square barcode)
+  // Combined secondary + auxiliary slot count constraint (Apple generic pass with square barcode)
   const secondary = config.positions.secondary?.length ?? 0;
   const auxiliary = config.positions.auxiliary?.length ?? 0;
   const total = secondary + auxiliary;

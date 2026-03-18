@@ -1,4 +1,5 @@
 import type { ThemeConfig, ApplePassPreview, ApplePassField, CanonicalField, StudentFieldName } from './types.js';
+import { resolveFieldKey, resolveFieldLabel, resolveFieldValue } from './types.js';
 
 // ---------------------------------------------------------------------------
 // Internal helpers
@@ -10,14 +11,6 @@ function hexToRgb(hex: string): string {
   const g = parseInt(hex.slice(3, 5), 16);
   const b = parseInt(hex.slice(5, 7), 16);
   return `rgb(${r}, ${g}, ${b})`;
-}
-
-/** Convert snake_case field name to Title Case label (e.g. "first_name" → "First Name") */
-function humanize(field: StudentFieldName): string {
-  return field
-    .split('_')
-    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
-    .join(' ');
 }
 
 /** Realistic placeholder values for preview output */
@@ -51,9 +44,9 @@ export function renderApplePreview(config: ThemeConfig): ApplePassPreview {
   function toFields(fields: CanonicalField[] | undefined): ApplePassField[] | undefined {
     if (!fields || fields.length === 0) return undefined;
     return fields.map((f) => ({
-      key:   f.field,
-      label: f.label ?? humanize(f.field),
-      value: PLACEHOLDER[f.field],
+      key:   resolveFieldKey(f),
+      label: resolveFieldLabel(f),
+      value: resolveFieldValue(f, PLACEHOLDER),
     }));
   }
 

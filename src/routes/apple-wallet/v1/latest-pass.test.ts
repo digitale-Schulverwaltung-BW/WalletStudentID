@@ -109,7 +109,7 @@ async function buildLatestPassApp(opts: {
         fastify.decorate('db', mockDb as never);
         fastify.decorate('sql', {} as never);
         fastify.decorate('config', {
-          APPLE_WALLET_WEB_SERVICE_URL: 'https://example.com',
+          WALLET_BASE_URL: 'https://example.com/',
           CREDENTIAL_ENCRYPTION_KEY: 'test-key',
         } as never);
       },

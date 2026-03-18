@@ -1,16 +1,9 @@
 import type { ThemeConfig, GooglePassPreview, StudentFieldName } from './types.js';
+import { resolveFieldKey, resolveFieldLabel, resolveFieldValue } from './types.js';
 
 // ---------------------------------------------------------------------------
 // Internal helpers (not exported — implementation details)
 // ---------------------------------------------------------------------------
-
-/** Convert snake_case field name to Title Case label (e.g. "first_name" → "First Name") */
-function humanize(field: StudentFieldName): string {
-  return field
-    .split('_')
-    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
-    .join(' ');
-}
 
 /** Realistic placeholder values for preview output */
 const PLACEHOLDER: Record<StudentFieldName, string> = {
@@ -56,27 +49,27 @@ export function renderGooglePreview(config: ThemeConfig): GooglePassPreview {
   // secondary → textModulesData[0..n]
   for (const f of config.positions.secondary ?? []) {
     textModules.push({
-      id:     f.field,
-      header: f.label ?? humanize(f.field),
-      body:   PLACEHOLDER[f.field],
+      id:     resolveFieldKey(f),
+      header: resolveFieldLabel(f),
+      body:   resolveFieldValue(f, PLACEHOLDER),
     });
   }
 
   // auxiliary → textModulesData (after secondary)
   for (const f of config.positions.auxiliary ?? []) {
     textModules.push({
-      id:     f.field,
-      header: f.label ?? humanize(f.field),
-      body:   PLACEHOLDER[f.field],
+      id:     resolveFieldKey(f),
+      header: resolveFieldLabel(f),
+      body:   resolveFieldValue(f, PLACEHOLDER),
     });
   }
 
   // back → additional textModulesData
   for (const f of config.positions.back ?? []) {
     textModules.push({
-      id:     `back_${f.field}`,
-      header: f.label ?? humanize(f.field),
-      body:   PLACEHOLDER[f.field],
+      id:     `back_${resolveFieldKey(f)}`,
+      header: resolveFieldLabel(f),
+      body:   resolveFieldValue(f, PLACEHOLDER),
     });
   }
 
@@ -96,10 +89,10 @@ export function renderGooglePreview(config: ThemeConfig): GooglePassPreview {
     state:    'ACTIVE',
     cardTitle: lv('Student ID'),  // system constant; NOT from theme canonical positions
     header: config.positions.header?.[0]
-      ? lv(PLACEHOLDER[config.positions.header[0].field])
+      ? lv(resolveFieldValue(config.positions.header[0], PLACEHOLDER))
       : undefined,
     subheader: config.positions.primary?.[0]
-      ? lv(PLACEHOLDER[config.positions.primary[0].field])
+      ? lv(resolveFieldValue(config.positions.primary[0], PLACEHOLDER))
       : undefined,
     textModulesData: textModules.length > 0 ? textModules : undefined,
     barcode:         { type: 'QR_CODE', value: 'https://example.edu/verify/{{SERIAL}}' },

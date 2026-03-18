@@ -10,7 +10,7 @@ const schema = {
     'BASE_URL',
     'LINK_SIGNING_SECRET',
     'GOOGLE_WALLET_ISSUER_ID',
-    'APPLE_WALLET_WEB_SERVICE_URL',
+    'WALLET_BASE_URL',
     'JWT_ADMIN_SECRET',
   ],
   properties: {
@@ -36,7 +36,7 @@ const schema = {
     GOOGLE_WALLET_ISSUER_ID: {
       type: 'string',
     },
-    APPLE_WALLET_WEB_SERVICE_URL: {
+    WALLET_BASE_URL: {
       type: 'string',
     },
     BULK_MAX_ITEMS: {
@@ -74,7 +74,7 @@ export interface AppConfig {
   BASE_URL: string;
   LINK_SIGNING_SECRET: string;
   GOOGLE_WALLET_ISSUER_ID: string;
-  APPLE_WALLET_WEB_SERVICE_URL: string;
+  WALLET_BASE_URL: string;
   BULK_MAX_ITEMS: number;
   PORT: number;
   NODE_ENV: 'development' | 'production' | 'test';
@@ -100,8 +100,35 @@ export async function registerConfig(fastify: FastifyInstance): Promise<void> {
     dotenv: true,
   });
 
-  // Startup assertion: APPLE_WALLET_WEB_SERVICE_URL must end with '/' (baked into every pass)
-  if (!fastify.config.APPLE_WALLET_WEB_SERVICE_URL.endsWith('/')) {
-    throw new Error('APPLE_WALLET_WEB_SERVICE_URL must end with /');
+  // Startup assertion: WALLET_BASE_URL must end with '/' (Apple webServiceURL and Google callbackUrl are derived from it)
+  if (!fastify.config.WALLET_BASE_URL.endsWith('/')) {
+    throw new Error('WALLET_BASE_URL must end with /');
   }
+}
+
+/**
+ * Derives the Apple webServiceURL from WALLET_BASE_URL.
+ * Apple devices append standard paths (v1/devices/..., v1/passes/..., v1/log) to this URL.
+ * Example: WALLET_BASE_URL='https://host/wallet/' → 'https://host/wallet/apple-wallet/'
+ */
+export function appleWebServiceURL(config: AppConfig): string {
+  return `${config.WALLET_BASE_URL}apple-wallet/`;
+}
+
+/**
+ * Derives the Google Wallet callback URL from WALLET_BASE_URL.
+ * Example: WALLET_BASE_URL='https://host/wallet/' → 'https://host/wallet/google-wallet/v1/callbacks'
+ */
+export function googleCallbackURL(config: AppConfig): string {
+  return `${config.WALLET_BASE_URL}google-wallet/v1/callbacks`;
+}
+
+/**
+ * Extracts the Fastify route prefix for wallet plugins from WALLET_BASE_URL pathname.
+ * Example: WALLET_BASE_URL='https://host/wallet/' → '/wallet'
+ * Example: WALLET_BASE_URL='https://host/' → '' (no prefix, backwards-compatible)
+ */
+export function walletRoutePrefix(config: AppConfig): string {
+  const pathname = new URL(config.WALLET_BASE_URL).pathname;
+  return pathname.endsWith('/') ? pathname.slice(0, -1) : pathname;
 }

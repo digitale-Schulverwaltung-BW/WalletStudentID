@@ -7,9 +7,10 @@ interface ColorRowProps {
   label: string;
   value: string;
   onChange: (hex: string) => void;
+  badge?: string;
 }
 
-export function ColorRow({ label, value, onChange }: ColorRowProps) {
+export function ColorRow({ label, value, onChange, badge }: ColorRowProps) {
   const [textValue, setTextValue] = useState(value);
 
   // Sync textValue when external value changes (e.g. tab switch / reset)
@@ -19,7 +20,14 @@ export function ColorRow({ label, value, onChange }: ColorRowProps) {
 
   return (
     <div className="flex items-center gap-3">
-      <span className="w-24 text-sm font-medium">{label}</span>
+      <span className="w-24 text-sm font-medium flex flex-col items-start gap-0.5">
+        <span>{label}</span>
+        {badge && (
+          <span className="text-[10px] font-normal text-muted-foreground border rounded px-1 py-px leading-tight">
+            {badge}
+          </span>
+        )}
+      </span>
 
       <input
         type="color"

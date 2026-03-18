@@ -3,7 +3,7 @@ import swagger from '@fastify/swagger';
 import scalarApiReference from '@scalar/fastify-api-reference';
 import helmet from '@fastify/helmet';
 import rateLimit from '@fastify/rate-limit';
-import { registerConfig } from './config.js';
+import { registerConfig, walletRoutePrefix } from './config.js';
 import { errorHandlerPlugin } from './plugins/error-handler.js';
 import { databasePlugin } from './plugins/database.js';
 import { adminAuthPlugin } from './plugins/admin-auth.js';
@@ -168,16 +168,16 @@ export async function buildApp() {
   // Register pass routes (tenant API key auth, declares full paths /v1/passes and /v1/passes/:id)
   await fastify.register(passRoutesPlugin);
 
-  // Apple Wallet callback routes (no prefix — full paths declared in each route)
-  // These are excluded from adminAuthPlugin (paths don't start with /v1/)
-  await fastify.register(deviceRegistrationRoutesPlugin);
-  await fastify.register(changedPassesRoutesPlugin);
-  await fastify.register(latestPassRoutesPlugin);
-  await fastify.register(deviceLogRoutesPlugin);
+  // Apple Wallet callback routes — prefix derived from WALLET_BASE_URL pathname
+  // (empty string when WALLET_BASE_URL='https://host/', '/wallet' when 'https://host/wallet/')
+  const walletPrefix = walletRoutePrefix(fastify.config);
+  await fastify.register(deviceRegistrationRoutesPlugin, { prefix: walletPrefix });
+  await fastify.register(changedPassesRoutesPlugin,      { prefix: walletPrefix });
+  await fastify.register(latestPassRoutesPlugin,         { prefix: walletPrefix });
+  await fastify.register(deviceLogRoutesPlugin,          { prefix: walletPrefix });
 
-  // Google Wallet callback route (no prefix — full path /google-wallet/v1/callbacks defined in route)
-  // Excluded from adminAuthPlugin (path starts with /google-wallet/, not /v1/)
-  await fastify.register(googleCallbackRoutesPlugin);
+  // Google Wallet callback route — same prefix as Apple wallet routes
+  await fastify.register(googleCallbackRoutesPlugin,     { prefix: walletPrefix });
 
   // Admin device logs viewer (has its own admin key auth hook)
   await fastify.register(adminDeviceLogsRoutesPlugin);

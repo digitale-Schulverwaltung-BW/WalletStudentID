@@ -256,6 +256,54 @@ describe('renderGooglePreview — image fields', () => {
 // THEME-08: Both renderers accept same ThemeConfig — no platform bleed
 // ---------------------------------------------------------------------------
 
+describe('renderGooglePreview — composite fields', () => {
+  it('renders composite textModule with joined value and auto label', () => {
+    const result = renderGooglePreview(
+      makeConfig({ positions: { secondary: [{ fields: ['first_name', 'last_name'] }] } }),
+    );
+    expect(result.textModulesData![0]).toEqual({
+      id:     'first_name_last_name',
+      header: 'First Name & Last Name',
+      body:   'Jane Smith',
+    });
+  });
+
+  it('uses custom separator for composite field value', () => {
+    const result = renderGooglePreview(
+      makeConfig({ positions: { secondary: [{ fields: ['first_name', 'last_name'], separator: ', ' }] } }),
+    );
+    expect(result.textModulesData![0].body).toBe('Jane, Smith');
+  });
+
+  it('uses explicit label for composite field', () => {
+    const result = renderGooglePreview(
+      makeConfig({ positions: { secondary: [{ fields: ['first_name', 'last_name'], label: 'Full Name' }] } }),
+    );
+    expect(result.textModulesData![0].header).toBe('Full Name');
+  });
+
+  it('prefixes composite back field id with back_', () => {
+    const result = renderGooglePreview(
+      makeConfig({ positions: { back: [{ fields: ['valid_from', 'valid_until'] }] } }),
+    );
+    expect(result.textModulesData![0].id).toBe('back_valid_from_valid_until');
+  });
+
+  it('sets header from composite positions.header[0]', () => {
+    const result = renderGooglePreview(
+      makeConfig({ positions: { header: [{ fields: ['first_name', 'last_name'] }] } }),
+    );
+    expect(result.header!.defaultValue.value).toBe('Jane Smith');
+  });
+
+  it('sets subheader from composite positions.primary[0]', () => {
+    const result = renderGooglePreview(
+      makeConfig({ positions: { primary: [{ fields: ['school_name', 'student_shortcode'], separator: ' — ' }] } }),
+    );
+    expect(result.subheader!.defaultValue.value).toBe('Example University — JS2024');
+  });
+});
+
 describe('renderGooglePreview — no platform bleed from Apple fields', () => {
   it('accepts a config with apple_overrides and ignores them without error', () => {
     const result = renderGooglePreview(

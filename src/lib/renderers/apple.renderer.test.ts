@@ -220,6 +220,55 @@ describe('renderApplePreview — system constant fields', () => {
 // THEME-08: Both renderers accept the same ThemeConfig — no platform bleed
 // ---------------------------------------------------------------------------
 
+describe('renderApplePreview — composite fields', () => {
+  it('joins multiple fields with space separator by default', () => {
+    const result = renderApplePreview(
+      makeConfig({ positions: { primary: [{ fields: ['first_name', 'last_name'] }] } }),
+    );
+    expect(result.generic.primaryFields![0]).toEqual({
+      key:   'first_name_last_name',
+      label: 'First Name & Last Name',
+      value: 'Jane Smith',
+    });
+  });
+
+  it('uses custom separator when provided', () => {
+    const result = renderApplePreview(
+      makeConfig({ positions: { primary: [{ fields: ['first_name', 'last_name'], separator: ', ' }] } }),
+    );
+    expect(result.generic.primaryFields![0].value).toBe('Jane, Smith');
+  });
+
+  it('uses explicit label when provided', () => {
+    const result = renderApplePreview(
+      makeConfig({ positions: { primary: [{ fields: ['first_name', 'last_name'], label: 'Full Name' }] } }),
+    );
+    expect(result.generic.primaryFields![0].label).toBe('Full Name');
+  });
+
+  it('uses joined field names as key', () => {
+    const result = renderApplePreview(
+      makeConfig({ positions: { secondary: [{ fields: ['valid_from', 'valid_until'] }] } }),
+    );
+    expect(result.generic.secondaryFields![0].key).toBe('valid_from_valid_until');
+  });
+
+  it('can mix single and composite fields in the same position', () => {
+    const result = renderApplePreview(
+      makeConfig({
+        positions: {
+          secondary: [
+            { fields: ['first_name', 'last_name'] },
+            { field: 'student_shortcode' },
+          ],
+        },
+      }),
+    );
+    expect(result.generic.secondaryFields![0].key).toBe('first_name_last_name');
+    expect(result.generic.secondaryFields![1].key).toBe('student_shortcode');
+  });
+});
+
 describe('renderApplePreview — no platform bleed from Google fields', () => {
   it('accepts a config with google_overrides and ignores them without error', () => {
     const result = renderApplePreview(

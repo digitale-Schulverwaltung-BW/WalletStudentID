@@ -46,7 +46,7 @@ export function PositionSection({
           key={entry.originalIndex}
           className="text-sm text-muted-foreground italic px-2 py-1 rounded border bg-muted"
         >
-          Combined field — edit via JSON tab: {entry.slot.fields.join(', ')}
+          Combined field — edit via JSON tab: {Array.isArray(entry.slot.fields) ? entry.slot.fields.join(', ') : String(entry.slot.fields)}
         </div>
       ))}
 

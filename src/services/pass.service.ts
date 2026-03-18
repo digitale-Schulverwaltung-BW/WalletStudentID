@@ -13,10 +13,12 @@ import { generateApplePkpass } from '../lib/signers/apple.signer.js';
 import { createGooglePass, walletPatch } from '../lib/signers/google.signer.js';
 import type { GoogleSignerOutput } from '../lib/signers/google.signer.js';
 import { buildAppleDownloadUrl, LINK_TTL_SECONDS } from '../lib/link-tokens.js';
+import { appleWebServiceURL, googleCallbackURL } from '../config.js';
 import { AppError, NotFoundError } from '../lib/errors.js';
 import type { Database } from '../plugins/database.js';
 import { apnsService } from './apns.service.js';
 import type { ThemeConfig, StudentFieldName } from '../lib/renderers/types.js';
+import { resolveFieldKey, resolveFieldLabel, resolveFieldValue } from '../lib/renderers/types.js';
 import { JWT } from 'google-auth-library';
 
 // ---------------------------------------------------------------------------
@@ -285,7 +287,7 @@ export async function createPass(
       passTypeIdentifier,
       serialNumber: passUuid,
       teamIdentifier,
-      webServiceURL: config.APPLE_WALLET_WEB_SERVICE_URL,
+      webServiceURL: appleWebServiceURL(config),
       authenticationToken: authToken,
       student: input.student,
       themeConfig: theme.config,
@@ -300,6 +302,7 @@ export async function createPass(
       passUuid,
       student: input.student,
       themeConfig: theme.config,
+      callbackUrl: googleCallbackURL(config),
     }),
   ]);
 
@@ -469,42 +472,21 @@ type LoadedGoogleCredentials = {
 // Must send COMPLETE array — partial arrays overwrite and lose existing modules.
 // ---------------------------------------------------------------------------
 
-function humanizeField(field: StudentFieldName): string {
-  return field
-    .split('_')
-    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
-    .join(' ');
-}
-
-function resolveStudentValue(field: StudentFieldName, student: CreatePassInput['student']): string {
-  switch (field) {
-    case 'first_name':        return student.first_name;
-    case 'last_name':         return student.last_name;
-    case 'student_shortcode': return student.student_shortcode;
-    case 'birthdate':         return student.birthdate;
-    case 'valid_from':        return student.valid_from;
-    case 'valid_until':       return student.valid_until;
-    case 'school_name':       return student.school_name;
-    case 'school_url':        return student.school_url;
-    default:
-      return '';
-  }
-}
-
 function buildTextModulesForPatch(
   student: CreatePassInput['student'],
   themeConfig: ThemeConfig,
 ): Array<{ id: string; header: string; body: string }> {
   const modules: Array<{ id: string; header: string; body: string }> = [];
+  const data = student as unknown as Record<StudentFieldName, string>;
 
   for (const f of themeConfig.positions.secondary ?? []) {
-    modules.push({ id: f.field, header: f.label ?? humanizeField(f.field), body: resolveStudentValue(f.field, student) });
+    modules.push({ id: resolveFieldKey(f), header: resolveFieldLabel(f), body: resolveFieldValue(f, data) });
   }
   for (const f of themeConfig.positions.auxiliary ?? []) {
-    modules.push({ id: f.field, header: f.label ?? humanizeField(f.field), body: resolveStudentValue(f.field, student) });
+    modules.push({ id: resolveFieldKey(f), header: resolveFieldLabel(f), body: resolveFieldValue(f, data) });
   }
   for (const f of themeConfig.positions.back ?? []) {
-    modules.push({ id: `back_${f.field}`, header: f.label ?? humanizeField(f.field), body: resolveStudentValue(f.field, student) });
+    modules.push({ id: `back_${resolveFieldKey(f)}`, header: resolveFieldLabel(f), body: resolveFieldValue(f, data) });
   }
   return modules;
 }
