@@ -8,3 +8,5 @@ dist/
 !src/assets/wwdr-g4.pem
 drizzle/meta/
 coverage/
+.DS_Store
+admin/tsconfig.tsbuildinfo
