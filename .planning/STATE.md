@@ -3,13 +3,13 @@ gsd_state_version: 1.0
 milestone: v2.0
 milestone_name: Get Visual
 status: planning
-last_updated: "2026-03-18T07:03:39.073Z"
+last_updated: "2026-03-18T07:09:20.120Z"
 last_activity: 2026-03-17 — Roadmap created; 4 phases (12-15), 11 requirements mapped
 progress:
   total_phases: 4
   completed_phases: 3
   total_plans: 10
-  completed_plans: 8
+  completed_plans: 9
   percent: 0
 ---
 
@@ -53,6 +53,7 @@ Progress: [░░░░░░░░░░] 0%
 | Phase 14-pass-field-editor-push P01 | 2min | 1 tasks | 2 files |
 | Phase 14-pass-field-editor-push P02 | 5min | 1 tasks | 1 files |
 | Phase 15 P01 | 3min | 2 tasks | 4 files |
+| Phase 15-form-based-theme-editor P02 | 7min | 2 tasks | 5 files |
 
 ### Decisions
 
@@ -82,6 +83,8 @@ Key architectural decisions for v2.0:
 - [Phase 15]: CombinedSlotEntry.originalIndex preserved through themeConfigToForm/formToThemeConfig round-trip to keep combined fields at their original positions
 - [Phase 15]: images key omitted from ThemeConfig output when all URL fields are empty strings
 - [Phase 15]: label key omitted from CanonicalField output when empty string (mirrors existing ThemeConfig conventions)
+- [Phase 15-form-based-theme-editor]: ThemeFormEditor uses forwardRef + useImperativeHandle to expose ThemeFormEditorHandle (getConfig/resetFromConfig) for Plan 03 tab-switch integration
+- [Phase 15-form-based-theme-editor]: Color and image inputs managed outside RHF (useState) for immediate live preview updates; static border-red-500 on invalid hex satisfies Tailwind v4 dynamic class rule
 
 ### Pending Todos
 
