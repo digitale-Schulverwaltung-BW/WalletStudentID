@@ -1,12 +1,12 @@
 # Stage 1: install all dependencies (cached until package-lock.json changes)
-FROM node:24-alpine AS deps
+FROM node:24-slim AS deps
 WORKDIR /app
 COPY package*.json ./
 COPY admin/package.json ./admin/
 RUN npm ci
 
 # Stage 2: build server + admin SPA
-FROM node:24-alpine AS build
+FROM node:24-slim AS build
 WORKDIR /app
 COPY --from=deps /app/node_modules ./node_modules
 COPY --from=deps /app/admin/node_modules ./admin/node_modules
@@ -16,7 +16,7 @@ RUN npm run build:all
 # Stage 3: production image (no source)
 # node_modules are copied from deps rather than re-installed to avoid
 # npm concurrency issues with BuildKit parallel stage execution.
-FROM node:24-alpine AS prod
+FROM node:24-slim AS prod
 WORKDIR /app
 ENV NODE_ENV=production
 COPY --from=deps /app/node_modules ./node_modules
