@@ -1,7 +1,10 @@
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import type { FastifyInstance } from 'fastify';
 import fp from 'fastify-plugin';
 import postgres from 'postgres';
 import { drizzle } from 'drizzle-orm/postgres-js';
+import { migrate } from 'drizzle-orm/postgres-js/migrator';
 import { sql } from 'drizzle-orm';
 import * as schema from '../db/schema.js';
 
@@ -24,6 +27,14 @@ async function database(fastify: FastifyInstance): Promise<void> {
   });
 
   const db = drizzle(client, { schema });
+
+  // Run pending migrations on startup (idempotent — skips already-applied ones)
+  const migrationsDir = path.resolve(
+    path.dirname(fileURLToPath(import.meta.url)),
+    '..', 'db', 'migrations',
+  );
+  await migrate(db, { migrationsFolder: migrationsDir });
+  fastify.log.info('Database migrations applied');
 
   fastify.decorate('db', db);
   fastify.decorate('sql', client);

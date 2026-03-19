@@ -4,9 +4,11 @@ Multi-tenant service for generating Apple Wallet (.pkpass) and Google Wallet pas
 
 ## Prerequisites
 
-- Node.js 24+
-- PostgreSQL 17
-- A `.env` file (see [Configuration](#configuration))
+direct install | Docker deployment
+---------------|------------------
+Node.js 24+  | Docker
+PostgreSQL 17 | 
+A `.env` file (see [Configuration](#configuration)) | A `.env`, too. 
 
 ## Configuration
 
@@ -81,6 +83,55 @@ NODE_ENV=production node dist/server.js
 ```
 
 Output: `dist/server.js` (Fastify server) and `dist/admin/` (React SPA, served at `/admin`).
+
+## Network / reverse proxy
+
+The service listens on a single port (default `3000`) but not all paths should be exposed to the internet.
+
+### Must be public (internet-facing)
+
+These paths are called by Apple and Google servers to deliver pass updates and receive callbacks:
+
+| Path prefix | Used by | Configured via |
+|-------------|---------|----------------|
+| `/apple-wallet/` | Apple Wallet device registration & pass updates | `WALLET_BASE_URL` |
+| `/google-wallet/` | Google Wallet save/delete callbacks | `WALLET_BASE_URL` |
+| `/v1/passes/:id/apple.pkpass` | Apple pass download (link in email/QR) | `BASE_URL` |
+
+`WALLET_BASE_URL` must be the public root URL ending with `/` (e.g. `https://wallet.example.com/`).
+The Apple and Google callback URLs are derived from it automatically.
+
+`BASE_URL` is used for generating download links sent to students.
+
+### Internal only
+
+These paths should **not** be exposed to the internet — restrict them to your internal network or VPN:
+
+| Path prefix | Purpose |
+|-------------|---------|
+| `/admin` | Admin SPA (theme editor, pass management) |
+| `/admin/api/` | Admin API (JWT-authenticated) |
+| `/v1/tenants`, `/v1/tenants/` | Platform admin tenant/credential/key management |
+| `/docs` | Interactive API documentation (Scalar) |
+| `/health` | Liveness probe |
+
+### Tenant API
+
+The tenant API (`/v1/themes`, `/v1/passes`, `/v1/passes/bulk`, `/v1/jobs`) is authenticated via API keys. Whether to expose it publicly or keep it internal depends on your integration — if external systems need to create passes, it must be reachable from those systems.
+
+### Example: nginx
+
+```nginx
+# Public — Apple & Google callbacks + pass downloads
+location /apple-wallet/  { proxy_pass http://localhost:3000; }
+location /google-wallet/ { proxy_pass http://localhost:3000; }
+location /v1/passes/     { proxy_pass http://localhost:3000; }
+
+# Internal only — restrict to VPN / private network
+location /admin    { allow 10.0.0.0/8; deny all; proxy_pass http://localhost:3000; }
+location /admin/api/ { allow 10.0.0.0/8; deny all; proxy_pass http://localhost:3000; }
+location /docs     { allow 10.0.0.0/8; deny all; proxy_pass http://localhost:3000; }
+```
 
 ## API
 

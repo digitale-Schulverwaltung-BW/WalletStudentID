@@ -22,7 +22,9 @@ ENV NODE_ENV=production
 COPY --from=deps /app/node_modules ./node_modules
 COPY --from=build /app/dist ./dist
 # Copy WWDR cert and other runtime assets.
-# tsup bundles src/routes/v1/ with __dirname relative paths resolving to /app/assets/
+# tsup bundles src/routes/v1/ with __dirname relative paths resolving to /app/
 COPY src/assets/ ./assets/
+# Migration SQL files for auto-migrate on startup (resolves to /app/db/migrations/)
+COPY src/db/migrations/ ./db/migrations/
 EXPOSE 3000
 CMD ["node", "dist/server.js"]

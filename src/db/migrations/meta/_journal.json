@@ -5,8 +5,50 @@
     {
       "idx": 0,
       "version": "7",
-      "when": 1772528600417,
+      "when": 1741000980000,
       "tag": "0000_initial_schema",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1741019400000,
+      "tag": "0001_theme_system",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1741078200000,
+      "tag": "0002_passes",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1741255260000,
+      "tag": "0003_device_registrations_and_logs",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1741307340000,
+      "tag": "0004_pass_lifecycle",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1741500900000,
+      "tag": "0005_bulk_jobs",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1741990020000,
+      "tag": "0006_add_api_key_last4",
       "breakpoints": true
     }
   ]
