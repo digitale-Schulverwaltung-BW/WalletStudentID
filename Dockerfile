@@ -13,16 +13,13 @@ COPY --from=deps /app/admin/node_modules ./admin/node_modules
 COPY . .
 RUN npm run build:all
 
-# Stage 3: production image (no dev deps, no source)
-# Admin SPA is pre-built to dist/admin/ — strip workspaces so npm
-# only installs the server's production dependencies.
+# Stage 3: production image (no source)
+# node_modules are copied from deps rather than re-installed to avoid
+# npm concurrency issues with BuildKit parallel stage execution.
 FROM node:24-alpine AS prod
 WORKDIR /app
 ENV NODE_ENV=production
-COPY package.json package-lock.json ./
-RUN node -e "const p=JSON.parse(require('fs').readFileSync('package.json'));delete p.workspaces;require('fs').writeFileSync('package.json',JSON.stringify(p))" \
-    && npm install --omit=dev \
-    && npm cache clean --force
+COPY --from=deps /app/node_modules ./node_modules
 COPY --from=build /app/dist ./dist
 # Copy WWDR cert and other runtime assets.
 # tsup bundles src/routes/v1/ with __dirname relative paths resolving to /app/assets/
