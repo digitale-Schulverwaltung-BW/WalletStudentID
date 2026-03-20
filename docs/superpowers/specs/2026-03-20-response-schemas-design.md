@@ -1,7 +1,7 @@
 # Response Schemas for OpenAPI Documentation
 
 **Date:** 2026-03-20
-**Goal:** Add `response` schemas to all tenant-facing (`/v1/*`) and admin API (`/admin/api/*`) routes so the Swagger/Scalar docs at `/docs` show exact response shapes. Normalize the three error response outliers to the standard `{ error: { code, message, details? } }` envelope.
+**Goal:** Add `response` schemas to all tenant-facing (`/v1/*`) and admin API (`/admin/api/*`) routes so the Swagger/Scalar docs at `/docs` show exact response shapes. Normalize error response outliers to the standard `{ error: { code, message, details? } }` envelope.
 
 **Approach:** Centralized JSON Schema definitions registered via `fastify.addSchema()` + `$ref`, matching the existing inline JSON Schema pattern used for request validation.
 
@@ -109,24 +109,28 @@ Each schema uses a `$id` so routes can reference it as `{ $ref: '<id>#' }`.
 }
 ```
 
-**`TenantResponse`** — returned by tenant CRUD endpoints:
+**`TenantResponse`** — returned by tenant CRUD endpoints. Includes all columns from the `tenants` table:
 
 ```json
 {
   "$id": "TenantResponse",
   "type": "object",
   "properties": {
-    "id":        { "type": "string", "format": "uuid" },
-    "name":      { "type": "string" },
-    "slug":      { "type": "string" },
-    "createdAt": { "type": "string", "format": "date-time" },
-    "updatedAt": { "type": "string", "format": "date-time" }
+    "id":           { "type": "string", "format": "uuid" },
+    "name":         { "type": "string" },
+    "slug":         { "type": "string" },
+    "contactEmail": { "type": "string", "format": "email", "nullable": true },
+    "contactName":  { "type": "string", "nullable": true },
+    "status":       { "type": "string", "enum": ["active", "inactive"] },
+    "settings":     { "type": "object" },
+    "createdAt":    { "type": "string", "format": "date-time" },
+    "updatedAt":    { "type": "string", "format": "date-time" }
   },
-  "required": ["id", "name", "slug"]
+  "required": ["id", "name", "slug", "status"]
 }
 ```
 
-**`TenantListItemResponse`** — extended tenant with stats for the admin list endpoint:
+**`TenantListItemResponse`** — extended tenant with stats for the admin list endpoint (GET `/admin/api/tenants`):
 
 ```json
 {
@@ -136,12 +140,16 @@ Each schema uses a `$id` so routes can reference it as `{ $ref: '<id>#' }`.
     "id":                      { "type": "string", "format": "uuid" },
     "name":                    { "type": "string" },
     "slug":                    { "type": "string" },
+    "contactEmail":            { "type": "string", "format": "email", "nullable": true },
+    "contactName":             { "type": "string", "nullable": true },
+    "status":                  { "type": "string", "enum": ["active", "inactive"] },
+    "settings":                { "type": "object" },
     "createdAt":               { "type": "string", "format": "date-time" },
     "updatedAt":               { "type": "string", "format": "date-time" },
     "activePassCount":         { "type": "integer" },
     "appleCertDaysRemaining":  { "type": "integer", "nullable": true }
   },
-  "required": ["id", "name", "slug", "activePassCount"]
+  "required": ["id", "name", "slug", "status", "activePassCount"]
 }
 ```
 
@@ -153,7 +161,7 @@ Each schema uses a `$id` so routes can reference it as `{ $ref: '<id>#' }`.
   "type": "object",
   "properties": {
     "id":        { "type": "string", "format": "uuid" },
-    "platform":  { "type": "string", "enum": ["apple", "google"] },
+    "platform":  { "type": "string", "enum": ["apple", "google", "apple-apns"] },
     "status":    { "type": "string", "enum": ["active", "pending", "previous"] },
     "metadata":  { "type": "object" },
     "createdAt": { "type": "string", "format": "date-time" },
@@ -181,6 +189,20 @@ Each schema uses a `$id` so routes can reference it as `{ $ref: '<id>#' }`.
 }
 ```
 
+**`CredentialsByPlatformResponse`** — returned by GET `/v1/tenants/:tenantId/credentials`. Groups credentials by platform:
+
+```json
+{
+  "$id": "CredentialsByPlatformResponse",
+  "type": "object",
+  "properties": {
+    "apple":  { "type": "array", "items": { "$ref": "CredentialResponse#" } },
+    "google": { "type": "array", "items": { "$ref": "CredentialResponse#" } }
+  },
+  "required": ["apple", "google"]
+}
+```
+
 **`BulkJobResponse`** — returned by GET `/v1/jobs/:jobId`:
 
 ```json
@@ -189,7 +211,7 @@ Each schema uses a `$id` so routes can reference it as `{ $ref: '<id>#' }`.
   "type": "object",
   "properties": {
     "id":        { "type": "string", "format": "uuid" },
-    "status":    { "type": "string", "enum": ["pending", "processing", "completed", "failed"] },
+    "status":    { "type": "string", "enum": ["queued", "processing", "completed"] },
     "operation": { "type": "string", "enum": ["create", "update", "delete"] },
     "total":     { "type": "integer" },
     "succeeded": { "type": "integer" },
@@ -200,6 +222,27 @@ Each schema uses a `$id` so routes can reference it as `{ $ref: '<id>#' }`.
     "updatedAt": { "type": "string", "format": "date-time" }
   },
   "required": ["id", "status", "operation", "total", "succeeded", "failed", "pending"]
+}
+```
+
+**`AdminJobListItemResponse`** — returned by GET `/admin/api/jobs`. Differs from `BulkJobResponse`: includes `tenantId`/`tenantName`, omits `pending`/`items`/`updatedAt`:
+
+```json
+{
+  "$id": "AdminJobListItemResponse",
+  "type": "object",
+  "properties": {
+    "id":         { "type": "string", "format": "uuid" },
+    "tenantId":   { "type": "string", "format": "uuid" },
+    "tenantName": { "type": "string", "nullable": true },
+    "operation":  { "type": "string", "enum": ["create", "update", "delete"] },
+    "status":     { "type": "string", "enum": ["queued", "processing", "completed"] },
+    "total":      { "type": "integer" },
+    "succeeded":  { "type": "integer" },
+    "failed":     { "type": "integer" },
+    "createdAt":  { "type": "string", "format": "date-time" }
+  },
+  "required": ["id", "tenantId", "operation", "status", "total", "succeeded", "failed"]
 }
 ```
 
@@ -217,28 +260,31 @@ Each schema uses a `$id` so routes can reference it as `{ $ref: '<id>#' }`.
 }
 ```
 
-**`ApiKeyResponse`** — masked key (list endpoint):
+**`ApiKeyResponse`** — masked key returned by list endpoints. Includes all fields from the `ApiKeyListItem` interface:
 
 ```json
 {
   "$id": "ApiKeyResponse",
   "type": "object",
   "properties": {
-    "id":        { "type": "string", "format": "uuid" },
-    "name":      { "type": "string" },
-    "keyPrefix": { "type": "string" },
-    "keyLast4":  { "type": "string" },
-    "createdAt": { "type": "string", "format": "date-time" }
+    "id":         { "type": "string", "format": "uuid" },
+    "name":       { "type": "string" },
+    "keyPrefix":  { "type": "string" },
+    "keyLast4":   { "type": "string" },
+    "status":     { "type": "string", "enum": ["active", "revoked"] },
+    "lastUsedAt": { "type": "string", "format": "date-time", "nullable": true },
+    "createdAt":  { "type": "string", "format": "date-time" },
+    "revokedAt":  { "type": "string", "format": "date-time", "nullable": true }
   },
-  "required": ["id", "keyPrefix", "keyLast4"]
+  "required": ["id", "name", "keyPrefix", "keyLast4", "status", "createdAt"]
 }
 ```
 
-**`ApiKeyCreatedResponse`** — includes rawKey (creation only):
+**`AdminApiKeyCreatedResponse`** — returned by POST `/admin/api/tenants/:tenantId/api-keys`. Wraps key in `{ key: {...} }`:
 
 ```json
 {
-  "$id": "ApiKeyCreatedResponse",
+  "$id": "AdminApiKeyCreatedResponse",
   "type": "object",
   "properties": {
     "key": {
@@ -256,7 +302,40 @@ Each schema uses a `$id` so routes can reference it as `{ $ref: '<id>#' }`.
 }
 ```
 
-**`LoginResponse`** — returned by POST `/admin/api/auth/login`:
+**`V1ApiKeyCreatedResponse`** — returned by POST `/v1/tenants/:tenantId/api-keys`. Flat object with `key` as the raw string:
+
+```json
+{
+  "$id": "V1ApiKeyCreatedResponse",
+  "type": "object",
+  "properties": {
+    "id":        { "type": "string", "format": "uuid" },
+    "tenantId":  { "type": "string", "format": "uuid" },
+    "name":      { "type": "string" },
+    "keyPrefix": { "type": "string" },
+    "key":       { "type": "string", "description": "Raw API key — shown once, never retrievable again" },
+    "createdAt": { "type": "string", "format": "date-time" }
+  },
+  "required": ["id", "tenantId", "name", "keyPrefix", "key", "createdAt"]
+}
+```
+
+**`RevokedApiKeyResponse`** — returned by DELETE `/v1/tenants/:tenantId/api-keys/:keyId`:
+
+```json
+{
+  "$id": "RevokedApiKeyResponse",
+  "type": "object",
+  "properties": {
+    "id":        { "type": "string", "format": "uuid" },
+    "keyPrefix": { "type": "string" },
+    "revokedAt": { "type": "string", "format": "date-time" }
+  },
+  "required": ["id", "keyPrefix", "revokedAt"]
+}
+```
+
+**`LoginResponse`** — returned by POST `/admin/api/auth/login`. Both platform_admin and tenant_admin paths always return all four fields (tenant_id and tenant_slug are null for platform admins):
 
 ```json
 {
@@ -268,7 +347,7 @@ Each schema uses a `$id` so routes can reference it as `{ $ref: '<id>#' }`.
     "tenant_id":   { "type": "string", "format": "uuid", "nullable": true },
     "tenant_slug": { "type": "string", "nullable": true }
   },
-  "required": ["token", "role"]
+  "required": ["token", "role", "tenant_id", "tenant_slug"]
 }
 ```
 
@@ -326,9 +405,7 @@ export const responseSchemasPlugin = fp(responseSchemas, { name: 'response-schem
 
 ---
 
-## 3. Error Normalization
-
-Three responses need fixing to match the standard `{ error: { code, message, details? } }` envelope:
+## 3. Error & Response Normalization
 
 ### 3.1 Bulk 422 (src/routes/v1/bulk.ts)
 
@@ -358,6 +435,7 @@ Applies to all three bulk endpoints (POST, PATCH, DELETE).
 
 **Before:**
 ```typescript
+await deactivateCredential(fastify.db, tenantId, credentialId);
 reply.code(200).send({ message: 'deactivated' });
 ```
 
@@ -367,9 +445,9 @@ const credential = await deactivateCredential(fastify.db, tenantId, credentialId
 reply.code(200).send({ credential });
 ```
 
-Requires `deactivateCredential` to return the updated credential. Check if it already does; if not, add a `RETURNING` clause.
+**Required service change:** `deactivateCredential` in `src/services/credential.service.ts` currently returns `Promise<void>`. It must be changed to add `.returning()` to the Drizzle update query and return the updated credential as a `CredentialResponse`.
 
-### 3.3 API Key Revoke (src/routes/admin-api/api-keys.ts)
+### 3.3 API Key Revoke — admin-api only (src/routes/admin-api/api-keys.ts)
 
 **Before:**
 ```typescript
@@ -381,11 +459,15 @@ reply.code(200).send({ revoked: true });
 reply.code(204).send();
 ```
 
+Note: the v1 route (`src/routes/v1/api-keys.ts`) already returns the `RevokedApiKey` object — that is correct and stays as-is.
+
 ---
 
 ## 4. Route-by-Route Response Schema Mapping
 
 ### 4.1 Tenant-Facing Routes (`/v1/*`)
+
+#### Passes
 
 | Route | Method | Status | Response Schema |
 |-------|--------|--------|-----------------|
@@ -393,49 +475,126 @@ reply.code(204).send();
 | `/v1/passes/:id` | GET | 200 | `{ $ref: 'PassResponse#' }` |
 | `/v1/passes/:id` | PATCH | 200 | `{ $ref: 'PassResponse#' }` |
 | `/v1/passes/:id` | DELETE | 204 | *(no body)* |
+
+#### Themes
+
+All v1 theme endpoints return the theme object directly (not wrapped in `{ theme }`):
+
+| Route | Method | Status | Response Schema |
+|-------|--------|--------|-----------------|
 | `/v1/themes/validate` | POST | 200 | `{ $ref: 'ThemeValidationResponse#' }` |
-| `/v1/themes` | POST | 201 | `{ $ref: 'ThemeResponse#' }` (wrapped or direct depending on service return) |
+| `/v1/themes/validate` | POST | 422 | `{ $ref: 'ErrorResponse#' }` |
+| `/v1/themes` | POST | 201 | `{ $ref: 'ThemeResponse#' }` |
 | `/v1/themes` | GET | 200 | `{ type: 'object', properties: { themes: { type: 'array', items: { $ref: 'ThemeResponse#' } } } }` |
 | `/v1/themes/:themeId` | GET | 200 | `{ $ref: 'ThemeResponse#' }` |
 | `/v1/themes/:themeId` | PATCH | 200 | `{ $ref: 'ThemeResponse#' }` |
 | `/v1/themes/:themeId` | DELETE | 204 | *(no body)* |
 | `/v1/themes/:themeId/default` | POST | 200 | `{ $ref: 'ThemeResponse#' }` |
+
+#### Bulk
+
+| Route | Method | Status | Response Schema |
+|-------|--------|--------|-----------------|
 | `/v1/passes/bulk` | POST | 202 | `{ $ref: 'BulkAcceptedResponse#' }` |
 | `/v1/passes/bulk` | PATCH | 202 | `{ $ref: 'BulkAcceptedResponse#' }` |
 | `/v1/passes/bulk` | DELETE | 202 | `{ $ref: 'BulkAcceptedResponse#' }` |
 | `/v1/jobs/:jobId` | GET | 200 | `{ $ref: 'BulkJobResponse#' }` |
+
+#### Credential Status
+
+| Route | Method | Status | Response Schema |
+|-------|--------|--------|-----------------|
 | `/v1/credentials/status` | GET | 200 | `{ type: 'object', properties: { credentials: { type: 'array', items: { $ref: 'CredentialStatusResponse#' } } } }` |
+
+#### Tenants (platform admin, v1)
+
+| Route | Method | Status | Response Schema |
+|-------|--------|--------|-----------------|
+| `/v1/tenants` | POST | 201 | `{ $ref: 'TenantResponse#' }` |
+| `/v1/tenants` | GET | 200 | `{ type: 'object', properties: { tenants: { type: 'array', items: { $ref: 'TenantResponse#' } }, total: { type: 'integer' } } }` |
+| `/v1/tenants/:tenantId` | GET | 200 | `{ $ref: 'TenantResponse#' }` |
+| `/v1/tenants/:tenantId` | PATCH | 200 | `{ $ref: 'TenantResponse#' }` |
+
+#### Credentials (platform admin, v1)
+
+| Route | Method | Status | Response Schema |
+|-------|--------|--------|-----------------|
+| `/v1/tenants/:tenantId/credentials/apple` | POST | 201 | `{ $ref: 'CredentialResponse#' }` |
+| `/v1/tenants/:tenantId/credentials/google` | POST | 201 | `{ $ref: 'CredentialResponse#' }` |
+| `/v1/tenants/:tenantId/credentials/apple-apns` | POST | 201 | `{ $ref: 'CredentialResponse#' }` |
+| `/v1/tenants/:tenantId/credentials` | GET | 200 | `{ $ref: 'CredentialsByPlatformResponse#' }` |
+| `/v1/tenants/:tenantId/credentials/:credentialId/activate` | POST | 200 | `{ $ref: 'CredentialResponse#' }` |
+
+#### API Keys (platform admin, v1)
+
+| Route | Method | Status | Response Schema |
+|-------|--------|--------|-----------------|
+| `/v1/tenants/:tenantId/api-keys` | POST | 201 | `{ $ref: 'V1ApiKeyCreatedResponse#' }` |
+| `/v1/tenants/:tenantId/api-keys` | GET | 200 | `{ type: 'object', properties: { apiKeys: { type: 'array', items: { $ref: 'ApiKeyResponse#' } } } }` |
+| `/v1/tenants/:tenantId/api-keys/:keyId` | DELETE | 200 | `{ $ref: 'RevokedApiKeyResponse#' }` |
 
 All routes also document common error codes: `400: { $ref: 'ErrorResponse#' }`, `401: { $ref: 'ErrorResponse#' }`, etc.
 
 ### 4.2 Admin API Routes (`/admin/api/*`)
 
+#### Auth
+
 | Route | Method | Status | Response Schema |
 |-------|--------|--------|-----------------|
 | `/admin/api/auth/login` | POST | 200 | `{ $ref: 'LoginResponse#' }` |
 | `/admin/api/auth/login` | POST | 401 | `{ $ref: 'ErrorResponse#' }` |
+
+#### Tenants
+
+| Route | Method | Status | Response Schema |
+|-------|--------|--------|-----------------|
 | `/admin/api/tenants` | GET | 200 | `{ type: 'object', properties: { tenants: { type: 'array', items: { $ref: 'TenantListItemResponse#' } } } }` |
 | `/admin/api/tenants` | POST | 201 | `{ type: 'object', properties: { tenant: { $ref: 'TenantResponse#' } } }` |
 | `/admin/api/tenants/:tenantId` | PATCH | 200 | `{ type: 'object', properties: { tenant: { $ref: 'TenantResponse#' } } }` |
 | `/admin/api/tenants/:tenantId` | DELETE | 204 | *(no body)* |
+
+#### Credentials
+
+| Route | Method | Status | Response Schema |
+|-------|--------|--------|-----------------|
 | `/admin/api/tenants/:tenantId/credentials` | GET | 200 | `{ type: 'object', properties: { credentials: { type: 'array', items: { $ref: 'CredentialResponse#' } } } }` |
 | `/admin/api/tenants/:tenantId/credentials` | POST | 201 | `{ type: 'object', properties: { credential: { $ref: 'CredentialResponse#' } } }` |
 | `/admin/api/tenants/:tenantId/credentials/:credentialId` | PATCH | 200 | `{ type: 'object', properties: { credential: { $ref: 'CredentialResponse#' } } }` |
+
+#### API Keys
+
+| Route | Method | Status | Response Schema |
+|-------|--------|--------|-----------------|
 | `/admin/api/tenants/:tenantId/api-keys` | GET | 200 | `{ type: 'object', properties: { keys: { type: 'array', items: { $ref: 'ApiKeyResponse#' } } } }` |
-| `/admin/api/tenants/:tenantId/api-keys` | POST | 201 | `{ $ref: 'ApiKeyCreatedResponse#' }` |
+| `/admin/api/tenants/:tenantId/api-keys` | POST | 201 | `{ $ref: 'AdminApiKeyCreatedResponse#' }` |
 | `/admin/api/tenants/:tenantId/api-keys/:keyId` | DELETE | 204 | *(no body)* |
+
+#### Passes
+
+| Route | Method | Status | Response Schema |
+|-------|--------|--------|-----------------|
 | `/admin/api/passes` | GET | 200 | `{ type: 'object', properties: { passes: { type: 'array', items: { type: 'object' } }, total: { type: 'integer' }, page: { type: 'integer' }, limit: { type: 'integer' } } }` |
 | `/admin/api/passes/:id` | GET | 200 | `{ type: 'object', properties: { pass: { type: 'object' } } }` |
 | `/admin/api/passes/:id` | PATCH | 200 | `{ type: 'object', properties: { pass: { $ref: 'PassResponse#' } } }` |
 | `/admin/api/passes/:id` | DELETE | 204 | *(no body)* |
 | `/admin/api/passes/:id/reissue-links` | POST | 200 | `{ $ref: 'ReissuedLinksResponse#' }` |
+
+#### Themes
+
+| Route | Method | Status | Response Schema |
+|-------|--------|--------|-----------------|
 | `/admin/api/themes` | GET | 200 | `{ type: 'object', properties: { themes: { type: 'array', items: { $ref: 'ThemeResponse#' } } } }` |
 | `/admin/api/themes/:themeId` | GET | 200 | `{ type: 'object', properties: { theme: { $ref: 'ThemeResponse#' } } }` |
 | `/admin/api/themes` | POST | 201 | `{ type: 'object', properties: { theme: { $ref: 'ThemeResponse#' } } }` |
 | `/admin/api/themes/:themeId` | PATCH | 200 | `{ type: 'object', properties: { theme: { $ref: 'ThemeResponse#' } } }` |
 | `/admin/api/themes/:themeId` | DELETE | 204 | *(no body)* |
 | `/admin/api/themes/:themeId/default` | POST | 200 | `{ type: 'object', properties: { theme: { $ref: 'ThemeResponse#' } } }` |
-| `/admin/api/jobs` | GET | 200 | `{ type: 'object', properties: { jobs: { type: 'array', items: { $ref: 'BulkJobResponse#' } } } }` |
+
+#### Jobs
+
+| Route | Method | Status | Response Schema |
+|-------|--------|--------|-----------------|
+| `/admin/api/jobs` | GET | 200 | `{ type: 'object', properties: { jobs: { type: 'array', items: { $ref: 'AdminJobListItemResponse#' } } } }` |
 
 ---
 
@@ -454,16 +613,20 @@ All routes also document common error codes: `400: { $ref: 'ErrorResponse#' }`, 
 |------|--------|
 | `src/app.ts` | Register `responseSchemasPlugin` after swagger, before routes |
 | `src/routes/v1/passes.ts` | Add `response` to 4 route schemas |
-| `src/routes/v1/themes.ts` | Add `response` to 6 route schemas |
+| `src/routes/v1/themes.ts` | Add `response` to 7 route schemas (includes validate 422) |
 | `src/routes/v1/bulk.ts` | Add `response` to 4 route schemas + normalize 422 error (3 occurrences) |
 | `src/routes/v1/credential-status.ts` | Add `response` to GET schema |
+| `src/routes/v1/tenants.ts` | Add `response` to 4 route schemas |
+| `src/routes/v1/credentials.ts` | Add `response` to 5 route schemas |
+| `src/routes/v1/api-keys.ts` | Add `response` to 3 route schemas |
 | `src/routes/admin-api/auth.ts` | Add `response` to login schema |
 | `src/routes/admin-api/tenants.ts` | Add `response` to 4 route schemas |
-| `src/routes/admin-api/credentials.ts` | Add `response` to 4 route schemas + fix deactivate response |
+| `src/routes/admin-api/credentials.ts` | Add `response` to 3 route schemas + fix deactivate response |
 | `src/routes/admin-api/api-keys.ts` | Add `response` to 3 route schemas + change revoke to 204 |
 | `src/routes/admin-api/passes.ts` | Add `response` to 5 route schemas |
 | `src/routes/admin-api/themes.ts` | Add `response` to 6 route schemas |
 | `src/routes/admin-api/jobs.ts` | Add `response` to GET schema |
+| `src/services/credential.service.ts` | Change `deactivateCredential` to return updated credential via `.returning()` |
 
 ### Not Touched
 
