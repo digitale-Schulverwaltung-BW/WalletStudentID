@@ -25,6 +25,7 @@ vi.mock('../../plugins/tenant-auth.js', () => ({
 
 import { updatePass, voidPass } from '../../services/pass.service.js';
 import { passRoutesPlugin } from './passes.js';
+import { responseSchemasPlugin } from '../../schemas/index.js';
 
 // ---------------------------------------------------------------------------
 // Constants
@@ -78,6 +79,7 @@ async function buildPassApp() {
   );
 
   await app.register(errorHandlerPlugin);
+  await app.register(responseSchemasPlugin);
   await app.register(passRoutesPlugin);
   await app.ready();
   return app;

@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import Fastify from 'fastify';
 import fp from 'fastify-plugin';
 import { errorHandlerPlugin } from '../../plugins/error-handler.js';
+import { responseSchemasPlugin } from '../../schemas/index.js';
 
 // ---------------------------------------------------------------------------
 // Module mocks — hoisted before any imports
@@ -67,6 +68,7 @@ async function buildApp(dbRows: DbRow[] = [MOCK_ROW]) {
   );
 
   await app.register(errorHandlerPlugin);
+  await app.register(responseSchemasPlugin);
 
   // Dynamic import to avoid top-level import before mocks are set up
   const { credentialStatusPlugin } = await import('./credential-status.js');

@@ -4,6 +4,7 @@ import fp from 'fastify-plugin';
 import { errorHandlerPlugin } from '../../plugins/error-handler.js';
 import { adminSessionPlugin } from '../../plugins/admin-session.js';
 import { adminApiJobsRoutes } from './jobs.js';
+import { responseSchemasPlugin } from '../../schemas/index.js';
 
 // ---------------------------------------------------------------------------
 // JOBS-01: List bulk jobs (platform admin only)
@@ -43,6 +44,7 @@ function buildJobsApp() {
     );
 
     await app.register(errorHandlerPlugin);
+    await app.register(responseSchemasPlugin);
     await app.register(adminSessionPlugin, { prefix: '/admin/api' });
     await app.register(adminApiJobsRoutes, { prefix: '/admin/api' });
     await app.ready();

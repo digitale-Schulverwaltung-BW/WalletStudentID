@@ -3,6 +3,7 @@ import Fastify from 'fastify';
 import fp from 'fastify-plugin';
 import { errorHandlerPlugin } from '../../plugins/error-handler.js';
 import { adminApiCredentialsRoutes } from './credentials.js';
+import { responseSchemasPlugin } from '../../schemas/index.js';
 import {
   uploadAppleCredential,
   uploadGoogleCredential,
@@ -138,6 +139,7 @@ function buildApp(
     });
 
     await app.register(errorHandlerPlugin);
+    await app.register(responseSchemasPlugin);
     await app.register(adminApiCredentialsRoutes, { prefix: '/admin/api' });
     await app.ready();
     return app;

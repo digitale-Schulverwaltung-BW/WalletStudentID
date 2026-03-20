@@ -4,6 +4,7 @@ import fp from 'fastify-plugin';
 import { errorHandlerPlugin } from '../../plugins/error-handler.js';
 import { adminApiAuthRoutes } from './auth.js';
 import { verifyApiKey } from '../../services/api-key.service.js';
+import { responseSchemasPlugin } from '../../schemas/index.js';
 
 // ---------------------------------------------------------------------------
 // AUTH-01: Platform admin login
@@ -42,6 +43,7 @@ function buildAuthApp() {
     );
 
     await app.register(errorHandlerPlugin);
+    await app.register(responseSchemasPlugin);
     await app.register(adminApiAuthRoutes, { prefix: '/admin/api' });
     await app.ready();
     return app;

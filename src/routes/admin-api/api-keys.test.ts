@@ -3,6 +3,7 @@ import Fastify from 'fastify';
 import fp from 'fastify-plugin';
 import { errorHandlerPlugin } from '../../plugins/error-handler.js';
 import { adminApiApiKeysRoutes } from './api-keys.js';
+import { responseSchemasPlugin } from '../../schemas/index.js';
 import {
   listApiKeys,
   createApiKey,
@@ -68,6 +69,7 @@ function buildApp(role: 'platform_admin' | 'tenant_admin' = 'platform_admin') {
     });
 
     await app.register(errorHandlerPlugin);
+    await app.register(responseSchemasPlugin);
     await app.register(adminApiApiKeysRoutes, { prefix: '/admin/api' });
     await app.ready();
     return app;

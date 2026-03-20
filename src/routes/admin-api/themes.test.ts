@@ -3,6 +3,7 @@ import Fastify from 'fastify';
 import fp from 'fastify-plugin';
 import { errorHandlerPlugin } from '../../plugins/error-handler.js';
 import { adminApiThemesRoutes } from './themes.js';
+import { responseSchemasPlugin } from '../../schemas/index.js';
 import {
   listThemes,
   getTheme,
@@ -102,6 +103,7 @@ function buildApp(
     );
 
     await app.register(errorHandlerPlugin);
+    await app.register(responseSchemasPlugin);
 
     // Inject adminSession to simulate authenticated request
     app.addHook('onRequest', async (request) => {
