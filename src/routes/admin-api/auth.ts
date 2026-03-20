@@ -14,6 +14,11 @@ export async function adminApiAuthRoutes(fastify: FastifyInstance): Promise<void
         },
         additionalProperties: false,
       },
+      response: {
+        200: { $ref: 'LoginResponse#' },
+        400: { $ref: 'ErrorResponse#' },
+        401: { $ref: 'ErrorResponse#' },
+      },
     },
   }, async (request, reply) => {
     const { key } = request.body as { key: string };

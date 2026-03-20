@@ -19,6 +19,20 @@ async function adminApiApiKeysPlugin(fastify: FastifyInstance): Promise<void> {
   // ---------------------------------------------------------------------------
   fastify.get<{ Params: { tenantId: string } }>(
     '/tenants/:tenantId/api-keys',
+    {
+      schema: {
+        response: {
+          200: {
+            type: 'object',
+            properties: {
+              keys: { type: 'array', items: { $ref: 'ApiKeyResponse#' } },
+            },
+            required: ['keys'],
+          },
+          403: { $ref: 'ErrorResponse#' },
+        },
+      },
+    },
     async (request, reply) => {
       const { tenantId } = request.params;
       const keys = await listApiKeys(fastify.db, tenantId);
@@ -35,6 +49,14 @@ async function adminApiApiKeysPlugin(fastify: FastifyInstance): Promise<void> {
     Body: { name?: string } | undefined;
   }>(
     '/tenants/:tenantId/api-keys',
+    {
+      schema: {
+        response: {
+          201: { $ref: 'AdminApiKeyCreatedResponse#' },
+          403: { $ref: 'ErrorResponse#' },
+        },
+      },
+    },
     async (request, reply) => {
       const { tenantId } = request.params;
       const name = (request.body as { name?: string } | undefined)?.name ?? 'API Key';
@@ -56,6 +78,15 @@ async function adminApiApiKeysPlugin(fastify: FastifyInstance): Promise<void> {
   // ---------------------------------------------------------------------------
   fastify.delete<{ Params: { tenantId: string; keyId: string } }>(
     '/tenants/:tenantId/api-keys/:keyId',
+    {
+      schema: {
+        response: {
+          204: { type: 'null', description: 'No content' },
+          403: { $ref: 'ErrorResponse#' },
+          404: { $ref: 'ErrorResponse#' },
+        },
+      },
+    },
     async (request, reply) => {
       const { tenantId, keyId } = request.params;
       await revokeApiKey(fastify.db, tenantId, keyId);
