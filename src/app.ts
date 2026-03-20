@@ -113,10 +113,19 @@ export async function buildApp() {
   await fastify.register(helmet);
 
   // Scalar UI renders an inline <script> tag which helmet's default CSP blocks.
-  // Strip the CSP header only for /docs routes — the API routes keep full protection.
+  // Strip the CSP header for /docs routes — the API routes keep full protection.
+  // Admin SPA needs to load external images (theme previews) — relax img-src to https:.
   fastify.addHook('onSend', async (request, reply) => {
     if (request.url.startsWith('/docs')) {
       reply.raw.removeHeader('content-security-policy');
+    } else if (request.url.startsWith('/admin')) {
+      const csp = reply.raw.getHeader('content-security-policy');
+      if (typeof csp === 'string') {
+        reply.raw.setHeader(
+          'content-security-policy',
+          csp.replace(/img-src\s+'self'/, "img-src 'self' https:"),
+        );
+      }
     }
   });
 
