@@ -36,6 +36,7 @@ import { adminApiJobsRoutes } from './routes/admin-api/jobs.js';
 import { adminApiPassesRoutes } from './routes/admin-api/passes.js';
 import { adminApiThemesRoutes } from './routes/admin-api/themes.js';
 import { registerBulkWorkers } from './workers/bulk.worker.js';
+import { responseSchemasPlugin } from './schemas/index.js';
 
 export async function buildApp() {
   // We need to read config before creating the logger, so we do a two-pass:
@@ -108,6 +109,9 @@ export async function buildApp() {
       pageTitle: 'WalletStudentID API',
     },
   });
+
+  // Register shared response schemas (must be after swagger, before routes)
+  await fastify.register(responseSchemasPlugin);
 
   // Register security headers
   await fastify.register(helmet);
