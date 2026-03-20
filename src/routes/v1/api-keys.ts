@@ -10,6 +10,12 @@ async function apiKeyRoutes(fastify: FastifyInstance): Promise<void> {
       schema: {
         tags: ['API Keys'],
         security: [{ platformAdminKey: [] }],
+        response: {
+          201: { $ref: 'V1ApiKeyCreatedResponse#' },
+          400: { $ref: 'ErrorResponse#' },
+          401: { $ref: 'ErrorResponse#' },
+          404: { $ref: 'ErrorResponse#' },
+        },
         params: {
           type: 'object',
           required: ['tenantId'],
@@ -55,6 +61,16 @@ async function apiKeyRoutes(fastify: FastifyInstance): Promise<void> {
       schema: {
         tags: ['API Keys'],
         security: [{ platformAdminKey: [] }],
+        response: {
+          200: {
+            type: 'object',
+            properties: {
+              apiKeys: { type: 'array', items: { $ref: 'ApiKeyResponse#' } },
+            },
+            required: ['apiKeys'],
+          },
+          401: { $ref: 'ErrorResponse#' },
+        },
         params: {
           type: 'object',
           required: ['tenantId'],
@@ -81,6 +97,11 @@ async function apiKeyRoutes(fastify: FastifyInstance): Promise<void> {
       schema: {
         tags: ['API Keys'],
         security: [{ platformAdminKey: [] }],
+        response: {
+          200: { $ref: 'RevokedApiKeyResponse#' },
+          401: { $ref: 'ErrorResponse#' },
+          404: { $ref: 'ErrorResponse#' },
+        },
         params: {
           type: 'object',
           required: ['tenantId', 'keyId'],

@@ -22,7 +22,22 @@ async function credentialStatus(fastify: FastifyInstance): Promise<void> {
   // Register tenantAuth so all routes in this plugin scope require a valid tenant API key
   await fastify.register(tenantAuth);
 
-  fastify.get('/v1/credentials/status', async (request, reply) => {
+  fastify.get('/v1/credentials/status', {
+    schema: {
+      tags: ['Credentials'],
+      security: [{ tenantApiKey: [] }],
+      response: {
+        200: {
+          type: 'object',
+          properties: {
+            credentials: { type: 'array', items: { $ref: 'CredentialStatusResponse#' } },
+          },
+          required: ['credentials'],
+        },
+        401: { $ref: 'ErrorResponse#' },
+      },
+    },
+  }, async (request, reply) => {
     const tenantId = request.tenantId as string;
 
     // Query active Apple credentials for this tenant only

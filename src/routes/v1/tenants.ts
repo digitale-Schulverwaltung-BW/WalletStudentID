@@ -14,6 +14,12 @@ async function tenantRoutes(fastify: FastifyInstance): Promise<void> {
       schema: {
         tags: ['Tenants'],
         security: [{ platformAdminKey: [] }],
+        response: {
+          201: { $ref: 'TenantResponse#' },
+          400: { $ref: 'ErrorResponse#' },
+          401: { $ref: 'ErrorResponse#' },
+          409: { $ref: 'ErrorResponse#' },
+        },
         body: {
           type: 'object',
           required: ['name', 'slug'],
@@ -54,6 +60,17 @@ async function tenantRoutes(fastify: FastifyInstance): Promise<void> {
       schema: {
         tags: ['Tenants'],
         security: [{ platformAdminKey: [] }],
+        response: {
+          200: {
+            type: 'object',
+            properties: {
+              tenants: { type: 'array', items: { $ref: 'TenantResponse#' } },
+              total: { type: 'integer' },
+            },
+            required: ['tenants', 'total'],
+          },
+          401: { $ref: 'ErrorResponse#' },
+        },
         querystring: {
           type: 'object',
           additionalProperties: false,
@@ -84,6 +101,11 @@ async function tenantRoutes(fastify: FastifyInstance): Promise<void> {
       schema: {
         tags: ['Tenants'],
         security: [{ platformAdminKey: [] }],
+        response: {
+          200: { $ref: 'TenantResponse#' },
+          401: { $ref: 'ErrorResponse#' },
+          404: { $ref: 'ErrorResponse#' },
+        },
         params: {
           type: 'object',
           required: ['tenantId'],
@@ -107,6 +129,12 @@ async function tenantRoutes(fastify: FastifyInstance): Promise<void> {
       schema: {
         tags: ['Tenants'],
         security: [{ platformAdminKey: [] }],
+        response: {
+          200: { $ref: 'TenantResponse#' },
+          400: { $ref: 'ErrorResponse#' },
+          401: { $ref: 'ErrorResponse#' },
+          404: { $ref: 'ErrorResponse#' },
+        },
         params: {
           type: 'object',
           required: ['tenantId'],
