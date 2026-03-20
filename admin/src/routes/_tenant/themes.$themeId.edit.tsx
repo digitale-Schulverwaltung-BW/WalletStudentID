@@ -83,7 +83,9 @@ function ThemeEditorPage() {
   const formEditorRef = useRef<ThemeFormEditorHandle | null>(null);
 
   const [themeName, setThemeName] = useState(initialName);
-  const [isDirty, setIsDirty] = useState(false);
+  const [isDirty, _setIsDirty] = useState(false);
+  const isDirtyRef = useRef(false);
+  const setIsDirty = (v: boolean) => { isDirtyRef.current = v; _setIsDirty(v); };
   const [hasJsonError, setHasJsonError] = useState(false);
   const [lastValidConfig, setLastValidConfig] = useState<ThemeConfig | null>(() => {
     if (isNew) {
@@ -235,7 +237,7 @@ function ThemeEditorPage() {
 
   // Navigation guard
   const { status, proceed, reset } = useBlocker({
-    shouldBlockFn: () => isDirty,
+    shouldBlockFn: () => isDirtyRef.current,
     withResolver: true,
     enableBeforeUnload: true,
   });
