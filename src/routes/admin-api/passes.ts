@@ -20,7 +20,7 @@ export async function adminApiPassesRoutes(fastify: FastifyInstance): Promise<vo
         200: {
           type: 'object',
           properties: {
-            passes: { type: 'array', items: { type: 'object' } },
+            passes: { type: 'array', items: { type: 'object', additionalProperties: true } },
             total: { type: 'integer' },
             page: { type: 'integer' },
             limit: { type: 'integer' },
@@ -100,7 +100,7 @@ export async function adminApiPassesRoutes(fastify: FastifyInstance): Promise<vo
         200: {
           type: 'object',
           properties: {
-            pass: { type: 'object' },
+            pass: { type: 'object', additionalProperties: true },
           },
           required: ['pass'],
         },

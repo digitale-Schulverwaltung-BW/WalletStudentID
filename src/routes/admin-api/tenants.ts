@@ -18,7 +18,7 @@ export async function adminApiTenantsRoutes(fastify: FastifyInstance): Promise<v
         200: {
           type: 'object',
           properties: {
-            tenants: { type: 'array', items: { $ref: 'TenantListItemResponse#' } },
+            tenants: { type: 'array', items: { type: 'object', additionalProperties: true } },
           },
           required: ['tenants'],
         },
@@ -74,7 +74,7 @@ export async function adminApiTenantsRoutes(fastify: FastifyInstance): Promise<v
         201: {
           type: 'object',
           properties: {
-            tenant: { $ref: 'TenantResponse#' },
+            tenant: { type: 'object', additionalProperties: true },
           },
           required: ['tenant'],
         },
@@ -106,7 +106,7 @@ export async function adminApiTenantsRoutes(fastify: FastifyInstance): Promise<v
         200: {
           type: 'object',
           properties: {
-            tenant: { $ref: 'TenantResponse#' },
+            tenant: { type: 'object', additionalProperties: true },
           },
           required: ['tenant'],
         },
