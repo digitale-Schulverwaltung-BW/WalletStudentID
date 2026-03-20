@@ -109,8 +109,8 @@ function buildApp(
 describe('GET /admin/api/tenants', () => {
   it('PLAT-01: returns all tenants with pass count and cert health', async () => {
     const mockTenants = [
-      { id: 'tenant-1', name: 'School A', slug: 'school-a' },
-      { id: 'tenant-2', name: 'School B', slug: 'school-b' },
+      { id: 'tenant-1', name: 'School A', slug: 'school-a', status: 'active' },
+      { id: 'tenant-2', name: 'School B', slug: 'school-b', status: 'active' },
     ];
     vi.mocked(listTenants).mockResolvedValue({
       tenants: mockTenants,
@@ -162,7 +162,7 @@ describe('GET /admin/api/tenants', () => {
 
   it('CRED-04: cert health includes days remaining for Apple cert', async () => {
     const futureDate = new Date(Date.now() + 45 * 24 * 60 * 60 * 1000).toISOString();
-    const mockTenants = [{ id: 'tenant-1', name: 'School A', slug: 'school-a' }];
+    const mockTenants = [{ id: 'tenant-1', name: 'School A', slug: 'school-a', status: 'active' }];
     vi.mocked(listTenants).mockResolvedValue({
       tenants: mockTenants,
       total: 1,
@@ -206,7 +206,7 @@ describe('GET /admin/api/tenants', () => {
 
 describe('POST /admin/api/tenants', () => {
   it('PLAT-02: creates tenant with name and slug', async () => {
-    const newTenant = { id: 'new-id', name: 'New School', slug: 'new-school' };
+    const newTenant = { id: 'new-id', name: 'New School', slug: 'new-school', status: 'active' };
     vi.mocked(createTenant).mockResolvedValue(newTenant as never);
 
     const build = buildApp('platform_admin');
@@ -272,7 +272,7 @@ describe('POST /admin/api/tenants', () => {
 
 describe('PATCH /admin/api/tenants/:tenantId', () => {
   it('PLAT-03: renames tenant', async () => {
-    const updated = { id: 'tenant-1', name: 'Renamed School', slug: 'school-a' };
+    const updated = { id: 'tenant-1', name: 'Renamed School', slug: 'school-a', status: 'active' };
     vi.mocked(updateTenant).mockResolvedValue(updated as never);
 
     const build = buildApp('platform_admin');
