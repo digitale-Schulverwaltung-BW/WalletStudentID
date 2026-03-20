@@ -199,9 +199,11 @@ async function bulkRoutes(fastify: FastifyInstance): Promise<void> {
 
       if (body.items.length > BULK_MAX_ITEMS) {
         return reply.code(422).send({
-          error: 'BULK_LIMIT_EXCEEDED',
-          message: `Bulk operations are limited to ${BULK_MAX_ITEMS} items per request`,
-          limit: BULK_MAX_ITEMS,
+          error: {
+            code: 'BULK_LIMIT_EXCEEDED',
+            message: `Bulk operations are limited to ${BULK_MAX_ITEMS} items per request`,
+            details: [{ field: 'items', code: 'MAX_ITEMS', message: `Maximum ${BULK_MAX_ITEMS} items per request` }],
+          },
         });
       }
 
@@ -242,9 +244,11 @@ async function bulkRoutes(fastify: FastifyInstance): Promise<void> {
 
       if (body.items.length > BULK_MAX_ITEMS) {
         return reply.code(422).send({
-          error: 'BULK_LIMIT_EXCEEDED',
-          message: `Bulk operations are limited to ${BULK_MAX_ITEMS} items per request`,
-          limit: BULK_MAX_ITEMS,
+          error: {
+            code: 'BULK_LIMIT_EXCEEDED',
+            message: `Bulk operations are limited to ${BULK_MAX_ITEMS} items per request`,
+            details: [{ field: 'items', code: 'MAX_ITEMS', message: `Maximum ${BULK_MAX_ITEMS} items per request` }],
+          },
         });
       }
 
@@ -284,9 +288,11 @@ async function bulkRoutes(fastify: FastifyInstance): Promise<void> {
 
       if (body.ids.length > BULK_MAX_ITEMS) {
         return reply.code(422).send({
-          error: 'BULK_LIMIT_EXCEEDED',
-          message: `Bulk operations are limited to ${BULK_MAX_ITEMS} items per request`,
-          limit: BULK_MAX_ITEMS,
+          error: {
+            code: 'BULK_LIMIT_EXCEEDED',
+            message: `Bulk operations are limited to ${BULK_MAX_ITEMS} items per request`,
+            details: [{ field: 'ids', code: 'MAX_ITEMS', message: `Maximum ${BULK_MAX_ITEMS} items per request` }],
+          },
         });
       }
 

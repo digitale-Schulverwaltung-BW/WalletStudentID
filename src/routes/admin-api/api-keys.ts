@@ -59,7 +59,7 @@ async function adminApiApiKeysPlugin(fastify: FastifyInstance): Promise<void> {
     async (request, reply) => {
       const { tenantId, keyId } = request.params;
       await revokeApiKey(fastify.db, tenantId, keyId);
-      return reply.code(200).send({ revoked: true });
+      return reply.code(204).send();
     },
   );
 }

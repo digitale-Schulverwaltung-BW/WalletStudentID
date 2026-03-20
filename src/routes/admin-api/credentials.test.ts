@@ -317,7 +317,14 @@ describe('PATCH /admin/api/tenants/:tenantId/credentials/:credentialId', () => {
   });
 
   it('CRED-03: deactivate sets status previous', async () => {
-    vi.mocked(deactivateCredential).mockResolvedValue(undefined as never);
+    vi.mocked(deactivateCredential).mockResolvedValue({
+      id: CREDENTIAL_ID,
+      platform: 'apple' as const,
+      status: 'previous' as const,
+      metadata: {},
+      createdAt: new Date('2026-01-01'),
+      updatedAt: new Date('2026-01-02'),
+    });
 
     const build = buildApp();
     const app = await build();
@@ -329,8 +336,9 @@ describe('PATCH /admin/api/tenants/:tenantId/credentials/:credentialId', () => {
     });
 
     expect(res.statusCode).toBe(200);
-    const body = JSON.parse(res.body) as { message: string };
-    expect(body.message).toBe('deactivated');
+    const body = JSON.parse(res.body) as { credential: { id: string; status: string } };
+    expect(body.credential).toBeDefined();
+    expect(body.credential.status).toBe('previous');
     expect(deactivateCredential).toHaveBeenCalledWith(expect.anything(), TENANT_ID, CREDENTIAL_ID);
   });
 

@@ -141,8 +141,8 @@ async function adminApiCredentialsPlugin(fastify: FastifyInstance): Promise<void
       }
 
       // deactivate
-      await deactivateCredential(fastify.db, tenantId, credentialId);
-      return reply.code(200).send({ message: 'deactivated' });
+      const credential = await deactivateCredential(fastify.db, tenantId, credentialId);
+      return reply.code(200).send({ credential });
     },
   );
 }

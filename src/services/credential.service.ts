@@ -328,8 +328,8 @@ export async function deactivateCredential(
   db: Database,
   tenantId: string,
   credentialId: string,
-): Promise<void> {
-  await db
+): Promise<CredentialResponse> {
+  const [updated] = await db
     .update(tenantCredentials)
     .set({ status: 'previous' })
     .where(
@@ -337,7 +337,24 @@ export async function deactivateCredential(
         eq(tenantCredentials.id, credentialId),
         eq(tenantCredentials.tenantId, tenantId),
       ),
-    );
+    )
+    .returning({
+      id: tenantCredentials.id,
+      platform: tenantCredentials.platform,
+      status: tenantCredentials.status,
+      metadata: tenantCredentials.metadata,
+      createdAt: tenantCredentials.createdAt,
+      updatedAt: tenantCredentials.updatedAt,
+    });
+
+  return {
+    id: updated.id,
+    platform: updated.platform as CredentialResponse['platform'],
+    status: updated.status as CredentialResponse['status'],
+    metadata: updated.metadata as CredentialResponse['metadata'],
+    createdAt: updated.createdAt,
+    updatedAt: updated.updatedAt,
+  };
 }
 
 // ---------------------------------------------------------------------------
