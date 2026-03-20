@@ -9,7 +9,20 @@ export async function adminApiJobsRoutes(fastify: FastifyInstance): Promise<void
     }
   });
 
-  fastify.get('/jobs', async (_request, reply) => {
+  fastify.get('/jobs', {
+    schema: {
+      response: {
+        200: {
+          type: 'object',
+          properties: {
+            jobs: { type: 'array', items: { $ref: 'AdminJobListItemResponse#' } },
+          },
+          required: ['jobs'],
+        },
+        403: { $ref: 'ErrorResponse#' },
+      },
+    },
+  }, async (_request, reply) => {
     const jobs = await fastify.db
       .select({
         id: bulkJobs.id,

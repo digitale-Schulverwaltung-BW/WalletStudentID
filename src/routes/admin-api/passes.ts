@@ -14,7 +14,23 @@ export async function adminApiPassesRoutes(fastify: FastifyInstance): Promise<vo
   });
 
   // GET /passes — paginated pass list scoped to tenant
-  fastify.get('/passes', async (request, reply) => {
+  fastify.get('/passes', {
+    schema: {
+      response: {
+        200: {
+          type: 'object',
+          properties: {
+            passes: { type: 'array', items: { type: 'object' } },
+            total: { type: 'integer' },
+            page: { type: 'integer' },
+            limit: { type: 'integer' },
+          },
+          required: ['passes', 'total', 'page', 'limit'],
+        },
+        403: { $ref: 'ErrorResponse#' },
+      },
+    },
+  }, async (request, reply) => {
     const tenantId = request.adminSession!.tenant_id!;
     const query = request.query as Record<string, string>;
     const { q, status, sort = 'created_at', dir = 'desc', page = '1', limit = '25' } = query;
@@ -78,7 +94,21 @@ export async function adminApiPassesRoutes(fastify: FastifyInstance): Promise<vo
   });
 
   // GET /passes/:id — single pass detail
-  fastify.get('/passes/:id', async (request, reply) => {
+  fastify.get('/passes/:id', {
+    schema: {
+      response: {
+        200: {
+          type: 'object',
+          properties: {
+            pass: { type: 'object' },
+          },
+          required: ['pass'],
+        },
+        403: { $ref: 'ErrorResponse#' },
+        404: { $ref: 'ErrorResponse#' },
+      },
+    },
+  }, async (request, reply) => {
     const tenantId = request.adminSession!.tenant_id!;
     const { id } = request.params as { id: string };
 
@@ -95,7 +125,15 @@ export async function adminApiPassesRoutes(fastify: FastifyInstance): Promise<vo
   });
 
   // DELETE /passes/:id — void a pass
-  fastify.delete('/passes/:id', async (request, reply) => {
+  fastify.delete('/passes/:id', {
+    schema: {
+      response: {
+        204: { type: 'null', description: 'No content' },
+        403: { $ref: 'ErrorResponse#' },
+        404: { $ref: 'ErrorResponse#' },
+      },
+    },
+  }, async (request, reply) => {
     const tenantId = request.adminSession!.tenant_id!;
     const { id } = request.params as { id: string };
 
@@ -130,6 +168,18 @@ export async function adminApiPassesRoutes(fastify: FastifyInstance): Promise<vo
         },
         additionalProperties: false,
       },
+      response: {
+        200: {
+          type: 'object',
+          properties: {
+            pass: { $ref: 'PassResponse#' },
+          },
+          required: ['pass'],
+        },
+        400: { $ref: 'ErrorResponse#' },
+        403: { $ref: 'ErrorResponse#' },
+        404: { $ref: 'ErrorResponse#' },
+      },
     },
   }, async (request, reply) => {
     const tenantId = request.adminSession!.tenant_id!;
@@ -140,7 +190,15 @@ export async function adminApiPassesRoutes(fastify: FastifyInstance): Promise<vo
   });
 
   // POST /passes/:id/reissue-links — regenerate download links
-  fastify.post('/passes/:id/reissue-links', async (request, reply) => {
+  fastify.post('/passes/:id/reissue-links', {
+    schema: {
+      response: {
+        200: { $ref: 'ReissuedLinksResponse#' },
+        403: { $ref: 'ErrorResponse#' },
+        404: { $ref: 'ErrorResponse#' },
+      },
+    },
+  }, async (request, reply) => {
     const tenantId = request.adminSession!.tenant_id!;
     const { id } = request.params as { id: string };
 
