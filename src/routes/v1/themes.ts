@@ -148,6 +148,12 @@ async function themeRoutes(fastify: FastifyInstance): Promise<void> {
             config: configSchema,
           },
         },
+        response: {
+          200: { $ref: 'ThemeValidationResponse#' },
+          400: { $ref: 'ErrorResponse#' },
+          401: { $ref: 'ErrorResponse#' },
+          422: { $ref: 'ErrorResponse#' },
+        },
       },
     },
     async (request, reply) => {
@@ -181,6 +187,11 @@ async function themeRoutes(fastify: FastifyInstance): Promise<void> {
         tags: ['Themes'],
         security: [{ tenantApiKey: [] }],
         body: createThemeBodySchema,
+        response: {
+          201: { $ref: 'ThemeResponse#' },
+          400: { $ref: 'ErrorResponse#' },
+          401: { $ref: 'ErrorResponse#' },
+        },
       },
     },
     async (request, reply) => {
@@ -204,7 +215,20 @@ async function themeRoutes(fastify: FastifyInstance): Promise<void> {
   // -------------------------------------------------------------------------
   fastify.get(
     '/',
-    { schema: { tags: ['Themes'], security: [{ tenantApiKey: [] }] } },
+    {
+      schema: {
+        tags: ['Themes'],
+        security: [{ tenantApiKey: [] }],
+        response: {
+          200: {
+            type: 'object',
+            properties: { themes: { type: 'array', items: { $ref: 'ThemeResponse#' } } },
+            required: ['themes'],
+          },
+          401: { $ref: 'ErrorResponse#' },
+        },
+      },
+    },
     async (request, reply) => {
       const tenantId = request.tenantId!;
 
@@ -224,6 +248,11 @@ async function themeRoutes(fastify: FastifyInstance): Promise<void> {
         tags: ['Themes'],
         security: [{ tenantApiKey: [] }],
         params: themeIdParamsSchema,
+        response: {
+          200: { $ref: 'ThemeResponse#' },
+          401: { $ref: 'ErrorResponse#' },
+          404: { $ref: 'ErrorResponse#' },
+        },
       },
     },
     async (request, reply) => {
@@ -247,6 +276,12 @@ async function themeRoutes(fastify: FastifyInstance): Promise<void> {
         security: [{ tenantApiKey: [] }],
         params: themeIdParamsSchema,
         body: updateThemeBodySchema,
+        response: {
+          200: { $ref: 'ThemeResponse#' },
+          400: { $ref: 'ErrorResponse#' },
+          401: { $ref: 'ErrorResponse#' },
+          404: { $ref: 'ErrorResponse#' },
+        },
       },
     },
     async (request, reply) => {
@@ -275,6 +310,11 @@ async function themeRoutes(fastify: FastifyInstance): Promise<void> {
         tags: ['Themes'],
         security: [{ tenantApiKey: [] }],
         params: themeIdParamsSchema,
+        response: {
+          204: { type: 'null', description: 'No content' },
+          401: { $ref: 'ErrorResponse#' },
+          404: { $ref: 'ErrorResponse#' },
+        },
       },
     },
     async (request, reply) => {
@@ -297,6 +337,11 @@ async function themeRoutes(fastify: FastifyInstance): Promise<void> {
         tags: ['Themes'],
         security: [{ tenantApiKey: [] }],
         params: themeIdParamsSchema,
+        response: {
+          200: { $ref: 'ThemeResponse#' },
+          401: { $ref: 'ErrorResponse#' },
+          404: { $ref: 'ErrorResponse#' },
+        },
       },
     },
     async (request, reply) => {
