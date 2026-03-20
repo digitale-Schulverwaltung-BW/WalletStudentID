@@ -42,6 +42,13 @@ const createPassSchema = {
     },
     additionalProperties: false,
   },
+  response: {
+    200: { $ref: 'PassResponse#' },
+    400: { $ref: 'ErrorResponse#' },
+    401: { $ref: 'ErrorResponse#' },
+    404: { $ref: 'ErrorResponse#' },
+    500: { $ref: 'ErrorResponse#' },
+  },
 } as const;
 
 const getPassSchema = {
@@ -51,6 +58,11 @@ const getPassSchema = {
     properties: {
       id: { type: 'string', format: 'uuid' },
     },
+  },
+  response: {
+    200: { $ref: 'PassResponse#' },
+    401: { $ref: 'ErrorResponse#' },
+    404: { $ref: 'ErrorResponse#' },
   },
 } as const;
 
@@ -88,6 +100,12 @@ const patchPassSchema = {
     },
     additionalProperties: false,
   },
+  response: {
+    200: { $ref: 'PassResponse#' },
+    400: { $ref: 'ErrorResponse#' },
+    401: { $ref: 'ErrorResponse#' },
+    404: { $ref: 'ErrorResponse#' },
+  },
 } as const;
 
 const deletePassSchema = {
@@ -97,6 +115,11 @@ const deletePassSchema = {
     properties: {
       id: { type: 'string', format: 'uuid' },
     },
+  },
+  response: {
+    204: { type: 'null', description: 'No content' },
+    401: { $ref: 'ErrorResponse#' },
+    404: { $ref: 'ErrorResponse#' },
   },
 } as const;
 
