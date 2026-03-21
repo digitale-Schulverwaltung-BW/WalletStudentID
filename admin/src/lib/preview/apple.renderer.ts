@@ -1,5 +1,6 @@
 import type { ThemeConfig, ApplePassPreview, ApplePassField, AppleFieldArrays, CanonicalField, StudentFieldName, ApplePassStyle } from './types';
 import { resolveFieldKey, resolveFieldLabel, resolveFieldValue } from './types';
+import { formatDateMmYyyy } from './date-utils';
 
 // ---------------------------------------------------------------------------
 // Internal helpers
@@ -21,6 +22,8 @@ const PLACEHOLDER: Record<StudentFieldName, string> = {
   birthdate:         '2000-01-15',
   valid_from:        '2024-09-01',
   valid_until:       '2025-08-31',
+  valid_from_short:  '09/2024',
+  valid_until_short: '08/2025',
   school_name:       'Example University',
   school_url:        'https://example.edu',
 };
@@ -50,6 +53,8 @@ export function renderApplePreview(
 
   // Merge studentData over PLACEHOLDER — fields not in studentData keep PLACEHOLDER value
   const data: Record<StudentFieldName, string> = { ...PLACEHOLDER, ...studentData };
+  data.valid_from_short = formatDateMmYyyy(data.valid_from);
+  data.valid_until_short = formatDateMmYyyy(data.valid_until);
 
   /** Map a canonical field list to Apple field objects, omitting undefined arrays */
   function toFields(fields: CanonicalField[] | undefined): ApplePassField[] | undefined {

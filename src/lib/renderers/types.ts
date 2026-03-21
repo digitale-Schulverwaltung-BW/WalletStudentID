@@ -14,6 +14,8 @@ export type StudentFieldName =
   | 'birthdate'
   | 'valid_from'
   | 'valid_until'
+  | 'valid_from_short'
+  | 'valid_until_short'
   | 'school_name'
   | 'school_url';
 

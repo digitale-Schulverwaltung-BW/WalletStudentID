@@ -100,6 +100,8 @@ export const STUDENT_FIELD_OPTIONS: { value: StudentFieldName; label: string }[]
   { value: 'birthdate', label: 'Birthdate' },
   { value: 'valid_from', label: 'Valid From' },
   { value: 'valid_until', label: 'Valid Until' },
+  { value: 'valid_from_short', label: 'Valid From (MM/YYYY)' },
+  { value: 'valid_until_short', label: 'Valid Until (MM/YYYY)' },
   { value: 'school_name', label: 'School Name' },
   { value: 'school_url', label: 'School URL' },
 ];

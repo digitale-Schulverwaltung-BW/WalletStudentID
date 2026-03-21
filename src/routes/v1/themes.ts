@@ -24,6 +24,8 @@ const FIELD_NAMES = [
   'birthdate',
   'valid_from',
   'valid_until',
+  'valid_from_short',
+  'valid_until_short',
   'school_name',
   'school_url',
 ] as const;

@@ -3,6 +3,7 @@ import forge from 'node-forge';
 import { AppError, ValidationError } from '../errors.js';
 import type { ThemeConfig, StudentFieldName, CanonicalField } from '../renderers/types.js';
 import { resolveFieldKey, resolveFieldLabel, resolveFieldValue } from '../renderers/types.js';
+import { formatDateMmYyyy } from '../date-utils.js';
 
 // ---------------------------------------------------------------------------
 // Input type
@@ -64,11 +65,6 @@ function hexToRgb(hex: string): string {
   return `rgb(${r}, ${g}, ${b})`;
 }
 
-/** Format a date string as MM/YYYY for pass display */
-function formatDateMmYyyy(isoDate: string): string {
-  return new Date(isoDate).toLocaleDateString('en-US', { month: '2-digit', year: 'numeric' });
-}
-
 /**
  * Build a pre-processed student data record for field resolution.
  * valid_from and valid_until are formatted as MM/YYYY for Apple pass display.
@@ -79,8 +75,10 @@ function buildStudentData(student: AppleSignerInput['student']): Record<StudentF
     last_name:         student.last_name,
     student_shortcode: student.student_shortcode,
     birthdate:         student.birthdate,
-    valid_from:        formatDateMmYyyy(student.valid_from),
-    valid_until:       formatDateMmYyyy(student.valid_until),
+    valid_from:        student.valid_from,
+    valid_until:       student.valid_until,
+    valid_from_short:  formatDateMmYyyy(student.valid_from),
+    valid_until_short: formatDateMmYyyy(student.valid_until),
     school_name:       student.school_name,
     school_url:        student.school_url,
   };
