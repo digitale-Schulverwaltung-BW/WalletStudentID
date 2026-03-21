@@ -21,6 +21,8 @@ const PLACEHOLDER: Record<StudentFieldName, string> = {
   birthdate:         '2000-01-15',
   valid_from:        '2024-09-01',
   valid_until:       '2025-08-31',
+  valid_from_short:  '09/2024',
+  valid_until_short: '08/2025',
   school_name:       'Example University',
   school_url:        'https://example.edu',
 };
