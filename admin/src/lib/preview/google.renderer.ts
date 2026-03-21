@@ -1,5 +1,6 @@
 import type { ThemeConfig, GooglePassPreview, StudentFieldName } from './types';
 import { resolveFieldKey, resolveFieldLabel, resolveFieldValue } from './types';
+import { formatDateMmYyyy } from './date-utils';
 
 /** Realistic placeholder values for preview output */
 const PLACEHOLDER: Record<StudentFieldName, string> = {
@@ -46,6 +47,8 @@ export function renderGooglePreview(
 ): GooglePassPreview {
   // Merge studentData over PLACEHOLDER — fields not in studentData keep PLACEHOLDER value
   const data: Record<StudentFieldName, string> = { ...PLACEHOLDER, ...studentData };
+  data.valid_from_short = formatDateMmYyyy(data.valid_from);
+  data.valid_until_short = formatDateMmYyyy(data.valid_until);
 
   // Build textModulesData in explicit canonical order: secondary → auxiliary → back
   // IMPORTANT: Do NOT use Object.entries(config.positions) — key order is not guaranteed.
