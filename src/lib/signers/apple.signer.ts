@@ -3,6 +3,7 @@ import forge from 'node-forge';
 import { AppError, ValidationError } from '../errors.js';
 import type { ThemeConfig, StudentFieldName, CanonicalField } from '../renderers/types.js';
 import { resolveFieldKey, resolveFieldLabel, resolveFieldValue } from '../renderers/types.js';
+import { formatDateMmYyyy } from '../date-utils.js';
 
 // ---------------------------------------------------------------------------
 // Input type
@@ -62,11 +63,6 @@ function hexToRgb(hex: string): string {
   const g = parseInt(hex.slice(3, 5), 16);
   const b = parseInt(hex.slice(5, 7), 16);
   return `rgb(${r}, ${g}, ${b})`;
-}
-
-/** Format a date string as MM/YYYY for pass display */
-function formatDateMmYyyy(isoDate: string): string {
-  return new Date(isoDate).toLocaleDateString('en-US', { month: '2-digit', year: 'numeric' });
 }
 
 /**
