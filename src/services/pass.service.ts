@@ -1,7 +1,4 @@
 import { eq, and } from 'drizzle-orm';
-import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
-import { dirname, join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
 import { passes, tenantCredentials } from '../db/schema.js';
@@ -21,21 +18,7 @@ import type { ThemeConfig, StudentFieldName } from '../lib/renderers/types.js';
 import { resolveFieldKey, resolveFieldLabel, resolveFieldValue } from '../lib/renderers/types.js';
 import { JWT } from 'google-auth-library';
 import { formatDateMmYyyy } from '../lib/date-utils.js';
-
-// ---------------------------------------------------------------------------
-// Module-level WWDR PEM cache (loaded once at module startup)
-// ---------------------------------------------------------------------------
-
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = dirname(__filename);
-
-let _wwdrPem: Buffer | null = null;
-
-function loadWwdrPem(): Buffer {
-  if (_wwdrPem !== null) return _wwdrPem;
-  _wwdrPem = readFileSync(join(__dirname, '../assets/wwdr-g4.pem'));
-  return _wwdrPem;
-}
+import { loadWwdrPem } from '../lib/wwdr.js';
 
 // ---------------------------------------------------------------------------
 // Exported types

@@ -1,8 +1,5 @@
 import type { FastifyInstance } from 'fastify';
 import { eq, and } from 'drizzle-orm';
-import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
-import { dirname, join } from 'node:path';
 import { tenantCredentials } from '../../../db/schema.js';
 import type { StudentData } from '../../../db/schema.js';
 import { generateApplePkpass } from '../../../lib/signers/apple.signer.js';
@@ -11,16 +8,7 @@ import { getTheme } from '../../../services/theme.service.js';
 import { AppError } from '../../../lib/errors.js';
 import { appleWebServiceURL } from '../../../config.js';
 import { extractApplePassToken, verifyApplePassToken } from './device-registration.js';
-
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = dirname(__filename);
-
-let _wwdrPem: Buffer | null = null;
-function loadWwdrPem(): Buffer {
-  if (_wwdrPem !== null) return _wwdrPem;
-  _wwdrPem = readFileSync(join(__dirname, '../../../../assets/wwdr-g4.pem'));
-  return _wwdrPem;
-}
+import { loadWwdrPem } from '../../../lib/wwdr.js';
 
 async function latestPassRoutes(fastify: FastifyInstance): Promise<void> {
   fastify.get<{
