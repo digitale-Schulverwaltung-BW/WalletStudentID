@@ -17,7 +17,7 @@ Simultaneously fix the Apple signer inconsistency: `valid_from` and `valid_until
 
 ## 3. Changes
 
-### 3.1 Type Definition
+### 3.1 Type Definitions
 
 In `src/lib/renderers/types.ts`, add to `StudentFieldName`:
 
@@ -34,6 +34,8 @@ export type StudentFieldName =
   | 'school_name'
   | 'school_url';
 ```
+
+In `admin/src/lib/preview/types.ts`, apply the same change to the frontend copy of `StudentFieldName`. (The file comments say "Keep the two copies in sync on all other fields.")
 
 ### 3.2 Route Validation
 
@@ -54,7 +56,18 @@ const FIELD_NAMES = [
 ] as const;
 ```
 
-### 3.3 Apple Signer
+### 3.3 Admin Theme Editor
+
+In `admin/src/components/theme-editor/theme-form-utils.ts`, add to `STUDENT_FIELD_OPTIONS`:
+
+```typescript
+{ value: 'valid_from_short', label: 'Valid From (MM/YYYY)' },
+{ value: 'valid_until_short', label: 'Valid Until (MM/YYYY)' },
+```
+
+This makes the new fields selectable in the theme editor UI dropdown.
+
+### 3.4 Apple Signer
 
 In `src/lib/signers/apple.signer.ts`, change `buildStudentData()`:
 
@@ -74,9 +87,11 @@ valid_until_short: formatDateMmYyyy(student.valid_until),
 
 This fixes the inconsistency: `valid_from`/`valid_until` now pass through the raw ISO string on Apple (matching Google behavior). The new `_short` fields provide explicit MM/YYYY formatting.
 
-### 3.4 Google Signer
+### 3.5 Google Signer
 
-In `src/lib/signers/google.signer.ts`, change `buildTextModules()` to build a proper `Record<StudentFieldName, string>` data record (instead of the current raw cast) that includes the computed fields:
+In `src/lib/signers/google.signer.ts`, `buildTextModules()` currently uses an unsafe cast: `const data = student as unknown as Record<StudentFieldName, string>`. This won't have the computed fields.
+
+Change to build a proper record:
 
 ```typescript
 const data: Record<StudentFieldName, string> = {
@@ -93,9 +108,27 @@ const data: Record<StudentFieldName, string> = {
 };
 ```
 
-The `formatDateMmYyyy` function (already in the Apple signer) should be extracted to a shared location or duplicated in the Google signer.
+Note: only `buildTextModules()` (secondary/auxiliary/back) uses `resolveFieldValue()`. The Google signer's `header` and `subheader` are hardcoded from specific student fields and do not use theme positions.
 
-### 3.5 Admin Preview Renderers
+### 3.6 Pass Service — `buildTextModulesForPatch()`
+
+In `src/services/pass.service.ts`, `buildTextModulesForPatch()` has the same unsafe cast as the Google signer: `const data = student as unknown as Record<StudentFieldName, string>`. Apply the same fix — build a proper data record with the computed `_short` fields.
+
+### 3.7 Backend Preview Renderers
+
+The backend has its own preview renderers (used by the theme validation endpoint) separate from the admin frontend:
+
+- `src/lib/renderers/apple.renderer.ts`
+- `src/lib/renderers/google.renderer.ts`
+
+Both contain a `PLACEHOLDER: Record<StudentFieldName, string>` constant that must include the new fields. Add:
+
+```typescript
+valid_from_short:  '09/2024',
+valid_until_short: '08/2025',
+```
+
+### 3.8 Admin Preview Renderers
 
 In `admin/src/lib/preview/apple.renderer.ts` and `admin/src/lib/preview/google.renderer.ts`, update the `PLACEHOLDER` constant:
 
@@ -114,20 +147,19 @@ const PLACEHOLDER: Record<StudentFieldName, string> = {
 };
 ```
 
-When real student data is provided, the `_short` values should be computed from `valid_from`/`valid_until` using the same `formatDateMmYyyy` logic. This function needs to be available in the admin frontend — either extracted to a shared utility or inlined.
+When real student data is provided, the `_short` values should be computed from `valid_from`/`valid_until` using the same `formatDateMmYyyy` logic.
 
-### 3.6 `formatDateMmYyyy` Sharing
+### 3.9 `formatDateMmYyyy` Sharing
 
 The function currently lives in `src/lib/signers/apple.signer.ts`. It needs to be available in:
 - Apple signer (already)
 - Google signer (new)
+- Pass service (new)
 - Admin preview renderers (new, frontend code)
 
-Options:
-- **Backend:** Extract to a shared util like `src/lib/date-utils.ts` and import from both signers.
-- **Frontend:** The admin preview renderers are in `admin/src/` (separate build). Either duplicate the simple function or put it in a shared location importable by both.
+**Backend:** Extract to `src/lib/date-utils.ts` and import from both signers and pass service.
 
-The function is trivial (~3 lines), so duplication in the frontend is acceptable.
+**Frontend:** The admin preview renderers are in `admin/src/` (separate Vite build, cannot import from `src/`). Duplicate the function in `admin/src/lib/preview/date-utils.ts`. The function is trivial (~3 lines), so duplication is acceptable.
 
 ## 4. Breaking Change
 
@@ -135,22 +167,33 @@ Existing themes using `valid_from` or `valid_until` in positions will see a beha
 
 This is accepted — the system has few tenants currently.
 
-## 5. File Changes Summary
+## 5. Side Effects
+
+The new fields become valid values for `ThemeConfig.apple_logo_text.field` since it accepts `StudentFieldName`. This is an intentional expansion — a tenant could use `valid_until_short` as Apple logo text if desired.
+
+## 6. File Changes Summary
 
 | File | Change |
 |------|--------|
 | `src/lib/renderers/types.ts` | Add `valid_from_short`, `valid_until_short` to `StudentFieldName` |
+| `admin/src/lib/preview/types.ts` | Same — add to frontend copy of `StudentFieldName` |
 | `src/routes/v1/themes.ts` | Add both to `FIELD_NAMES` array |
+| `admin/src/components/theme-editor/theme-form-utils.ts` | Add to `STUDENT_FIELD_OPTIONS` dropdown |
 | `src/lib/signers/apple.signer.ts` | Fix `buildStudentData()`: raw ISO for dates, add `_short` fields |
-| `src/lib/signers/google.signer.ts` | Build proper data record with `_short` fields |
-| `admin/src/lib/preview/apple.renderer.ts` | Add `_short` to `PLACEHOLDER`, compute from real data |
-| `admin/src/lib/preview/google.renderer.ts` | Add `_short` to `PLACEHOLDER`, compute from real data |
-| `src/lib/date-utils.ts` (new) | Extract `formatDateMmYyyy` for sharing between signers |
+| `src/lib/signers/google.signer.ts` | Build proper data record with `_short` fields in `buildTextModules()` |
+| `src/services/pass.service.ts` | Same fix in `buildTextModulesForPatch()` |
+| `src/lib/renderers/apple.renderer.ts` | Add `_short` to backend `PLACEHOLDER` |
+| `src/lib/renderers/google.renderer.ts` | Add `_short` to backend `PLACEHOLDER` |
+| `admin/src/lib/preview/apple.renderer.ts` | Add `_short` to frontend `PLACEHOLDER`, compute from real data |
+| `admin/src/lib/preview/google.renderer.ts` | Add `_short` to frontend `PLACEHOLDER`, compute from real data |
+| `src/lib/date-utils.ts` (new) | Extract `formatDateMmYyyy` for sharing between signers + pass service |
+| `admin/src/lib/preview/date-utils.ts` (new) | Duplicate `formatDateMmYyyy` for frontend renderers |
 
-**Not touched:** Database schema, API contracts, pass service, theme service validation.
+**Not touched:** Database schema, API contracts, theme service validation.
 
-## 6. Verification
+## 7. Verification
 
-1. Run existing test suite — Apple signer tests may need updating since `valid_from`/`valid_until` values in pass output will change from MM/YYYY to raw ISO.
-2. Create a theme with `valid_until_short` in a secondary position — verify it renders `MM/YYYY` on both Apple and Google previews.
+1. Run existing test suite — backend and admin renderer tests will need `PLACEHOLDER` updates. Apple signer tests may need updating if they assert on `valid_from`/`valid_until` output values.
+2. Create a theme with `valid_until_short` in a secondary position — verify it renders `MM/YYYY` on both Apple and Google passes and in both previews.
 3. Verify `valid_until` now shows raw ISO on Apple passes (consistency fix).
+4. Verify the theme editor UI dropdown includes the new field options.
