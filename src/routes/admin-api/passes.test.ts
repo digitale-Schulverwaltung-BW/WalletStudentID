@@ -3,6 +3,7 @@ import Fastify from 'fastify';
 import fp from 'fastify-plugin';
 import { errorHandlerPlugin } from '../../plugins/error-handler.js';
 import { adminApiPassesRoutes } from './passes.js';
+import { responseSchemasPlugin } from '../../schemas/index.js';
 import { voidPass, updatePass } from '../../services/pass.service.js';
 import { buildAppleDownloadUrl } from '../../lib/link-tokens.js';
 
@@ -140,6 +141,7 @@ function buildApp(
     );
 
     await app.register(errorHandlerPlugin);
+    await app.register(responseSchemasPlugin);
 
     // Inject adminSession to simulate authenticated request
     app.addHook('onRequest', async (request) => {

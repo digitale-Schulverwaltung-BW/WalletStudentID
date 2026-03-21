@@ -3,6 +3,7 @@ import Fastify from 'fastify';
 import fp from 'fastify-plugin';
 import { errorHandlerPlugin } from '../../plugins/error-handler.js';
 import { adminApiApiKeysRoutes } from './api-keys.js';
+import { responseSchemasPlugin } from '../../schemas/index.js';
 import {
   listApiKeys,
   createApiKey,
@@ -68,6 +69,7 @@ function buildApp(role: 'platform_admin' | 'tenant_admin' = 'platform_admin') {
     });
 
     await app.register(errorHandlerPlugin);
+    await app.register(responseSchemasPlugin);
     await app.register(adminApiApiKeysRoutes, { prefix: '/admin/api' });
     await app.ready();
     return app;
@@ -181,7 +183,7 @@ describe('POST /admin/api/tenants/:tenantId/api-keys', () => {
 });
 
 describe('DELETE /admin/api/tenants/:tenantId/api-keys/:keyId', () => {
-  it('KEYS-03: revokes key, returns 200', async () => {
+  it('KEYS-03: revokes key, returns 204', async () => {
     vi.mocked(revokeApiKey).mockResolvedValue({
       id: KEY_ID,
       keyPrefix: 'wsi_live_abc',
@@ -196,9 +198,8 @@ describe('DELETE /admin/api/tenants/:tenantId/api-keys/:keyId', () => {
       url: `/admin/api/tenants/${TENANT_ID}/api-keys/${KEY_ID}`,
     });
 
-    expect(res.statusCode).toBe(200);
-    const body = JSON.parse(res.body) as { revoked: boolean };
-    expect(body.revoked).toBe(true);
+    expect(res.statusCode).toBe(204);
+    expect(res.body).toBe('');
     expect(revokeApiKey).toHaveBeenCalledWith(expect.anything(), TENANT_ID, KEY_ID);
   });
 

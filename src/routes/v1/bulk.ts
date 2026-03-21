@@ -149,7 +149,18 @@ async function bulkRoutes(fastify: FastifyInstance): Promise<void> {
   // -------------------------------------------------------------------------
   fastify.get(
     '/v1/jobs/:jobId',
-    { schema: { ...getJobSchema, tags: ['Bulk'], security: [{ tenantApiKey: [] }] } },
+    {
+      schema: {
+        ...getJobSchema,
+        tags: ['Bulk'],
+        security: [{ tenantApiKey: [] }],
+        response: {
+          200: { $ref: 'BulkJobResponse#' },
+          401: { $ref: 'ErrorResponse#' },
+          404: { $ref: 'ErrorResponse#' },
+        },
+      },
+    },
     async (request, reply) => {
       const { jobId } = request.params as { jobId: string };
       const tenantId = request.tenantId!;
@@ -189,7 +200,19 @@ async function bulkRoutes(fastify: FastifyInstance): Promise<void> {
   // -------------------------------------------------------------------------
   fastify.post(
     '/v1/passes/bulk',
-    { schema: { ...bulkCreateSchema, tags: ['Bulk'], security: [{ tenantApiKey: [] }] } },
+    {
+      schema: {
+        ...bulkCreateSchema,
+        tags: ['Bulk'],
+        security: [{ tenantApiKey: [] }],
+        response: {
+          202: { $ref: 'BulkAcceptedResponse#' },
+          400: { $ref: 'ErrorResponse#' },
+          401: { $ref: 'ErrorResponse#' },
+          422: { $ref: 'ErrorResponse#' },
+        },
+      },
+    },
     async (request, reply) => {
       const body = request.body as {
         theme_id?: string;
@@ -199,9 +222,11 @@ async function bulkRoutes(fastify: FastifyInstance): Promise<void> {
 
       if (body.items.length > BULK_MAX_ITEMS) {
         return reply.code(422).send({
-          error: 'BULK_LIMIT_EXCEEDED',
-          message: `Bulk operations are limited to ${BULK_MAX_ITEMS} items per request`,
-          limit: BULK_MAX_ITEMS,
+          error: {
+            code: 'BULK_LIMIT_EXCEEDED',
+            message: `Bulk operations are limited to ${BULK_MAX_ITEMS} items per request`,
+            details: [{ field: 'items', code: 'MAX_ITEMS', message: `Maximum ${BULK_MAX_ITEMS} items per request` }],
+          },
         });
       }
 
@@ -235,16 +260,30 @@ async function bulkRoutes(fastify: FastifyInstance): Promise<void> {
   // -------------------------------------------------------------------------
   fastify.patch(
     '/v1/passes/bulk',
-    { schema: { ...bulkUpdateSchema, tags: ['Bulk'], security: [{ tenantApiKey: [] }] } },
+    {
+      schema: {
+        ...bulkUpdateSchema,
+        tags: ['Bulk'],
+        security: [{ tenantApiKey: [] }],
+        response: {
+          202: { $ref: 'BulkAcceptedResponse#' },
+          400: { $ref: 'ErrorResponse#' },
+          401: { $ref: 'ErrorResponse#' },
+          422: { $ref: 'ErrorResponse#' },
+        },
+      },
+    },
     async (request, reply) => {
       const body = request.body as { items: unknown[] };
       const tenantId = request.tenantId!;
 
       if (body.items.length > BULK_MAX_ITEMS) {
         return reply.code(422).send({
-          error: 'BULK_LIMIT_EXCEEDED',
-          message: `Bulk operations are limited to ${BULK_MAX_ITEMS} items per request`,
-          limit: BULK_MAX_ITEMS,
+          error: {
+            code: 'BULK_LIMIT_EXCEEDED',
+            message: `Bulk operations are limited to ${BULK_MAX_ITEMS} items per request`,
+            details: [{ field: 'items', code: 'MAX_ITEMS', message: `Maximum ${BULK_MAX_ITEMS} items per request` }],
+          },
         });
       }
 
@@ -277,16 +316,30 @@ async function bulkRoutes(fastify: FastifyInstance): Promise<void> {
   // -------------------------------------------------------------------------
   fastify.delete(
     '/v1/passes/bulk',
-    { schema: { ...bulkDeleteSchema, tags: ['Bulk'], security: [{ tenantApiKey: [] }] } },
+    {
+      schema: {
+        ...bulkDeleteSchema,
+        tags: ['Bulk'],
+        security: [{ tenantApiKey: [] }],
+        response: {
+          202: { $ref: 'BulkAcceptedResponse#' },
+          400: { $ref: 'ErrorResponse#' },
+          401: { $ref: 'ErrorResponse#' },
+          422: { $ref: 'ErrorResponse#' },
+        },
+      },
+    },
     async (request, reply) => {
       const body = request.body as { ids: string[] };
       const tenantId = request.tenantId!;
 
       if (body.ids.length > BULK_MAX_ITEMS) {
         return reply.code(422).send({
-          error: 'BULK_LIMIT_EXCEEDED',
-          message: `Bulk operations are limited to ${BULK_MAX_ITEMS} items per request`,
-          limit: BULK_MAX_ITEMS,
+          error: {
+            code: 'BULK_LIMIT_EXCEEDED',
+            message: `Bulk operations are limited to ${BULK_MAX_ITEMS} items per request`,
+            details: [{ field: 'ids', code: 'MAX_ITEMS', message: `Maximum ${BULK_MAX_ITEMS} items per request` }],
+          },
         });
       }
 

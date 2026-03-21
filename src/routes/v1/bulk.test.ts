@@ -3,6 +3,7 @@ import Fastify from 'fastify';
 import fp from 'fastify-plugin';
 import { errorHandlerPlugin } from '../../plugins/error-handler.js';
 import { withTenant } from '../../plugins/database.js';
+import { responseSchemasPlugin } from '../../schemas/index.js';
 
 // ---------------------------------------------------------------------------
 // Module mocks — hoisted before any imports
@@ -108,6 +109,7 @@ async function buildBulkApp() {
   );
 
   await app.register(errorHandlerPlugin);
+  await app.register(responseSchemasPlugin);
 
   // Import and register bulk routes (mocked — will fail until Plan 02 implements them)
   try {

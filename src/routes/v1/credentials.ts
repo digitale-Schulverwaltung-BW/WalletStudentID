@@ -33,6 +33,11 @@ async function credentialRoutes(fastify: FastifyInstance): Promise<void> {
         tags: ['Credentials'],
         security: [{ platformAdminKey: [] }],
         consumes: ['multipart/form-data'],
+        response: {
+          201: { $ref: 'CredentialResponse#' },
+          400: { $ref: 'ErrorResponse#' },
+          401: { $ref: 'ErrorResponse#' },
+        },
         params: {
           type: 'object',
           required: ['tenantId'],
@@ -105,6 +110,11 @@ async function credentialRoutes(fastify: FastifyInstance): Promise<void> {
       schema: {
         tags: ['Credentials'],
         security: [{ platformAdminKey: [] }],
+        response: {
+          201: { $ref: 'CredentialResponse#' },
+          400: { $ref: 'ErrorResponse#' },
+          401: { $ref: 'ErrorResponse#' },
+        },
         params: {
           type: 'object',
           required: ['tenantId'],
@@ -151,6 +161,10 @@ async function credentialRoutes(fastify: FastifyInstance): Promise<void> {
       schema: {
         tags: ['Credentials'],
         security: [{ platformAdminKey: [] }],
+        response: {
+          200: { $ref: 'CredentialsByPlatformResponse#' },
+          401: { $ref: 'ErrorResponse#' },
+        },
         params: {
           type: 'object',
           required: ['tenantId'],
@@ -179,6 +193,11 @@ async function credentialRoutes(fastify: FastifyInstance): Promise<void> {
       schema: {
         tags: ['Credentials'],
         security: [{ platformAdminKey: [] }],
+        response: {
+          200: { $ref: 'CredentialResponse#' },
+          401: { $ref: 'ErrorResponse#' },
+          404: { $ref: 'ErrorResponse#' },
+        },
         params: {
           type: 'object',
           required: ['tenantId', 'credentialId'],
@@ -215,6 +234,11 @@ async function credentialRoutes(fastify: FastifyInstance): Promise<void> {
         tags: ['Credentials'],
         security: [{ platformAdminKey: [] }],
         consumes: ['multipart/form-data'],
+        response: {
+          201: { $ref: 'CredentialResponse#' },
+          400: { $ref: 'ErrorResponse#' },
+          401: { $ref: 'ErrorResponse#' },
+        },
         params: {
           type: 'object',
           required: ['tenantId'],

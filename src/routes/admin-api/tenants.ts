@@ -12,7 +12,20 @@ export async function adminApiTenantsRoutes(fastify: FastifyInstance): Promise<v
   });
 
   // GET /tenants — list all tenants with active pass count and Apple cert health
-  fastify.get('/tenants', async (_request, reply) => {
+  fastify.get('/tenants', {
+    schema: {
+      response: {
+        200: {
+          type: 'object',
+          properties: {
+            tenants: { type: 'array', items: { $ref: 'TenantListItemResponse#' } },
+          },
+          required: ['tenants'],
+        },
+        403: { $ref: 'ErrorResponse#' },
+      },
+    },
+  }, async (_request, reply) => {
     const { tenants: allTenants } = await listTenants(fastify.db);
 
     // Active pass counts per tenant
@@ -55,7 +68,21 @@ export async function adminApiTenantsRoutes(fastify: FastifyInstance): Promise<v
   });
 
   // POST /tenants — create a new tenant
-  fastify.post('/tenants', async (request, reply) => {
+  fastify.post('/tenants', {
+    schema: {
+      response: {
+        201: {
+          type: 'object',
+          properties: {
+            tenant: { $ref: 'TenantResponse#' },
+          },
+          required: ['tenant'],
+        },
+        400: { $ref: 'ErrorResponse#' },
+        403: { $ref: 'ErrorResponse#' },
+      },
+    },
+  }, async (request, reply) => {
     const body = request.body as Record<string, unknown>;
     if (!body || typeof body.name !== 'string' || !body.name) {
       return reply.code(400).send({
@@ -73,7 +100,22 @@ export async function adminApiTenantsRoutes(fastify: FastifyInstance): Promise<v
   });
 
   // PATCH /tenants/:tenantId — rename a tenant
-  fastify.patch('/tenants/:tenantId', async (request, reply) => {
+  fastify.patch('/tenants/:tenantId', {
+    schema: {
+      response: {
+        200: {
+          type: 'object',
+          properties: {
+            tenant: { $ref: 'TenantResponse#' },
+          },
+          required: ['tenant'],
+        },
+        400: { $ref: 'ErrorResponse#' },
+        403: { $ref: 'ErrorResponse#' },
+        404: { $ref: 'ErrorResponse#' },
+      },
+    },
+  }, async (request, reply) => {
     const { tenantId } = request.params as { tenantId: string };
     const body = request.body as Record<string, unknown>;
     if (!body || typeof body.name !== 'string' || !body.name) {
@@ -87,7 +129,15 @@ export async function adminApiTenantsRoutes(fastify: FastifyInstance): Promise<v
   });
 
   // DELETE /tenants/:tenantId — delete a tenant
-  fastify.delete('/tenants/:tenantId', async (request, reply) => {
+  fastify.delete('/tenants/:tenantId', {
+    schema: {
+      response: {
+        204: { type: 'null', description: 'No content' },
+        403: { $ref: 'ErrorResponse#' },
+        404: { $ref: 'ErrorResponse#' },
+      },
+    },
+  }, async (request, reply) => {
     const { tenantId } = request.params as { tenantId: string };
     await deleteTenant(fastify.db, tenantId);
     return reply.code(204).send();

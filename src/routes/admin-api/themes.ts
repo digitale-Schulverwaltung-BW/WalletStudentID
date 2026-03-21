@@ -18,14 +18,41 @@ export async function adminApiThemesRoutes(fastify: FastifyInstance): Promise<vo
   });
 
   // GET /themes — list all active themes for the session tenant
-  fastify.get('/themes', async (request, reply) => {
+  fastify.get('/themes', {
+    schema: {
+      response: {
+        200: {
+          type: 'object',
+          properties: {
+            themes: { type: 'array', items: { $ref: 'ThemeResponse#' } },
+          },
+          required: ['themes'],
+        },
+        403: { $ref: 'ErrorResponse#' },
+      },
+    },
+  }, async (request, reply) => {
     const tenantId = request.adminSession!.tenant_id!;
     const themes = await listThemes(fastify.db, tenantId);
     return reply.code(200).send({ themes });
   });
 
   // GET /themes/:themeId — single theme with preview
-  fastify.get('/themes/:themeId', async (request, reply) => {
+  fastify.get('/themes/:themeId', {
+    schema: {
+      response: {
+        200: {
+          type: 'object',
+          properties: {
+            theme: { $ref: 'ThemeResponse#' },
+          },
+          required: ['theme'],
+        },
+        403: { $ref: 'ErrorResponse#' },
+        404: { $ref: 'ErrorResponse#' },
+      },
+    },
+  }, async (request, reply) => {
     const tenantId = request.adminSession!.tenant_id!;
     const { themeId } = request.params as { themeId: string };
     const theme = await getTheme(fastify.db, tenantId, themeId);
@@ -33,7 +60,21 @@ export async function adminApiThemesRoutes(fastify: FastifyInstance): Promise<vo
   });
 
   // POST /themes — create a new theme
-  fastify.post('/themes', async (request, reply) => {
+  fastify.post('/themes', {
+    schema: {
+      response: {
+        201: {
+          type: 'object',
+          properties: {
+            theme: { $ref: 'ThemeResponse#' },
+          },
+          required: ['theme'],
+        },
+        400: { $ref: 'ErrorResponse#' },
+        403: { $ref: 'ErrorResponse#' },
+      },
+    },
+  }, async (request, reply) => {
     const tenantId = request.adminSession!.tenant_id!;
     const body = request.body as {
       name: string;
@@ -51,7 +92,22 @@ export async function adminApiThemesRoutes(fastify: FastifyInstance): Promise<vo
   });
 
   // PATCH /themes/:themeId — update name, description, and/or config
-  fastify.patch('/themes/:themeId', async (request, reply) => {
+  fastify.patch('/themes/:themeId', {
+    schema: {
+      response: {
+        200: {
+          type: 'object',
+          properties: {
+            theme: { $ref: 'ThemeResponse#' },
+          },
+          required: ['theme'],
+        },
+        400: { $ref: 'ErrorResponse#' },
+        403: { $ref: 'ErrorResponse#' },
+        404: { $ref: 'ErrorResponse#' },
+      },
+    },
+  }, async (request, reply) => {
     const tenantId = request.adminSession!.tenant_id!;
     const { themeId } = request.params as { themeId: string };
     const body = request.body as {
@@ -68,7 +124,15 @@ export async function adminApiThemesRoutes(fastify: FastifyInstance): Promise<vo
   });
 
   // DELETE /themes/:themeId — soft archive the theme
-  fastify.delete('/themes/:themeId', async (request, reply) => {
+  fastify.delete('/themes/:themeId', {
+    schema: {
+      response: {
+        204: { type: 'null', description: 'No content' },
+        403: { $ref: 'ErrorResponse#' },
+        404: { $ref: 'ErrorResponse#' },
+      },
+    },
+  }, async (request, reply) => {
     const tenantId = request.adminSession!.tenant_id!;
     const { themeId } = request.params as { themeId: string };
     await archiveTheme(fastify.db, tenantId, themeId);
@@ -76,7 +140,21 @@ export async function adminApiThemesRoutes(fastify: FastifyInstance): Promise<vo
   });
 
   // POST /themes/:themeId/default — set as tenant default
-  fastify.post('/themes/:themeId/default', async (request, reply) => {
+  fastify.post('/themes/:themeId/default', {
+    schema: {
+      response: {
+        200: {
+          type: 'object',
+          properties: {
+            theme: { $ref: 'ThemeResponse#' },
+          },
+          required: ['theme'],
+        },
+        403: { $ref: 'ErrorResponse#' },
+        404: { $ref: 'ErrorResponse#' },
+      },
+    },
+  }, async (request, reply) => {
     const tenantId = request.adminSession!.tenant_id!;
     const { themeId } = request.params as { themeId: string };
     const theme = await setDefaultTheme(fastify.db, tenantId, themeId);

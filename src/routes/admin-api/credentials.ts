@@ -33,6 +33,20 @@ async function adminApiCredentialsPlugin(fastify: FastifyInstance): Promise<void
   // ---------------------------------------------------------------------------
   fastify.get<{ Params: { tenantId: string } }>(
     '/tenants/:tenantId/credentials',
+    {
+      schema: {
+        response: {
+          200: {
+            type: 'object',
+            properties: {
+              credentials: { type: 'array', items: { $ref: 'CredentialResponse#' } },
+            },
+            required: ['credentials'],
+          },
+          403: { $ref: 'ErrorResponse#' },
+        },
+      },
+    },
     async (request, reply) => {
       const { tenantId } = request.params;
       const rows = await fastify.db
@@ -57,6 +71,21 @@ async function adminApiCredentialsPlugin(fastify: FastifyInstance): Promise<void
   // ---------------------------------------------------------------------------
   fastify.post<{ Params: { tenantId: string } }>(
     '/tenants/:tenantId/credentials',
+    {
+      schema: {
+        response: {
+          201: {
+            type: 'object',
+            properties: {
+              credential: { $ref: 'CredentialResponse#' },
+            },
+            required: ['credential'],
+          },
+          400: { $ref: 'ErrorResponse#' },
+          403: { $ref: 'ErrorResponse#' },
+        },
+      },
+    },
     async (request, reply) => {
       const { tenantId } = request.params;
 
@@ -129,6 +158,17 @@ async function adminApiCredentialsPlugin(fastify: FastifyInstance): Promise<void
           },
           additionalProperties: false,
         },
+        response: {
+          200: {
+            type: 'object',
+            properties: {
+              credential: { $ref: 'CredentialResponse#' },
+            },
+            required: ['credential'],
+          },
+          400: { $ref: 'ErrorResponse#' },
+          403: { $ref: 'ErrorResponse#' },
+        },
       },
     },
     async (request, reply) => {
@@ -141,8 +181,8 @@ async function adminApiCredentialsPlugin(fastify: FastifyInstance): Promise<void
       }
 
       // deactivate
-      await deactivateCredential(fastify.db, tenantId, credentialId);
-      return reply.code(200).send({ message: 'deactivated' });
+      const credential = await deactivateCredential(fastify.db, tenantId, credentialId);
+      return reply.code(200).send({ credential });
     },
   );
 }
