@@ -17,13 +17,14 @@ const createPassSchema = {
       student: {
         type: 'object',
         required: [
-          'first_name', 'last_name', 'student_shortcode', 'birthdate',
+          'first_name', 'last_name', 'student_shortcode', 'short_id', 'birthdate',
           'valid_from', 'valid_until', 'school_name', 'school_url', 'verification_url',
         ],
         properties: {
           first_name:        { type: 'string', minLength: 1 },
           last_name:         { type: 'string', minLength: 1 },
           student_shortcode: { type: 'string', minLength: 1 },
+          short_id:          { type: 'string', minLength: 1 },
           birthdate:         { type: 'string', format: 'date', description: 'Date of birth (YYYY-MM-DD)', examples: ['2000-01-15'] },
           valid_from:        { type: 'string', format: 'date-time', description: 'Pass validity start (ISO 8601)', examples: ['2025-09-01T00:00:00Z'] },
           valid_until:       { type: 'string', format: 'date-time', description: 'Pass expiry (ISO 8601)', examples: ['2026-08-31T23:59:59Z'] },
@@ -81,13 +82,14 @@ const patchPassSchema = {
       student: {
         type: 'object',
         required: [
-          'first_name', 'last_name', 'student_shortcode', 'birthdate',
+          'first_name', 'last_name', 'student_shortcode', 'short_id', 'birthdate',
           'valid_from', 'valid_until', 'school_name', 'school_url', 'verification_url',
         ],
         properties: {
           first_name:        { type: 'string', minLength: 1 },
           last_name:         { type: 'string', minLength: 1 },
           student_shortcode: { type: 'string', minLength: 1 },
+          short_id:          { type: 'string', minLength: 1 },
           birthdate:         { type: 'string', format: 'date', description: 'Date of birth (YYYY-MM-DD)', examples: ['2000-01-15'] },
           valid_from:        { type: 'string', format: 'date-time', description: 'Pass validity start (ISO 8601)', examples: ['2025-09-01T00:00:00Z'] },
           valid_until:       { type: 'string', format: 'date-time', description: 'Pass expiry (ISO 8601)', examples: ['2026-08-31T23:59:59Z'] },

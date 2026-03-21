@@ -49,6 +49,7 @@ interface BulkCreatePayload {
     first_name?: string;
     last_name?: string;
     student_shortcode?: string;
+    short_id?: string;
     birthdate?: string;
     valid_from?: string;
     valid_until?: string;
@@ -86,6 +87,7 @@ export async function processBulkCreate(
             first_name:        item['first_name'] ?? '',
             last_name:         item['last_name'] ?? '',
             student_shortcode: item['student_shortcode'] ?? '',
+            short_id:          item['short_id'] ?? '',
             birthdate:         item['birthdate'] ?? '',
             valid_from:        item['valid_from'] ?? '',
             valid_until:       item['valid_until'] ?? '',

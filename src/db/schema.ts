@@ -19,6 +19,7 @@ export interface StudentData {
   first_name: string;
   last_name: string;
   student_shortcode: string;
+  short_id: string;
   /** ISO 8601 date string */
   birthdate: string;
   /** ISO 8601 date string */

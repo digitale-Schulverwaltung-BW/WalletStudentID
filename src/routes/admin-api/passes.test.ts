@@ -444,6 +444,7 @@ const MOCK_STUDENT_BODY = {
     first_name: 'Alice',
     last_name: 'Jones',
     student_shortcode: 'AJONES',
+    short_id: 'js24',
     birthdate: '2000-01-01',
     valid_from: '2024-01-01',
     valid_until: '2026-01-01',

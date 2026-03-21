@@ -21,6 +21,7 @@ const FIELD_NAMES = [
   'first_name',
   'last_name',
   'student_shortcode',
+  'short_id',
   'birthdate',
   'valid_from',
   'valid_until',

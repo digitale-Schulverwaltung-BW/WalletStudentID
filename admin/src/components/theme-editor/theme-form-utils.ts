@@ -97,6 +97,7 @@ export const STUDENT_FIELD_OPTIONS: { value: StudentFieldName; label: string }[]
   { value: 'first_name', label: 'First Name' },
   { value: 'last_name', label: 'Last Name' },
   { value: 'student_shortcode', label: 'Student Shortcode' },
+  { value: 'short_id', label: 'Short ID' },
   { value: 'birthdate', label: 'Birthdate' },
   { value: 'valid_from', label: 'Valid From' },
   { value: 'valid_until', label: 'Valid Until' },

@@ -31,6 +31,7 @@ export interface CreatePassInput {
     first_name: string;
     last_name: string;
     student_shortcode: string;
+    short_id: string;
     birthdate: string;
     valid_from: string;
     valid_until: string;
@@ -79,7 +80,7 @@ function studentDataDiffers(
   incoming: CreatePassInput['student'],
 ): boolean {
   const fields: Array<keyof CreatePassInput['student']> = [
-    'first_name', 'last_name', 'student_shortcode', 'birthdate',
+    'first_name', 'last_name', 'student_shortcode', 'short_id', 'birthdate',
     'valid_from', 'valid_until', 'school_name', 'school_url', 'verification_url',
   ];
   return fields.some((f) => stored[f] !== incoming[f]);
@@ -471,6 +472,7 @@ function buildTextModulesForPatch(
     first_name:        student.first_name,
     last_name:         student.last_name,
     student_shortcode: student.student_shortcode,
+    short_id:          student.short_id,
     birthdate:         student.birthdate,
     valid_from:        student.valid_from,
     valid_until:       student.valid_until,

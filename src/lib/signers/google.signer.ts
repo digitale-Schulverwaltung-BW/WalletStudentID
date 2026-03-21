@@ -26,6 +26,7 @@ export interface GoogleSignerInput {
     first_name:        string;
     last_name:         string;
     student_shortcode: string;
+    short_id:          string;
     birthdate:         string;
     valid_from:        string;
     valid_until:       string;
@@ -64,6 +65,7 @@ function buildTextModules(
     first_name:        student.first_name,
     last_name:         student.last_name,
     student_shortcode: student.student_shortcode,
+    short_id:          student.short_id,
     birthdate:         student.birthdate,
     valid_from:        student.valid_from,
     valid_until:       student.valid_until,

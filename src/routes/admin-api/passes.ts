@@ -151,11 +151,12 @@ export async function adminApiPassesRoutes(fastify: FastifyInstance): Promise<vo
         properties: {
           student: {
             type: 'object',
-            required: ['first_name', 'last_name', 'student_shortcode', 'birthdate', 'valid_from', 'valid_until', 'school_name', 'school_url', 'verification_url'],
+            required: ['first_name', 'last_name', 'student_shortcode', 'short_id', 'birthdate', 'valid_from', 'valid_until', 'school_name', 'school_url', 'verification_url'],
             properties: {
               first_name:        { type: 'string' },
               last_name:         { type: 'string' },
               student_shortcode: { type: 'string' },
+              short_id:          { type: 'string' },
               birthdate:         { type: 'string' },
               valid_from:        { type: 'string' },
               valid_until:       { type: 'string' },

@@ -10,6 +10,7 @@ const PLACEHOLDER: Record<StudentFieldName, string> = {
   first_name:        'Jane',
   last_name:         'Smith',
   student_shortcode: 'JS2024',
+  short_id:          'js24',
   birthdate:         '2000-01-15',
   valid_from:        '2024-09-01',
   valid_until:       '2025-08-31',

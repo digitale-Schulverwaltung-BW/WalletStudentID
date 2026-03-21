@@ -29,6 +29,7 @@ export interface AppleSignerInput {
     first_name:        string;
     last_name:         string;
     student_shortcode: string;
+    short_id:          string;
     birthdate:         string;  // YYYY-MM-DD
     valid_from:        string;  // ISO 8601 datetime
     valid_until:       string;  // ISO 8601 datetime
@@ -74,6 +75,7 @@ function buildStudentData(student: AppleSignerInput['student']): Record<StudentF
     first_name:        student.first_name,
     last_name:         student.last_name,
     student_shortcode: student.student_shortcode,
+    short_id:          student.short_id,
     birthdate:         student.birthdate,
     valid_from:        student.valid_from,
     valid_until:       student.valid_until,
