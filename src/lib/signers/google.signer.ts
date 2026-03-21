@@ -219,7 +219,7 @@ export async function createGooglePass(input: GoogleSignerInput): Promise<Google
       textModulesData: textModulesData.length > 0 ? textModulesData : undefined,
       barcode: {
         type:  'QR_CODE',
-        value: input.student.verification_url,  // PASS-05
+        value: `${input.student.verification_url}/${input.student.student_shortcode}`,
       },
       validTimeInterval: {
         end: { date: input.student.valid_until },

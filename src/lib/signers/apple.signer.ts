@@ -289,7 +289,7 @@ export async function generateApplePkpass(input: AppleSignerInput): Promise<Buff
     );
 
     pass.type = input.themeConfig.apple_pass_style ?? 'generic';
-    pass.setBarcodes(input.student.verification_url);
+    pass.setBarcodes(`${input.student.verification_url}/${input.student.student_shortcode}`);
     pass.setExpirationDate(new Date(input.student.valid_until));
 
     // ------------------------------------------------------------------
