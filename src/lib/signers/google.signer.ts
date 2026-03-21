@@ -3,6 +3,7 @@ import jwt from 'jsonwebtoken';
 import { AppError } from '../errors.js';
 import type { ThemeConfig, StudentFieldName } from '../renderers/types.js';
 import { resolveFieldKey, resolveFieldLabel, resolveFieldValue } from '../renderers/types.js';
+import { formatDateMmYyyy } from '../date-utils.js';
 
 // ---------------------------------------------------------------------------
 // Types
@@ -59,7 +60,18 @@ function buildTextModules(
   themeConfig: ThemeConfig,
 ): Array<{ id: string; header: string; body: string }> {
   const modules: Array<{ id: string; header: string; body: string }> = [];
-  const data = student as unknown as Record<StudentFieldName, string>;
+  const data: Record<StudentFieldName, string> = {
+    first_name:        student.first_name,
+    last_name:         student.last_name,
+    student_shortcode: student.student_shortcode,
+    birthdate:         student.birthdate,
+    valid_from:        student.valid_from,
+    valid_until:       student.valid_until,
+    valid_from_short:  formatDateMmYyyy(student.valid_from),
+    valid_until_short: formatDateMmYyyy(student.valid_until),
+    school_name:       student.school_name,
+    school_url:        student.school_url,
+  };
 
   // secondary → textModulesData (first)
   for (const f of themeConfig.positions.secondary ?? []) {
