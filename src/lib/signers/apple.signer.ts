@@ -75,8 +75,10 @@ function buildStudentData(student: AppleSignerInput['student']): Record<StudentF
     last_name:         student.last_name,
     student_shortcode: student.student_shortcode,
     birthdate:         student.birthdate,
-    valid_from:        formatDateMmYyyy(student.valid_from),
-    valid_until:       formatDateMmYyyy(student.valid_until),
+    valid_from:        student.valid_from,
+    valid_until:       student.valid_until,
+    valid_from_short:  formatDateMmYyyy(student.valid_from),
+    valid_until_short: formatDateMmYyyy(student.valid_until),
     school_name:       student.school_name,
     school_url:        student.school_url,
   };
