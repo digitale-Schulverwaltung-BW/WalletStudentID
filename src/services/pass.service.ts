@@ -20,6 +20,7 @@ import { apnsService } from './apns.service.js';
 import type { ThemeConfig, StudentFieldName } from '../lib/renderers/types.js';
 import { resolveFieldKey, resolveFieldLabel, resolveFieldValue } from '../lib/renderers/types.js';
 import { JWT } from 'google-auth-library';
+import { formatDateMmYyyy } from '../lib/date-utils.js';
 
 // ---------------------------------------------------------------------------
 // Module-level WWDR PEM cache (loaded once at module startup)
@@ -483,7 +484,18 @@ function buildTextModulesForPatch(
   themeConfig: ThemeConfig,
 ): Array<{ id: string; header: string; body: string }> {
   const modules: Array<{ id: string; header: string; body: string }> = [];
-  const data = student as unknown as Record<StudentFieldName, string>;
+  const data: Record<StudentFieldName, string> = {
+    first_name:        student.first_name,
+    last_name:         student.last_name,
+    student_shortcode: student.student_shortcode,
+    birthdate:         student.birthdate,
+    valid_from:        student.valid_from,
+    valid_until:       student.valid_until,
+    valid_from_short:  formatDateMmYyyy(student.valid_from),
+    valid_until_short: formatDateMmYyyy(student.valid_until),
+    school_name:       student.school_name,
+    school_url:        student.school_url,
+  };
 
   for (const f of themeConfig.positions.secondary ?? []) {
     modules.push({ id: resolveFieldKey(f), header: resolveFieldLabel(f), body: resolveFieldValue(f, data) });
