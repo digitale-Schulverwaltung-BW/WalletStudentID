@@ -39,7 +39,7 @@ function lv(value: string): { defaultValue: { language: string; value: string } 
  *   positions.auxiliary  → textModulesData (in order, after secondary)
  *   positions.back       → textModulesData (in order, after auxiliary)
  *
- * cardTitle is always "Student ID" — a system constant, NOT from theme positions.
+ * cardTitle defaults to "Student ID" but can be overridden via theme config.card_title.
  * hexBackgroundColor is passed as hex directly (no conversion required by Google).
  * textModulesData is built in explicit canonical order to guarantee consistent rendering.
  * google_overrides are shallow-merged onto the result object at the end.
@@ -90,7 +90,7 @@ export function renderGooglePreview(config: ThemeConfig): GooglePassPreview {
     id:       '{{ISSUER_ID}}.{{TENANT_ID}}_00000000',
     classId:  '{{ISSUER_ID}}.{{TENANT_ID}}.{{THEME_ID}}',
     state:    'ACTIVE',
-    cardTitle: lv('Student ID'),  // system constant; NOT from theme canonical positions
+    cardTitle: lv(config.card_title ?? 'Student ID'),
     header: config.positions.header?.[0]
       ? lv(resolveFieldValue(config.positions.header[0], PLACEHOLDER))
       : undefined,

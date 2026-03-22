@@ -158,6 +158,12 @@ export interface ThemeConfig {
    * Shallow-merged over renderer output at the end.
    * Protected fields (barcode, passTypeIdentifier, serialNumber for Apple) are stripped before merge.
    */
+  /**
+   * Pass title — displayed as Google cardTitle and in Apple description.
+   * Defaults to "Student ID" when absent.
+   */
+  card_title?: string;
+
   /** Field + optional label displayed to the right of the logo image in the Apple pass header. Apple only — ignored by Google. */
   apple_logo_text?: { field: StudentFieldName; label?: string };
 
@@ -257,7 +263,7 @@ export interface GooglePassPreview {
   classId:  string;  // placeholder: "{{ISSUER_ID}}.{{TENANT_ID}}.{{THEME_ID}}"
   state:    'ACTIVE';
 
-  /** System constant — always "Student ID"; NOT populated from theme canonical positions */
+  /** From theme card_title; defaults to "Student ID" when absent */
   cardTitle:  LocalizedString;
   /** Maps to positions.header[0] */
   header?:    LocalizedString;

@@ -317,7 +317,7 @@ describe('validateThemeConfig — returns { apple, google } on valid config', ()
     expect(result.google.hexBackgroundColor).toBe('#1a237e');
   });
 
-  it('google result cardTitle is always "Student ID"', () => {
+  it('google result cardTitle defaults to "Student ID"', () => {
     const result = validateThemeConfig(makeConfig());
     expect(result.google.cardTitle.defaultValue.value).toBe('Student ID');
   });

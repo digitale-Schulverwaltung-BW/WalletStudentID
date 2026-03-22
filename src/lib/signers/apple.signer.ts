@@ -283,7 +283,7 @@ export async function generateApplePkpass(input: AppleSignerInput): Promise<Buff
         teamIdentifier:      input.teamIdentifier,
         webServiceURL:       input.webServiceURL,
         authenticationToken: input.authenticationToken,
-        description:         `${input.student.school_name} Student ID`,
+        description:         `${input.student.school_name} ${input.themeConfig.card_title ?? 'Student ID'}`,
         organizationName:    input.student.school_name,
         backgroundColor:     hexToRgb(colors.background),
         foregroundColor:     hexToRgb(colors.foreground),

@@ -22,12 +22,17 @@ function makeConfig(overrides: Partial<ThemeConfig> = {}): ThemeConfig {
 // THEME-03, THEME-07: renderGooglePreview
 // ---------------------------------------------------------------------------
 
-describe('renderGooglePreview — cardTitle is always "Student ID"', () => {
-  it('sets cardTitle to "Student ID" regardless of positions', () => {
+describe('renderGooglePreview — cardTitle from config.card_title', () => {
+  it('defaults cardTitle to "Student ID" when card_title is absent', () => {
     const result = renderGooglePreview(makeConfig());
     expect(result.cardTitle).toEqual({
       defaultValue: { language: 'en', value: 'Student ID' },
     });
+  });
+
+  it('uses card_title from theme config when provided', () => {
+    const result = renderGooglePreview(makeConfig({ card_title: 'Teacher Pass' }));
+    expect(result.cardTitle.defaultValue.value).toBe('Teacher Pass');
   });
 
   it('does not use any position field value for cardTitle', () => {

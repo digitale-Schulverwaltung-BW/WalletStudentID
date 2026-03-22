@@ -218,7 +218,7 @@ export async function createGooglePass(input: GoogleSignerInput): Promise<Google
       id:      objectId,
       classId: classId,
       state:   'ACTIVE',
-      cardTitle:  { defaultValue: { language: 'en', value: 'Student ID' } },  // system constant — NOT from theme positions (Phase 2 decision)
+      cardTitle:  { defaultValue: { language: 'en', value: input.themeConfig.card_title ?? 'Student ID' } },
       header:     { defaultValue: { language: 'en', value: input.student.school_name } },
       subheader:  { defaultValue: { language: 'en', value: `${input.student.first_name} ${input.student.last_name}` } },
       textModulesData: textModulesData.length > 0 ? textModulesData : undefined,
