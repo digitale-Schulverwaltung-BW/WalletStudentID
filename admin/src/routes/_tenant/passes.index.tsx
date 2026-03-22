@@ -24,6 +24,7 @@ interface PassRow {
   voidedAt: string | null;
   appleDownloadedAt: string | null;
   googleInstalledAt: string | null;
+  themeName: string | null;
 }
 
 interface PassListResponse {
@@ -33,25 +34,32 @@ interface PassListResponse {
   limit: number;
 }
 
+interface ThemeOption {
+  id: string;
+  name: string;
+}
+
 type SortDir = 'asc' | 'desc';
 
 interface PassesSearch {
-  page:   number;
-  sort:   string;
-  dir:    SortDir;
-  status: string;
-  q:      string;
+  page:    number;
+  sort:    string;
+  dir:     SortDir;
+  status:  string;
+  q:       string;
+  themeId: string;
 }
 
 // ── Route ─────────────────────────────────────────────────────────────────────
 
 export const Route = createFileRoute('/_tenant/passes/')({
   validateSearch: (search: Record<string, unknown>) => ({
-    page:   typeof search.page   === 'number' ? search.page   : 1,
-    sort:   typeof search.sort   === 'string' ? search.sort   : 'created_at',
-    dir:    search.dir === 'asc' ? 'asc' as const : 'desc' as const,
-    status: typeof search.status === 'string' ? search.status : 'active',
-    q:      typeof search.q      === 'string' ? search.q      : '',
+    page:    typeof search.page   === 'number' ? search.page   : 1,
+    sort:    typeof search.sort   === 'string' ? search.sort   : 'created_at',
+    dir:     search.dir === 'asc' ? 'asc' as const : 'desc' as const,
+    status:  typeof search.status === 'string' ? search.status : 'active',
+    q:       typeof search.q      === 'string' ? search.q      : '',
+    themeId: typeof search.themeId === 'string' ? search.themeId : '',
   }),
   component: PassesPage,
 });
@@ -69,6 +77,7 @@ const STATUS_TABS: { label: string; value: string }[] = [
 
 const SORTABLE_COLUMNS: { key: string; label: string }[] = [
   { key: 'name',       label: 'Name'       },
+  { key: 'theme',      label: 'Theme'      },
   { key: 'shortcode',  label: 'Shortcode'  },
   { key: 'status',     label: 'Status'     },
   { key: 'created_at', label: 'Created'    },
@@ -102,18 +111,19 @@ function formatDate(iso: string | null | undefined): string {
 // ── Component ─────────────────────────────────────────────────────────────────
 
 function PassesPage() {
-  const { page, sort, dir, status, q } = Route.useSearch();
+  const { page, sort, dir, status, q, themeId } = Route.useSearch();
   const navigate = useNavigate({ from: Route.fullPath });
 
   // Local search input state (debounced via blur / Enter)
   const [localQ, setLocalQ] = useState(q);
 
   const { data, isLoading, error } = useQuery({
-    queryKey: ['tenant', 'passes', { page, sort, dir, status, q }],
+    queryKey: ['tenant', 'passes', { page, sort, dir, status, q, themeId }],
     queryFn: () => {
       const params = new URLSearchParams();
-      if (q)      params.set('q',      q);
-      if (status) params.set('status', status);
+      if (q)       params.set('q',       q);
+      if (status)  params.set('status',  status);
+      if (themeId) params.set('themeId', themeId);
       params.set('sort',  sort);
       params.set('dir',   dir);
       params.set('page',  String(page));
@@ -121,6 +131,12 @@ function PassesPage() {
       return apiFetch<PassListResponse>(`/admin/api/passes?${params.toString()}`);
     },
   });
+
+  const { data: themesData } = useQuery({
+    queryKey: ['tenant', 'themes'],
+    queryFn: () => apiFetch<{ themes: ThemeOption[] }>('/admin/api/themes'),
+  });
+  const themeOptions = themesData?.themes ?? [];
 
   // ── Handlers ──────────────────────────────────────────────────────────────
 
@@ -165,12 +181,16 @@ function PassesPage() {
     void navigate({ search: (prev: PassesSearch) => ({ ...prev, page: prev.page + 1 }) });
   }
 
+  function handleThemeChange(value: string) {
+    void navigate({ search: (prev: PassesSearch) => ({ ...prev, themeId: value, page: 1 }) });
+  }
+
   // ── Derived state ─────────────────────────────────────────────────────────
 
   const passes = data?.passes ?? [];
   const total  = data?.total  ?? 0;
   const totalPages = Math.max(1, Math.ceil(total / LIMIT));
-  const hasSearch  = q.trim() !== '' || status !== '';
+  const hasSearch  = q.trim() !== '' || status !== '' || themeId !== '';
 
   // ── Render ────────────────────────────────────────────────────────────────
 
@@ -202,15 +222,26 @@ function PassesPage() {
         })}
       </div>
 
-      {/* Search box */}
-      <div className="mb-4 max-w-sm">
+      {/* Search box + theme filter */}
+      <div className="flex gap-3 mb-4">
         <Input
+          className="max-w-sm"
           placeholder="Search by name or shortcode..."
           value={localQ}
           onChange={(e) => setLocalQ(e.target.value)}
           onKeyDown={handleSearchKeyDown}
           onBlur={handleSearchBlur}
         />
+        <select
+          value={themeId}
+          onChange={(e) => handleThemeChange(e.target.value)}
+          className="h-9 rounded-md border border-input bg-background px-3 text-sm"
+        >
+          <option value="">All themes</option>
+          {themeOptions.map((t) => (
+            <option key={t.id} value={t.id}>{t.name}</option>
+          ))}
+        </select>
       </div>
 
       {/* Table */}
@@ -266,6 +297,9 @@ function PassesPage() {
                     className="border-b last:border-0 cursor-pointer hover:bg-muted/50 transition-colors"
                   >
                     <td className="py-3 pr-4 font-medium">{name}</td>
+                    <td className="py-3 pr-4 text-muted-foreground">
+                      {pass.themeName ?? '—'}
+                    </td>
                     <td className="py-3 pr-4 font-mono text-xs text-muted-foreground">
                       {pass.studentData.student_shortcode}
                     </td>
