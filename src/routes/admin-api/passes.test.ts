@@ -30,6 +30,7 @@ vi.mock('../../db/schema.js', () => ({
   passes: {
     id: 'id',
     tenantId: 'tenantId',
+    themeId: 'themeId',
     studentData: 'studentData',
     appleStatus: 'appleStatus',
     googleStatus: 'googleStatus',
@@ -39,6 +40,10 @@ vi.mock('../../db/schema.js', () => ({
     voidedAt: 'voidedAt',
     appleDownloadedAt: 'appleDownloadedAt',
     googleInstalledAt: 'googleInstalledAt',
+  },
+  themes: {
+    id: 'themes.id',
+    name: 'themes.name',
   },
 }));
 
@@ -51,6 +56,7 @@ vi.mock('drizzle-orm', () => ({
   desc: vi.fn((col: unknown) => ({ desc: col })),
   count: vi.fn(() => 'count()'),
   sql: vi.fn((strings: TemplateStringsArray, ...values: unknown[]) => ({ sql: strings, values })),
+  getTableColumns: vi.fn((table: Record<string, unknown>) => table),
 }));
 
 beforeEach(() => {
@@ -64,6 +70,8 @@ beforeEach(() => {
 const MOCK_PASS_1 = {
   id: 'pass-uuid-1',
   tenantId: 'tenant-uuid',
+  themeId: 'theme-uuid-1',
+  themeName: 'Student Pass',
   studentData: {
     first_name: 'Alice',
     last_name: 'Smith',
@@ -86,6 +94,8 @@ const MOCK_PASS_1 = {
 const MOCK_PASS_VOIDED = {
   ...MOCK_PASS_1,
   id: 'pass-uuid-voided',
+  themeId: 'theme-uuid-2',
+  themeName: 'Teacher Pass',
   status: 'voided',
   voidedAt: '2024-02-01T12:00:00.000Z',
 };
@@ -103,6 +113,7 @@ function makeDbMock(queryResults: unknown[][]) {
       const resultPromise = Promise.resolve(result);
       const chain = {
         from: vi.fn(() => chain),
+        leftJoin: vi.fn(() => chain),
         where: vi.fn(() => chain),
         orderBy: vi.fn(() => chain),
         limit: vi.fn(() => chain),
@@ -210,6 +221,23 @@ describe('GET /admin/api/passes', () => {
     expect(body.passes.find((p) => p.id === otherTenantPass.id)).toBeUndefined();
   });
 
+  it('PASS-01: response rows include themeName from joined themes table', async () => {
+    const db = makeDbMock([[MOCK_PASS_1], [{ count: 1 }]]);
+    const build = buildApp('tenant_admin', 'tenant-uuid', db);
+    const app = await build();
+
+    const res = await app.inject({
+      method: 'GET',
+      url: '/admin/api/passes',
+    });
+
+    expect(res.statusCode).toBe(200);
+    const body = JSON.parse(res.body) as {
+      passes: Array<{ themeName: string }>;
+    };
+    expect(body.passes[0].themeName).toBe('Student Pass');
+  });
+
   it('returns 403 for platform_admin role', async () => {
     const build = buildApp('platform_admin');
     const app = await build();
@@ -248,6 +276,31 @@ describe('GET /admin/api/passes?status=voided', () => {
     expect(body.passes).toHaveLength(1);
     expect(body.passes[0].id).toBe('pass-uuid-voided');
     expect(body.passes[0].status).toBe('voided');
+  });
+});
+
+// ---------------------------------------------------------------------------
+// PASS-08: GET /admin/api/passes?themeId=<uuid> — filter by theme
+// ---------------------------------------------------------------------------
+
+describe('GET /admin/api/passes?themeId=<uuid>', () => {
+  it('PASS-08: returns only passes for the specified theme', async () => {
+    const db = makeDbMock([[MOCK_PASS_1], [{ count: 1 }]]);
+    const build = buildApp('tenant_admin', 'tenant-uuid', db);
+    const app = await build();
+
+    const res = await app.inject({
+      method: 'GET',
+      url: '/admin/api/passes?themeId=theme-uuid-1',
+    });
+
+    expect(res.statusCode).toBe(200);
+    const body = JSON.parse(res.body) as {
+      passes: Array<{ id: string; themeName: string }>;
+      total: number;
+    };
+    expect(body.passes).toHaveLength(1);
+    expect(body.passes[0].themeName).toBe('Student Pass');
   });
 });
 
