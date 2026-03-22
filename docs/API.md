@@ -75,6 +75,14 @@ All routes require `Authorization: Bearer <tenant-api-key>`.
 | DELETE | `/v1/themes/:themeId` | Archive theme |
 | POST | `/v1/themes/:themeId/default` | Set as tenant default |
 
+#### Theme config notable fields
+
+| Field | Type | Default | Description |
+|-------|------|---------|-------------|
+| `card_title` | string | `"Student ID"` | Pass title — Google Wallet `cardTitle` and Apple `description` prefix |
+| `apple_pass_style` | `"generic"` \| `"storeCard"` | `"generic"` | Apple Wallet pass style |
+| `apple_logo_text` | `{ field, label? }` | — | Field shown next to the logo in Apple pass header |
+
 ### Passes
 
 | Method | Path | Description |

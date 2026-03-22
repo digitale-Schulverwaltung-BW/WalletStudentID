@@ -33,6 +33,7 @@ interface ThemeRecord {
 
 const DEFAULT_THEME_JSON = JSON.stringify(
   {
+    card_title: 'Student ID',
     positions: {
       header: [{ field: 'school_name' }],
       primary: [{ field: 'last_name' }],

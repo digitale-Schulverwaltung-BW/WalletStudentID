@@ -76,6 +76,9 @@ export const ThemeFormEditor = forwardRef<ThemeFormEditorHandle, ThemeFormEditor
     const caps = getPositionCaps(applePassStyle);
     const secAuxMax = getSecAuxCombinedMax(applePassStyle);
 
+    // Card title (shared — Google cardTitle + Apple description)
+    const [cardTitle, setCardTitle] = useState(config.card_title ?? '');
+
     // Apple-only fields
     const [appleLogoTextField, setAppleLogoTextField] = useState<StudentFieldName | ''>(config.apple_logo_text?.field ?? '');
     const [appleLogoTextLabel, setAppleLogoTextLabel] = useState(config.apple_logo_text?.label ?? '');
@@ -118,6 +121,7 @@ export const ThemeFormEditor = forwardRef<ThemeFormEditorHandle, ThemeFormEditor
       return formToThemeConfig(getValues(), combinedSlots, {
         ...config,
         apple_pass_style: applePassStyle,
+        card_title: cardTitle || undefined,
         colors: { background: bgColor, foreground: fgColor, label: labelColor },
         images: buildImages(),
         apple_logo_text: appleLogoTextField ? { field: appleLogoTextField, ...(appleLogoTextLabel ? { label: appleLogoTextLabel } : {}) } : undefined,
@@ -145,6 +149,7 @@ export const ThemeFormEditor = forwardRef<ThemeFormEditorHandle, ThemeFormEditor
         setStripUrl(newConfig.images?.strip ?? '');
         setIconUrl(newConfig.images?.icon ?? '');
         setApplePassStyle(newConfig.apple_pass_style ?? 'generic');
+        setCardTitle(newConfig.card_title ?? '');
         setAppleLogoTextField(newConfig.apple_logo_text?.field ?? '');
         setAppleLogoTextLabel(newConfig.apple_logo_text?.label ?? '');
       },
@@ -156,12 +161,19 @@ export const ThemeFormEditor = forwardRef<ThemeFormEditorHandle, ThemeFormEditor
         formToThemeConfig(getValues(), combinedSlots, {
           ...config,
           apple_pass_style: applePassStyle,
+          card_title: cardTitle || undefined,
           colors: { background: bgColor, foreground: fgColor, label: labelColor },
           images: buildImages(),
           apple_logo_text: appleLogoTextField ? { field: appleLogoTextField, ...(appleLogoTextLabel ? { label: appleLogoTextLabel } : {}) } : undefined,
           ...overrides,
         }),
       );
+    }
+
+    // Card title handler
+    function handleCardTitleChange(value: string) {
+      setCardTitle(value);
+      notifyConfigChange({ card_title: value || undefined });
     }
 
     // Color change handlers
@@ -353,6 +365,15 @@ export const ThemeFormEditor = forwardRef<ThemeFormEditorHandle, ThemeFormEditor
         {/* Google Wallet */}
         <section className="space-y-3">
           <h2 className="text-base font-semibold">Google Wallet</h2>
+          <div className="flex items-center gap-3">
+            <span className="w-24 text-sm font-medium">Card Title</span>
+            <Input
+              value={cardTitle}
+              onChange={(e) => handleCardTitleChange(e.target.value)}
+              placeholder="Student ID"
+              className="flex-1"
+            />
+          </div>
           <ImageUrlRow label="Hero" value={heroUrl} onChange={handleHeroUrlChange} />
         </section>
       </div>
