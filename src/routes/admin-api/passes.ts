@@ -1,6 +1,6 @@
 import type { FastifyInstance } from 'fastify';
-import { eq, and, ilike, or, asc, desc, count, sql } from 'drizzle-orm';
-import { passes } from '../../db/schema.js';
+import { eq, and, ilike, or, asc, desc, count, sql, getTableColumns } from 'drizzle-orm';
+import { passes, themes } from '../../db/schema.js';
 import { voidPass, buildGoogleSaveUrl, updatePass } from '../../services/pass.service.js';
 import type { CreatePassInput } from '../../services/pass.service.js';
 import { buildAppleDownloadUrl } from '../../lib/link-tokens.js';
@@ -33,7 +33,7 @@ export async function adminApiPassesRoutes(fastify: FastifyInstance): Promise<vo
   }, async (request, reply) => {
     const tenantId = request.adminSession!.tenant_id!;
     const query = request.query as Record<string, string>;
-    const { q, status, sort = 'created_at', dir = 'desc', page = '1', limit = '25' } = query;
+    const { q, status, themeId, sort = 'created_at', dir = 'desc', page = '1', limit = '25' } = query;
 
     const pageNum = Number(page);
     const limitNum = Number(limit);
@@ -56,6 +56,10 @@ export async function adminApiPassesRoutes(fastify: FastifyInstance): Promise<vo
       );
     }
 
+    if (themeId) {
+      conditions.push(eq(passes.themeId, themeId));
+    }
+
     const whereClause = and(...(conditions as Parameters<typeof and>));
 
     // Determine sort column and direction
@@ -76,8 +80,12 @@ export async function adminApiPassesRoutes(fastify: FastifyInstance): Promise<vo
     // Run passes query and count query in parallel
     const [rows, countRows] = await Promise.all([
       fastify.db
-        .select()
+        .select({
+          ...getTableColumns(passes),
+          themeName: themes.name,
+        })
         .from(passes)
+        .leftJoin(themes, eq(passes.themeId, themes.id))
         .where(whereClause)
         .orderBy(orderExpr)
         .limit(limitNum)
