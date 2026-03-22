@@ -24,12 +24,13 @@ Add a theme filter dropdown and a theme name column to the admin passes list, us
 Replace the plain `select().from(passes)` with a LEFT JOIN:
 
 ```ts
+import { getTableColumns } from 'drizzle-orm';
 import { themes } from '../../db/schema.js';
 
-// In the select:
+// In the select — use getTableColumns to forward all passes columns without enumerating them:
 fastify.db
   .select({
-    // all passes columns ...
+    ...getTableColumns(passes),
     themeName: themes.name,
   })
   .from(passes)
@@ -39,6 +40,8 @@ fastify.db
   .limit(limitNum)
   .offset(offset)
 ```
+
+The count query does NOT need the LEFT JOIN — its WHERE clause only references `passes.themeId`, not `themes.name`.
 
 When `themeId` is provided, add to WHERE conditions:
 
@@ -69,7 +72,7 @@ Add `themeId: string` (default `''`) to `PassesSearch` interface and `validateSe
 ### Table column
 
 - "Theme" column added to `SORTABLE_COLUMNS` after "Name"
-- Not sortable (would require backend sort support — out of scope)
+- Key NOT added to `SORTABLE_KEYS` (not sortable — would require backend sort support)
 - Displays `pass.themeName ?? '—'`
 
 ### Type & query updates
@@ -90,3 +93,4 @@ Add `themeId: string` (default `''`) to `PassesSearch` interface and `validateSe
 - Sorting by theme name (would need backend sort column mapping)
 - Theme filter persistence across sessions
 - Pass count per theme in the dropdown
+- Filtering by archived themes (dropdown shows active themes only; passes tied to archived themes still display the theme name in the column but the archived theme won't appear as a filter option)
