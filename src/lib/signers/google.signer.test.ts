@@ -51,6 +51,7 @@ const SIGNER_INPUT = {
   tenantId: '22222222-2222-2222-2222-222222222222',
   themeId: 'theme-uuid',
   passUuid: '11111111-1111-1111-1111-111111111111',
+  verificationId: 'ext-001',
   student: STUDENT,
   themeConfig: THEME_CONFIG,
 };

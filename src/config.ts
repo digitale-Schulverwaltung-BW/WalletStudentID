@@ -64,6 +64,11 @@ const schema = {
     SMTP_FROM: { type: 'string' },
     CERT_ALERT_EMAIL: { type: 'string' },
     JWT_ADMIN_SECRET: { type: 'string', minLength: 32 },
+    VERIFICATION_ID_FIELD: {
+      type: 'string',
+      enum: ['external_id', 'student_shortcode'],
+      default: 'external_id',
+    },
   },
 };
 
@@ -86,6 +91,7 @@ export interface AppConfig {
   SMTP_FROM?: string;
   CERT_ALERT_EMAIL?: string;
   JWT_ADMIN_SECRET: string;
+  VERIFICATION_ID_FIELD: 'external_id' | 'student_shortcode';
 }
 
 declare module 'fastify' {

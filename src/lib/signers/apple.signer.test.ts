@@ -127,6 +127,7 @@ const BASE_INPUT = {
   teamIdentifier: 'TEAM123456',
   webServiceURL: 'https://example.com',
   authenticationToken: 'auth-token',
+  verificationId: 'ext-001',
   student: STUDENT,
   themeConfig: THEME_CONFIG,
   images: {

@@ -268,7 +268,14 @@ export async function createPass(
   const authToken = randomUUID();
 
   // ------------------------------------------------------------------
-  // Step 5 — Run both signers in parallel (PASS-03, PASS-04)
+  // Step 5 — Resolve verification ID for barcode QR code
+  // ------------------------------------------------------------------
+  const verificationId = config.VERIFICATION_ID_FIELD === 'student_shortcode'
+    ? input.student.student_shortcode
+    : input.externalId;
+
+  // ------------------------------------------------------------------
+  // Step 6 — Run both signers in parallel (PASS-03, PASS-04)
   // ------------------------------------------------------------------
   const [appleResult, googleResult] = await Promise.allSettled([
     generateApplePkpass({
@@ -280,6 +287,7 @@ export async function createPass(
       teamIdentifier,
       webServiceURL: appleWebServiceURL(config),
       authenticationToken: authToken,
+      verificationId,
       student: input.student,
       themeConfig: theme.config,
       images: resolvedImageUrls as { logo_url: string; logo_2x_url?: string; thumbnail_url?: string; thumbnail_2x_url?: string; strip_url?: string; strip_2x_url?: string; icon_url?: string; hero_url?: string },
@@ -291,6 +299,7 @@ export async function createPass(
       tenantId,
       themeId: input.themeId,
       passUuid,
+      verificationId,
       student: input.student,
       themeConfig: theme.config,
       callbackUrl: googleCallbackURL(config),

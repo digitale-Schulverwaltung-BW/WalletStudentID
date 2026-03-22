@@ -24,6 +24,9 @@ export interface AppleSignerInput {
   webServiceURL:       string;  // e.g. 'https://api.example.com/wallet/'  — MUST end with /
   authenticationToken: string;  // random token for Phase 4 callback auth (caller provides)
 
+  // Verification — appended to verification_url in barcode QR code
+  verificationId: string;
+
   // Student data
   student: {
     first_name:        string;
@@ -291,7 +294,7 @@ export async function generateApplePkpass(input: AppleSignerInput): Promise<Buff
     );
 
     pass.type = input.themeConfig.apple_pass_style ?? 'generic';
-    pass.setBarcodes(`${input.student.verification_url}/${input.student.student_shortcode}`);
+    pass.setBarcodes(`${input.student.verification_url}/${input.verificationId}`);
     pass.setExpirationDate(new Date(input.student.valid_until));
 
     // ------------------------------------------------------------------

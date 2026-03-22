@@ -38,6 +38,9 @@ export interface GoogleSignerInput {
   // Theme config (for colors and field layout)
   themeConfig: ThemeConfig;
 
+  // Verification — appended to verification_url in barcode QR code
+  verificationId: string;
+
   // Callback URL for Google Wallet class (RESEARCH.md Pitfall 3 — set at class creation)
   callbackUrl?: string;
 }
@@ -221,7 +224,7 @@ export async function createGooglePass(input: GoogleSignerInput): Promise<Google
       textModulesData: textModulesData.length > 0 ? textModulesData : undefined,
       barcode: {
         type:  'QR_CODE',
-        value: `${input.student.verification_url}/${input.student.student_shortcode}`,
+        value: `${input.student.verification_url}/${input.verificationId}`,
       },
       validTimeInterval: {
         end: { date: input.student.valid_until },

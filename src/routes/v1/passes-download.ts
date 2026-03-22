@@ -150,6 +150,10 @@ async function passDownloadRoutes(fastify: FastifyInstance): Promise<void> {
       // ------------------------------------------------------------------
       const theme = await getTheme(fastify.db, tenantId, passRecord.themeId);
 
+      const verificationId = fastify.config.VERIFICATION_ID_FIELD === 'student_shortcode'
+        ? studentData.student_shortcode
+        : passRecord.externalId;
+
       const pkpassBuffer = await generateApplePkpass({
         p12Buffer,
         passphrase,
@@ -159,6 +163,7 @@ async function passDownloadRoutes(fastify: FastifyInstance): Promise<void> {
         teamIdentifier,
         webServiceURL:       appleWebServiceURL(fastify.config),
         authenticationToken: studentData.authToken ?? passUuid,
+        verificationId,
         student:             studentData,
         themeConfig:         theme.config,
         images:              resolveImagesFromSnapshot(studentData),
