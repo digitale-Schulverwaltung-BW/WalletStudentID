@@ -1,8 +1,19 @@
 import { createFileRoute, useNavigate } from '@tanstack/react-router';
-import { useQuery } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useState, useEffect } from 'react';
 import { ChevronUp, ChevronDown } from 'lucide-react';
+import { toast } from 'sonner';
 import { apiFetch } from '@/lib/api-client';
+import { Checkbox } from '@/components/ui/checkbox';
+import { Button } from '@/components/ui/button';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 
@@ -37,6 +48,11 @@ interface PassListResponse {
 interface ThemeOption {
   id: string;
   name: string;
+}
+
+interface BulkActionResponse {
+  succeeded: number;
+  failed: number;
 }
 
 type SortDir = 'asc' | 'desc';
@@ -116,6 +132,78 @@ function PassesPage() {
 
   // Local search input state (debounced via blur / Enter)
   const [localQ, setLocalQ] = useState(q);
+
+  // ── Multi-select state ─────────────────────────────────────────────────
+  const queryClient = useQueryClient();
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [bulkPushOpen, setBulkPushOpen] = useState(false);
+  const [bulkVoidOpen, setBulkVoidOpen] = useState(false);
+
+  // Clear selection on any filter/page change
+  useEffect(() => {
+    setSelectedIds(new Set());
+  }, [page, sort, dir, status, q, themeId]);
+
+  function toggleOne(id: string) {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }
+
+  function toggleAll() {
+    if (selectedIds.size === passes.length) {
+      setSelectedIds(new Set());
+    } else {
+      setSelectedIds(new Set(passes.map((p) => p.id)));
+    }
+  }
+
+  const bulkVoidMutation = useMutation({
+    mutationFn: (ids: string[]) =>
+      apiFetch<BulkActionResponse>('/admin/api/passes/bulk-void', {
+        method: 'POST',
+        body: JSON.stringify({ ids }),
+      }),
+    onSuccess: (data) => {
+      setBulkVoidOpen(false);
+      setSelectedIds(new Set());
+      const msg = data.failed > 0
+        ? `Voided ${data.succeeded} passes, ${data.failed} failed`
+        : `Voided ${data.succeeded} passes`;
+      toast.success(msg);
+      void queryClient.invalidateQueries({ queryKey: ['tenant', 'passes'] });
+    },
+    onError: (err: Error) => {
+      setBulkVoidOpen(false);
+      toast.error(`Bulk void failed: ${err.message}`);
+    },
+  });
+
+  const bulkPushMutation = useMutation({
+    mutationFn: (ids: string[]) =>
+      apiFetch<BulkActionResponse>('/admin/api/passes/bulk-push', {
+        method: 'POST',
+        body: JSON.stringify({ ids }),
+      }),
+    onSuccess: (data) => {
+      setBulkPushOpen(false);
+      setSelectedIds(new Set());
+      const msg = data.failed > 0
+        ? `Pushed ${data.succeeded} passes, ${data.failed} failed`
+        : `Pushed ${data.succeeded} passes`;
+      toast.success(msg);
+      void queryClient.invalidateQueries({ queryKey: ['tenant', 'passes'] });
+    },
+    onError: (err: Error) => {
+      setBulkPushOpen(false);
+      toast.error(`Bulk push failed: ${err.message}`);
+    },
+  });
+
+  const isBulkPending = bulkVoidMutation.isPending || bulkPushMutation.isPending;
 
   const { data, isLoading, error } = useQuery({
     queryKey: ['tenant', 'passes', { page, sort, dir, status, q, themeId }],
@@ -258,6 +346,18 @@ function PassesPage() {
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b text-left text-muted-foreground">
+                <th className="pb-2 pl-3 pr-2 w-10">
+                  <Checkbox
+                    checked={
+                      passes.length > 0 && selectedIds.size === passes.length
+                        ? true
+                        : selectedIds.size > 0
+                          ? 'indeterminate'
+                          : false
+                    }
+                    onCheckedChange={toggleAll}
+                  />
+                </th>
                 {SORTABLE_COLUMNS.map((col) => {
                   const isSorted = sort === col.key;
                   const canSort  = SORTABLE_KEYS.has(col.key);
@@ -294,8 +394,17 @@ function PassesPage() {
                   <tr
                     key={pass.id}
                     onClick={() => handleRowClick(pass.id)}
-                    className="border-b last:border-0 cursor-pointer hover:bg-muted/50 transition-colors"
+                    className={[
+                      'border-b last:border-0 cursor-pointer hover:bg-muted/50 transition-colors',
+                      selectedIds.has(pass.id) ? 'bg-blue-50' : '',
+                    ].join(' ')}
                   >
+                    <td className="py-3 pl-3 pr-2" onClick={(e) => e.stopPropagation()}>
+                      <Checkbox
+                        checked={selectedIds.has(pass.id)}
+                        onCheckedChange={() => toggleOne(pass.id)}
+                      />
+                    </td>
                     <td className="py-3 pr-4 font-medium">{name}</td>
                     <td className="py-3 pr-4 text-muted-foreground">
                       {pass.themeName ?? '—'}
@@ -344,6 +453,71 @@ function PassesPage() {
               </button>
             </div>
           </div>
+
+          {/* Floating bulk action bar */}
+          {selectedIds.size > 0 && (
+            <div className="sticky bottom-4 mx-4 mt-4 flex items-center justify-between rounded-lg bg-slate-800 px-4 py-3 text-sm text-white shadow-lg">
+              <span><strong>{selectedIds.size}</strong> passes selected</span>
+              <div className="flex gap-2">
+                <Button
+                  size="sm"
+                  className="bg-blue-500 hover:bg-blue-600 text-white"
+                  disabled={isBulkPending}
+                  onClick={() => setBulkPushOpen(true)}
+                >
+                  Push to Devices
+                </Button>
+                <Button
+                  size="sm"
+                  className="bg-red-500 hover:bg-red-600 text-white"
+                  disabled={isBulkPending}
+                  onClick={() => setBulkVoidOpen(true)}
+                >
+                  Void Selected
+                </Button>
+              </div>
+            </div>
+          )}
+
+          {/* Bulk push confirmation */}
+          <Dialog open={bulkPushOpen} onOpenChange={setBulkPushOpen}>
+            <DialogContent>
+              <DialogHeader>
+                <DialogTitle>Push to Devices</DialogTitle>
+                <DialogDescription>
+                  Push {selectedIds.size} passes to devices? This will trigger a refresh on all installed passes.
+                </DialogDescription>
+              </DialogHeader>
+              <DialogFooter>
+                <Button variant="outline" onClick={() => setBulkPushOpen(false)} disabled={bulkPushMutation.isPending}>
+                  Cancel
+                </Button>
+                <Button onClick={() => bulkPushMutation.mutate([...selectedIds])} disabled={bulkPushMutation.isPending}>
+                  {bulkPushMutation.isPending ? 'Pushing...' : 'Confirm'}
+                </Button>
+              </DialogFooter>
+            </DialogContent>
+          </Dialog>
+
+          {/* Bulk void confirmation */}
+          <Dialog open={bulkVoidOpen} onOpenChange={setBulkVoidOpen}>
+            <DialogContent>
+              <DialogHeader>
+                <DialogTitle>Void Selected Passes</DialogTitle>
+                <DialogDescription>
+                  Void {selectedIds.size} passes? This action cannot be undone.
+                </DialogDescription>
+              </DialogHeader>
+              <DialogFooter>
+                <Button variant="outline" onClick={() => setBulkVoidOpen(false)} disabled={bulkVoidMutation.isPending}>
+                  Cancel
+                </Button>
+                <Button variant="destructive" onClick={() => bulkVoidMutation.mutate([...selectedIds])} disabled={bulkVoidMutation.isPending}>
+                  {bulkVoidMutation.isPending ? 'Voiding...' : 'Void'}
+                </Button>
+              </DialogFooter>
+            </DialogContent>
+          </Dialog>
         </>
       )}
     </div>
