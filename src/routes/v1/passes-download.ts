@@ -1,6 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import fp from 'fastify-plugin';
-import { eq, and } from 'drizzle-orm';
+import { eq, and, isNull } from 'drizzle-orm';
 import { passes, tenantCredentials } from '../../db/schema.js';
 import type { StudentData } from '../../db/schema.js';
 import { verifyDownloadToken } from '../../lib/link-tokens.js';
@@ -176,7 +176,7 @@ async function passDownloadRoutes(fastify: FastifyInstance): Promise<void> {
       void fastify.db
         .update(passes)
         .set({ appleDownloadedAt: new Date() })
-        .where(and(eq(passes.id, passId), eq(passes.appleDownloadedAt, null as unknown as Date)))
+        .where(and(eq(passes.id, passId), isNull(passes.appleDownloadedAt)))
         .catch((err: unknown) => {
           console.error('[passes-download] Failed to record apple_downloaded_at:', err);
         });
