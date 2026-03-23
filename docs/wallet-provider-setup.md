@@ -83,6 +83,7 @@ file: <binary .p8 file>
 keyId: <10-character Key ID from Apple Developer Portal>
 teamId: <10-character Team ID from Apple Developer Portal>
 ```
+(you can find your Team ID in the top right corner when you're logged into the dev portal)
 
 **Activate credentials:**
 
