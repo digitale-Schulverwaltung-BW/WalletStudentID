@@ -1,6 +1,6 @@
 import { createFileRoute, useNavigate, Link, useBlocker } from '@tanstack/react-router';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, Fragment } from 'react';
 import { toast } from 'sonner';
 import { apiFetch } from '@/lib/api-client';
 import { Badge } from '@/components/ui/badge';
@@ -65,11 +65,23 @@ function formatDate(iso: string | null | undefined): string {
   return new Date(iso).toLocaleString();
 }
 
-// Only authToken is hidden — image URL fields are now editable
-const HIDDEN_STUDENT_KEYS = new Set(['authToken']);
+/** Keys accepted by the PATCH /admin/api/passes/:id endpoint. */
+const EDITABLE_STUDENT_KEYS = new Set([
+  'first_name', 'last_name', 'student_shortcode', 'short_id',
+  'birthdate', 'valid_from', 'valid_until',
+  'school_name', 'school_url', 'verification_url',
+]);
+
+/** Image URL keys stored in studentData at creation time (read-only snapshot). */
+const IMAGE_URL_KEYS = new Set([
+  'logo_url', 'logo_2x_url', 'thumbnail_url', 'thumbnail_2x_url',
+  'strip_url', 'strip_2x_url', 'icon_url', 'hero_url',
+]);
 
 function toLabel(key: string): string {
   return key
+    .replace(/_url$/, '')
+    .replace(/_2x$/, ' @2x')
     .replace(/_/g, ' ')
     .replace(/\b\w/g, (c) => c.toUpperCase());
 }
@@ -111,7 +123,7 @@ function PassDetailPage() {
     if (pass && Object.keys(formValues).length === 0) {
       const editable = Object.fromEntries(
         Object.entries(pass.studentData)
-          .filter(([key]) => !HIDDEN_STUDENT_KEYS.has(key))
+          .filter(([key]) => EDITABLE_STUDENT_KEYS.has(key))
           .map(([key, val]) => [key, String(val ?? '')])
       );
       setFormValues(editable);
@@ -230,7 +242,6 @@ function PassDetailPage() {
           {/* Page heading */}
           <div className="mb-6">
             <h1 className="text-xl font-semibold">Pass Detail</h1>
-            <p className="text-xs text-muted-foreground mt-0.5 font-mono">ID: {pass.id}</p>
           </div>
 
           {/* Section 1 — Student Information (editable) */}
@@ -251,42 +262,82 @@ function PassDetailPage() {
             </div>
           </section>
 
-          {/* Section 2 — Platform Status (read-only) */}
-          <section className="mb-8">
-            <h2 className="text-base font-semibold mb-3">Platform Status</h2>
-            <div className="grid grid-cols-2 gap-x-6 gap-y-3 text-sm">
-              <div className="font-medium text-muted-foreground">Apple Wallet</div>
+          {/* Section 2 — Pass Details (read-only) */}
+          <section className="mb-8 rounded-lg border bg-muted/40 p-5">
+            <h2 className="text-base font-semibold mb-4">Pass Details</h2>
+
+            {/* IDs & Theme */}
+            <dl className="grid grid-cols-[140px_1fr] gap-x-4 gap-y-2 text-sm mb-4">
+              <dt className="text-muted-foreground font-medium">Pass ID</dt>
+              <dd className="font-mono text-xs break-all">{pass.id}</dd>
+              <dt className="text-muted-foreground font-medium">External ID</dt>
+              <dd className="font-mono text-xs">{pass.externalId}</dd>
+              <dt className="text-muted-foreground font-medium">Theme</dt>
+              <dd>
+                <Link to="/themes/$themeId/edit" params={{ themeId: pass.themeId }} className="text-sm text-primary underline hover:no-underline">
+                  {pass.themeId}
+                </Link>
+              </dd>
+            </dl>
+
+            {/* Image URLs (from creation snapshot) */}
+            {(() => {
+              const imageEntries = Object.entries(pass.studentData)
+                .filter(([key]) => IMAGE_URL_KEYS.has(key))
+                .filter(([, val]) => val);
+              if (imageEntries.length === 0) return null;
+              return (
+                <div className="border-t pt-3 mb-4">
+                  <p className="text-xs font-semibold text-muted-foreground mb-2">Image URLs (from theme / creation snapshot)</p>
+                  <dl className="grid grid-cols-[140px_1fr] gap-x-4 gap-y-1 text-xs">
+                    {imageEntries.map(([key, val]) => (
+                      <Fragment key={key}>
+                        <dt className="text-muted-foreground">{toLabel(key)}</dt>
+                        <dd className="font-mono truncate" title={String(val)}>{String(val)}</dd>
+                      </Fragment>
+                    ))}
+                  </dl>
+                </div>
+              );
+            })()}
+
+            {/* Platform Status + Timestamps side-by-side */}
+            <div className="border-t pt-3 grid grid-cols-1 sm:grid-cols-2 gap-6">
               <div>
-                <Badge label={appleBadge.label} variant={appleBadge.variant} />
-                {pass.appleStatus === 'failed' && pass.appleError && (
-                  <p className="mt-1 text-xs text-red-600">{pass.appleError.message}</p>
-                )}
+                <p className="text-xs font-semibold text-muted-foreground mb-2">Platform Status</p>
+                <div className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-2 text-sm items-center">
+                  <span className="text-muted-foreground font-medium">Apple</span>
+                  <div>
+                    <Badge label={appleBadge.label} variant={appleBadge.variant} />
+                    {pass.appleStatus === 'failed' && pass.appleError && (
+                      <p className="mt-1 text-xs text-red-600">{pass.appleError.message}</p>
+                    )}
+                  </div>
+                  <span className="text-muted-foreground font-medium">Google</span>
+                  <div>
+                    <Badge label={googleBadge.label} variant={googleBadge.variant} />
+                    {pass.googleStatus === 'failed' && pass.googleError && (
+                      <p className="mt-1 text-xs text-red-600">{pass.googleError.message}</p>
+                    )}
+                  </div>
+                </div>
               </div>
-              <div className="font-medium text-muted-foreground">Google Wallet</div>
               <div>
-                <Badge label={googleBadge.label} variant={googleBadge.variant} />
-                {pass.googleStatus === 'failed' && pass.googleError && (
-                  <p className="mt-1 text-xs text-red-600">{pass.googleError.message}</p>
-                )}
+                <p className="text-xs font-semibold text-muted-foreground mb-2">Timestamps</p>
+                <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
+                  <dt className="text-muted-foreground">Created</dt>
+                  <dd>{formatDate(pass.createdAt)}</dd>
+                  <dt className="text-muted-foreground">Updated</dt>
+                  <dd>{formatDate(pass.updatedAt)}</dd>
+                  <dt className="text-muted-foreground">Voided</dt>
+                  <dd>{formatDate(pass.voidedAt)}</dd>
+                  <dt className="text-muted-foreground">Apple Downloaded</dt>
+                  <dd>{formatDate(pass.appleDownloadedAt)}</dd>
+                  <dt className="text-muted-foreground">Google Installed</dt>
+                  <dd>{formatDate(pass.googleInstalledAt)}</dd>
+                </dl>
               </div>
             </div>
-          </section>
-
-          {/* Section 3 — Timestamps (read-only) */}
-          <section className="mb-8">
-            <h2 className="text-base font-semibold mb-3">Timestamps</h2>
-            <dl className="grid grid-cols-2 gap-x-6 gap-y-2 text-sm">
-              <dt className="text-muted-foreground font-medium">Created</dt>
-              <dd>{formatDate(pass.createdAt)}</dd>
-              <dt className="text-muted-foreground font-medium">Updated</dt>
-              <dd>{formatDate(pass.updatedAt)}</dd>
-              <dt className="text-muted-foreground font-medium">Voided</dt>
-              <dd>{formatDate(pass.voidedAt)}</dd>
-              <dt className="text-muted-foreground font-medium">Apple Downloaded</dt>
-              <dd>{formatDate(pass.appleDownloadedAt)}</dd>
-              <dt className="text-muted-foreground font-medium">Google Installed</dt>
-              <dd>{formatDate(pass.googleInstalledAt)}</dd>
-            </dl>
           </section>
 
           {/* Section 4 — Actions */}
