@@ -36,10 +36,16 @@ interface Tenant {
 
 interface Credential {
   id: string;
-  platform: 'apple' | 'google';
+  platform: 'apple' | 'google' | 'apple-apns';
   status: 'active' | 'pending' | 'previous';
-  metadata: { expiresAt?: string } | null;
+  metadata: { expiresAt?: string; keyId?: string; teamId?: string } | null;
 }
+
+const PLATFORM_LABELS: Record<Credential['platform'], string> = {
+  apple: 'Apple',
+  google: 'Google',
+  'apple-apns': 'Apple APNs',
+};
 
 interface ApiKey {
   id: string;
@@ -77,12 +83,18 @@ async function uploadCredential(
   platform: string,
   file: File,
   passphrase?: string,
+  extraFields?: Record<string, string>,
 ): Promise<unknown> {
   const token = getToken();
   const form = new FormData();
   form.append('file', file);
   form.append('platform', platform);
   if (passphrase) form.append('passphrase', passphrase);
+  if (extraFields) {
+    for (const [key, value] of Object.entries(extraFields)) {
+      form.append(key, value);
+    }
+  }
   const res = await fetch(`/admin/api/tenants/${tenantId}/credentials`, {
     method: 'POST',
     headers: { Authorization: `Bearer ${token ?? ''}` },
@@ -171,6 +183,29 @@ function CredentialsTab({ tenantId }: { tenantId: string }) {
     },
   });
 
+  const [apnsFile, setApnsFile] = useState<File | null>(null);
+  const [apnsKeyId, setApnsKeyId] = useState('');
+  const [apnsTeamId, setApnsTeamId] = useState('');
+  const [apnsOpen, setApnsOpen] = useState(false);
+  const apnsInputRef = useRef<HTMLInputElement>(null);
+
+  const uploadApnsMutation = useMutation({
+    mutationFn: () => {
+      if (!apnsFile) throw new Error('No file selected');
+      return uploadCredential(tenantId, 'apple-apns', apnsFile, undefined, {
+        keyId: apnsKeyId,
+        teamId: apnsTeamId,
+      });
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['admin', 'credentials', tenantId] });
+      setApnsOpen(false);
+      setApnsFile(null);
+      setApnsKeyId('');
+      setApnsTeamId('');
+    },
+  });
+
   if (isPending) return <div className="text-sm text-muted-foreground">Loading...</div>;
   if (error) return <div className="text-sm text-red-600">{error.message}</div>;
 
@@ -178,7 +213,7 @@ function CredentialsTab({ tenantId }: { tenantId: string }) {
 
   return (
     <div className="space-y-3">
-      {(['apple', 'google'] as const).map((platform) => {
+      {(['apple', 'google', 'apple-apns'] as const).map((platform) => {
         const cred = credentials.find((c) => c.platform === platform);
         const expiresAt = cred?.metadata?.expiresAt;
         const days = expiresAt ? daysRemaining(expiresAt) : null;
@@ -186,12 +221,17 @@ function CredentialsTab({ tenantId }: { tenantId: string }) {
         return (
           <div key={platform} className="flex items-center justify-between rounded-md border px-4 py-3">
             <div className="flex items-center gap-3">
-              <span className="text-sm font-medium capitalize">{platform}</span>
+              <span className="text-sm font-medium">{PLATFORM_LABELS[platform]}</span>
               {cred ? (
                 <>
                   <Badge {...statusBadgeProps(cred.status)} />
                   {platform === 'apple' && days !== null && (
                     <span className="text-xs text-muted-foreground">{days}d remaining</span>
+                  )}
+                  {platform === 'apple-apns' && cred?.metadata?.keyId && (
+                    <span className="text-xs text-muted-foreground">
+                      Key: {cred.metadata.keyId} / Team: {cred.metadata.teamId}
+                    </span>
                   )}
                 </>
               ) : (
@@ -252,7 +292,7 @@ function CredentialsTab({ tenantId }: { tenantId: string }) {
                     </DialogFooter>
                   </DialogContent>
                 </Dialog>
-              ) : (
+              ) : platform === 'google' ? (
                 <Dialog open={googleOpen} onOpenChange={setGoogleOpen}>
                   <DialogTrigger asChild>
                     <button className="text-xs text-primary hover:underline">Upload New</button>
@@ -280,6 +320,52 @@ function CredentialsTab({ tenantId }: { tenantId: string }) {
                         className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
                       >
                         {uploadGoogleMutation.isPending ? 'Uploading...' : 'Upload'}
+                      </button>
+                    </DialogFooter>
+                  </DialogContent>
+                </Dialog>
+              ) : (
+                <Dialog open={apnsOpen} onOpenChange={setApnsOpen}>
+                  <DialogTrigger asChild>
+                    <button className="text-xs text-primary hover:underline">Upload New</button>
+                  </DialogTrigger>
+                  <DialogContent>
+                    <DialogHeader>
+                      <DialogTitle>Upload APNs Push Key</DialogTitle>
+                    </DialogHeader>
+                    <div className="grid gap-3 py-2">
+                      <input
+                        ref={apnsInputRef}
+                        type="file"
+                        accept=".p8"
+                        onChange={(e) => setApnsFile(e.target.files?.[0] ?? null)}
+                        className="text-sm"
+                      />
+                      <input
+                        type="text"
+                        placeholder="10-character Key ID"
+                        value={apnsKeyId}
+                        onChange={(e) => setApnsKeyId(e.target.value)}
+                        className="rounded-md border px-3 py-2 text-sm"
+                      />
+                      <input
+                        type="text"
+                        placeholder="10-character Team ID"
+                        value={apnsTeamId}
+                        onChange={(e) => setApnsTeamId(e.target.value)}
+                        className="rounded-md border px-3 py-2 text-sm"
+                      />
+                    </div>
+                    <DialogFooter>
+                      <DialogClose asChild>
+                        <button className="rounded-md border px-4 py-2 text-sm">Cancel</button>
+                      </DialogClose>
+                      <button
+                        onClick={() => uploadApnsMutation.mutate()}
+                        disabled={uploadApnsMutation.isPending || !apnsFile || apnsKeyId.length !== 10 || apnsTeamId.length !== 10}
+                        className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
+                      >
+                        {uploadApnsMutation.isPending ? 'Uploading...' : 'Upload'}
                       </button>
                     </DialogFooter>
                   </DialogContent>
