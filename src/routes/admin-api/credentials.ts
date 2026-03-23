@@ -4,6 +4,7 @@ import { eq } from 'drizzle-orm';
 import {
   uploadAppleCredential,
   uploadGoogleCredential,
+  uploadApnsCredential,
   activatePendingCredential,
   deactivateCredential,
 } from '../../services/credential.service.js';
@@ -67,7 +68,7 @@ async function adminApiCredentialsPlugin(fastify: FastifyInstance): Promise<void
   // ---------------------------------------------------------------------------
   // POST /tenants/:tenantId/credentials
   // Upload a credential via multipart/form-data.
-  // Fields: platform ('apple'|'google'), file (binary), passphrase (apple only)
+  // Fields: platform ('apple'|'google'|'apple-apns'), file (binary), passphrase (apple only), keyId+teamId (apple-apns only)
   // ---------------------------------------------------------------------------
   fastify.post<{ Params: { tenantId: string } }>(
     '/tenants/:tenantId/credentials',
@@ -91,6 +92,8 @@ async function adminApiCredentialsPlugin(fastify: FastifyInstance): Promise<void
 
       let platform: string | null = null;
       let passphrase: string | null = null;
+      let keyId: string | null = null;
+      let teamId: string | null = null;
       let fileBuffer: Buffer | null = null;
 
       const parts = request.parts();
@@ -102,18 +105,20 @@ async function adminApiCredentialsPlugin(fastify: FastifyInstance): Promise<void
         } else if (part.type === 'field') {
           if (part.fieldname === 'platform') platform = part.value as string;
           if (part.fieldname === 'passphrase') passphrase = part.value as string;
+          if (part.fieldname === 'keyId') keyId = part.value as string;
+          if (part.fieldname === 'teamId') teamId = part.value as string;
         }
       }
 
       if (!platform) {
         return reply.code(400).send({
-          error: { code: 'MISSING_PLATFORM', message: 'platform field is required (apple|google)' },
+          error: { code: 'MISSING_PLATFORM', message: 'platform field is required (apple|google|apple-apns)' },
         });
       }
 
-      if (platform !== 'apple' && platform !== 'google') {
+      if (platform !== 'apple' && platform !== 'google' && platform !== 'apple-apns') {
         return reply.code(400).send({
-          error: { code: 'UNKNOWN_PLATFORM', message: 'platform must be "apple" or "google"' },
+          error: { code: 'UNKNOWN_PLATFORM', message: 'platform must be "apple", "google", or "apple-apns"' },
         });
       }
 
@@ -130,6 +135,21 @@ async function adminApiCredentialsPlugin(fastify: FastifyInstance): Promise<void
           });
         }
         const credential = await uploadAppleCredential(fastify.db, tenantId, fileBuffer, passphrase);
+        return reply.code(201).send({ credential });
+      }
+
+      if (platform === 'apple-apns') {
+        if (!keyId || keyId.length !== 10) {
+          return reply.code(400).send({
+            error: { code: 'INVALID_KEY_ID', message: 'keyId must be a 10-character string' },
+          });
+        }
+        if (!teamId || teamId.length !== 10) {
+          return reply.code(400).send({
+            error: { code: 'INVALID_TEAM_ID', message: 'teamId must be a 10-character string' },
+          });
+        }
+        const credential = await uploadApnsCredential(fastify.db, tenantId, fileBuffer, keyId, teamId);
         return reply.code(201).send({ credential });
       }
 
