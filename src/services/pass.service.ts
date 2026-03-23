@@ -504,6 +504,93 @@ function buildTextModulesForPatch(
 }
 
 // ---------------------------------------------------------------------------
+// pushPassToDevices — push a pass update to Apple and Google devices
+// ---------------------------------------------------------------------------
+
+/**
+ * Push a pass update to Apple and Google devices. Does NOT modify student data.
+ * Touches updatedAt only after successful push.
+ * Throws AppError('PASS_VOIDED') if pass is voided.
+ */
+export async function pushPassToDevices(
+  db: FastifyInstance['db'],
+  pass: typeof passes.$inferSelect,
+  tenantId: string,
+  config: FastifyInstance['config'],
+  themeConfig: ThemeConfig,
+): Promise<void> {
+  if (pass.status === 'voided') {
+    throw new AppError('PASS_VOIDED', 'Pass is voided and cannot be pushed', 409);
+  }
+
+  const studentData = pass.studentData as StudentData;
+  let pushed = false;
+
+  // Google walletPatch with rebuilt textModulesData
+  if (pass.googleStatus === 'success' && pass.googleObjectId) {
+    const googleCreds = await loadGoogleCredentials(db as Database, tenantId);
+    if (googleCreds) {
+      const jwtClient = new JWT({
+        email: googleCreds.serviceAccountEmail,
+        key: googleCreds.serviceAccountPrivateKey,
+        scopes: ['https://www.googleapis.com/auth/wallet_object.issuer'],
+      });
+      await jwtClient.authorize();
+      const accessToken = jwtClient.credentials.access_token!;
+      const textModulesData = buildTextModulesForPatch(studentData as CreatePassInput['student'], themeConfig);
+      await walletPatch(
+        `/genericObject/${encodeURIComponent(pass.googleObjectId)}`,
+        accessToken,
+        { textModulesData: textModulesData.length > 0 ? textModulesData : undefined },
+      );
+      pushed = true;
+    }
+  }
+
+  // APNs push
+  if (pass.appleStatus === 'success') {
+    const [apnsCred] = await (db as Database)
+      .select()
+      .from(tenantCredentials)
+      .where(and(
+        eq(tenantCredentials.tenantId, tenantId),
+        eq(tenantCredentials.platform, 'apple-apns'),
+        eq(tenantCredentials.status, 'active'),
+      ))
+      .limit(1);
+
+    if (apnsCred) {
+      const decryptedBuf = decryptFromDb(apnsCred);
+      const p8KeyBase64 = decryptedBuf.toString('utf8');
+      const p8Key = Buffer.from(p8KeyBase64, 'base64');
+      const apnsMeta = apnsCred.metadata as { keyId: string; teamId: string };
+
+      await apnsService.sendPassUpdatesToAllDevices(
+        db as Database,
+        pass.id,
+        tenantId,
+        p8Key,
+        apnsMeta.keyId,
+        apnsMeta.teamId,
+      );
+      pushed = true;
+    }
+  }
+
+  // Touch updatedAt only after successful push
+  if (pushed) {
+    await withTenant(db, tenantId, async (tx) => {
+      return (tx as { update: (t: unknown) => { set: (v: unknown) => { where: (c: unknown) => Promise<unknown> } } })
+        .update(passes)
+        .set({ updatedAt: new Date() })
+        .where(eq(passes.id, pass.id));
+    });
+  }
+
+  void config; // suppress unused warning — config may be used in future extensions
+}
+
+// ---------------------------------------------------------------------------
 // updatePass — update student data, push to both platforms
 // ---------------------------------------------------------------------------
 
@@ -546,76 +633,18 @@ export async function updatePass(
       .where(eq(passes.id, passId));
   });
 
-  // 4. Fire-and-forget: Google walletPatch with rebuilt textModulesData
-  if (pass.googleStatus === 'success' && pass.googleObjectId) {
-    const googleObjectId = pass.googleObjectId;
-    void (async () => {
-      try {
-        const googleCreds = await loadGoogleCredentials(db as Database, tenantId);
-        if (googleCreds) {
-          const jwtClient = new JWT({
-            email: googleCreds.serviceAccountEmail,
-            key: googleCreds.serviceAccountPrivateKey,
-            scopes: ['https://www.googleapis.com/auth/wallet_object.issuer'],
-          });
-          await jwtClient.authorize();
-          const accessToken = jwtClient.credentials.access_token!;
+  // 4. Fire-and-forget: push to Apple/Google devices
+  const passCopy = { ...pass, studentData: updatedStudentData };
+  void (async () => {
+    try {
+      const theme = await getTheme(db, tenantId, pass.themeId);
+      await pushPassToDevices(db, passCopy, tenantId, config, theme.config);
+    } catch (err) {
+      console.error('[pass.service] updatePass push failed:', err);
+    }
+  })();
 
-          // Fetch theme to rebuild textModulesData
-          const theme = await getTheme(db, tenantId, pass.themeId);
-          const textModulesData = buildTextModulesForPatch(student, theme.config);
-
-          await walletPatch(
-            `/genericObject/${encodeURIComponent(googleObjectId)}`,
-            accessToken,
-            { textModulesData: textModulesData.length > 0 ? textModulesData : undefined },
-          );
-        }
-      } catch (err) {
-        console.error('[pass.service] updatePass Google walletPatch failed:', err);
-      }
-    })();
-  }
-
-  // 5. Fire-and-forget: APNs push for apple-success passes
-  if (pass.appleStatus === 'success') {
-    const passIdCopy = pass.id;
-    const tenantIdCopy = pass.tenantId;
-    void (async () => {
-      try {
-        // Load APNs credential (apple-apns platform)
-        const [apnsCred] = await (db as Database)
-          .select()
-          .from(tenantCredentials)
-          .where(and(
-            eq(tenantCredentials.tenantId, tenantIdCopy),
-            eq(tenantCredentials.platform, 'apple-apns'),
-            eq(tenantCredentials.status, 'active'),
-          ))
-          .limit(1);
-
-        if (apnsCred) {
-          const decryptedBuf = decryptFromDb(apnsCred);
-          const p8KeyBase64 = decryptedBuf.toString('utf8');
-          const p8Key = Buffer.from(p8KeyBase64, 'base64');
-          const apnsMeta = apnsCred.metadata as { keyId: string; teamId: string };
-
-          await apnsService.sendPassUpdatesToAllDevices(
-            db as Database,
-            passIdCopy,
-            tenantIdCopy,
-            p8Key,
-            apnsMeta.keyId,
-            apnsMeta.teamId,
-          );
-        }
-      } catch (err) {
-        console.error('[pass.service] updatePass APNs push failed:', err);
-      }
-    })();
-  }
-
-  // 6. Build and return PassResponse with fresh links
+  // 5. Build and return PassResponse with fresh links
   const newExpiry = new Date(Date.now() + LINK_TTL_SECONDS * 1000);
 
   const applePassUrl = pass.appleStatus === 'success'
