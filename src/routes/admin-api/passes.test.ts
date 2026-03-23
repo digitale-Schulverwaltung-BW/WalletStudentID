@@ -4,7 +4,8 @@ import fp from 'fastify-plugin';
 import { errorHandlerPlugin } from '../../plugins/error-handler.js';
 import { adminApiPassesRoutes } from './passes.js';
 import { responseSchemasPlugin } from '../../schemas/index.js';
-import { voidPass, updatePass } from '../../services/pass.service.js';
+import { voidPass, updatePass, pushPassToDevices } from '../../services/pass.service.js';
+import { AppError } from '../../lib/errors.js';
 import { buildAppleDownloadUrl } from '../../lib/link-tokens.js';
 
 // ---------------------------------------------------------------------------
@@ -20,10 +21,15 @@ vi.mock('../../services/pass.service.js', () => ({
   voidPass: vi.fn(),
   buildGoogleSaveUrl: vi.fn(() => Promise.resolve('https://pay.google.com/gp/v/save/fake-jwt-token')),
   updatePass: vi.fn(),
+  pushPassToDevices: vi.fn(),
 }));
 
 vi.mock('../../lib/link-tokens.js', () => ({
   buildAppleDownloadUrl: vi.fn(() => 'https://api.example.com/v1/passes/pass-uuid-1/apple.pkpass?token=faketoken'),
+}));
+
+vi.mock('../../services/theme.service.js', () => ({
+  getTheme: vi.fn(() => Promise.resolve({ config: { positions: {}, colors: { background: '#000', foreground: '#fff', label: '#ccc' } } })),
 }));
 
 vi.mock('../../db/schema.js', () => ({
@@ -57,6 +63,7 @@ vi.mock('drizzle-orm', () => ({
   count: vi.fn(() => 'count()'),
   sql: vi.fn((strings: TemplateStringsArray, ...values: unknown[]) => ({ sql: strings, values })),
   getTableColumns: vi.fn((table: Record<string, unknown>) => table),
+  inArray: vi.fn((col: unknown, vals: unknown[]) => ({ col, vals })),
 }));
 
 beforeEach(() => {
@@ -627,5 +634,46 @@ describe('POST /admin/api/passes/bulk-void', () => {
     });
 
     expect(res.statusCode).toBe(400);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// BULK-02: POST /admin/api/passes/bulk-push
+// ---------------------------------------------------------------------------
+
+describe('POST /admin/api/passes/bulk-push', () => {
+  it('BULK-02: pushes selected passes and returns counts', async () => {
+    vi.mocked(pushPassToDevices).mockResolvedValue(undefined);
+    const MOCK_PASS_2 = { ...MOCK_PASS_1, id: 'pass-uuid-2' };
+    const db = makeDbMock([[MOCK_PASS_1, MOCK_PASS_2]]);
+    const app = await buildApp('tenant_admin', 'tenant-uuid', db)();
+
+    const res = await app.inject({
+      method: 'POST',
+      url: '/admin/api/passes/bulk-push',
+      payload: { ids: ['pass-uuid-1', 'pass-uuid-2'] },
+    });
+
+    expect(res.statusCode).toBe(200);
+    const body = JSON.parse(res.body);
+    expect(body).toEqual({ succeeded: 2, failed: 0 });
+  });
+
+  it('BULK-02: counts voided passes as failed', async () => {
+    vi.mocked(pushPassToDevices).mockRejectedValueOnce(
+      new AppError('PASS_VOIDED', 'Pass is voided', 409),
+    );
+    const db = makeDbMock([[MOCK_PASS_VOIDED]]);
+    const app = await buildApp('tenant_admin', 'tenant-uuid', db)();
+
+    const res = await app.inject({
+      method: 'POST',
+      url: '/admin/api/passes/bulk-push',
+      payload: { ids: ['pass-uuid-voided'] },
+    });
+
+    expect(res.statusCode).toBe(200);
+    const body = JSON.parse(res.body);
+    expect(body).toEqual({ succeeded: 0, failed: 1 });
   });
 });

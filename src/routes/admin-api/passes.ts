@@ -1,7 +1,9 @@
 import type { FastifyInstance } from 'fastify';
-import { eq, and, ilike, or, asc, desc, count, sql, getTableColumns } from 'drizzle-orm';
+import { eq, and, ilike, or, asc, desc, count, sql, getTableColumns, inArray } from 'drizzle-orm';
 import { passes, themes } from '../../db/schema.js';
-import { voidPass, buildGoogleSaveUrl, updatePass } from '../../services/pass.service.js';
+import { voidPass, buildGoogleSaveUrl, updatePass, pushPassToDevices } from '../../services/pass.service.js';
+import { getTheme } from '../../services/theme.service.js';
+import type { ThemeConfig } from '../../lib/renderers/types.js';
 import type { CreatePassInput } from '../../services/pass.service.js';
 import { buildAppleDownloadUrl } from '../../lib/link-tokens.js';
 
@@ -182,6 +184,73 @@ export async function adminApiPassesRoutes(fastify: FastifyInstance): Promise<vo
     for (const id of ids) {
       try {
         await voidPass(fastify.db, id, tenantId, fastify.config);
+        succeeded++;
+      } catch {
+        failed++;
+      }
+    }
+
+    return reply.code(200).send({ succeeded, failed });
+  });
+
+  // POST /passes/bulk-push — push updates to devices for multiple passes
+  fastify.post('/passes/bulk-push', {
+    schema: {
+      body: {
+        type: 'object',
+        required: ['ids'],
+        properties: {
+          ids: { type: 'array', items: { type: 'string' }, minItems: 1, maxItems: 25 },
+        },
+        additionalProperties: false,
+      },
+      response: {
+        200: {
+          type: 'object',
+          properties: {
+            succeeded: { type: 'integer' },
+            failed: { type: 'integer' },
+          },
+          required: ['succeeded', 'failed'],
+        },
+      },
+    },
+  }, async (request, reply) => {
+    const tenantId = request.adminSession!.tenant_id!;
+    const { ids } = request.body as { ids: string[] };
+
+    // Load all passes in one query
+    const rows = await fastify.db
+      .select()
+      .from(passes)
+      .where(and(eq(passes.tenantId, tenantId), inArray(passes.id, ids)));
+
+    // Group by themeId and load each theme once
+    const themeIds = [...new Set(rows.map((r: { themeId: string }) => r.themeId))];
+    const themeConfigs = new Map<string, ThemeConfig>();
+    for (const tid of themeIds) {
+      const theme = await getTheme(fastify.db, tenantId, tid);
+      themeConfigs.set(tid, theme.config);
+    }
+
+    const passMap = new Map(rows.map((r: { id: string }) => [r.id, r]));
+
+    let succeeded = 0;
+    let failed = 0;
+
+    for (const id of ids) {
+      const pass = passMap.get(id);
+      if (!pass) {
+        failed++;
+        continue;
+      }
+      try {
+        const themeConfig = themeConfigs.get(pass.themeId);
+        if (!themeConfig) {
+          failed++;
+          continue;
+        }
+        await pushPassToDevices(fastify.db, pass, tenantId, fastify.config, themeConfig);
         succeeded++;
       } catch {
         failed++;
