@@ -150,6 +150,47 @@ export async function adminApiPassesRoutes(fastify: FastifyInstance): Promise<vo
     return reply.code(204).send();
   });
 
+  // POST /passes/bulk-void — void multiple passes
+  fastify.post('/passes/bulk-void', {
+    schema: {
+      body: {
+        type: 'object',
+        required: ['ids'],
+        properties: {
+          ids: { type: 'array', items: { type: 'string' }, minItems: 1, maxItems: 25 },
+        },
+        additionalProperties: false,
+      },
+      response: {
+        200: {
+          type: 'object',
+          properties: {
+            succeeded: { type: 'integer' },
+            failed: { type: 'integer' },
+          },
+          required: ['succeeded', 'failed'],
+        },
+      },
+    },
+  }, async (request, reply) => {
+    const tenantId = request.adminSession!.tenant_id!;
+    const { ids } = request.body as { ids: string[] };
+
+    let succeeded = 0;
+    let failed = 0;
+
+    for (const id of ids) {
+      try {
+        await voidPass(fastify.db, id, tenantId, fastify.config);
+        succeeded++;
+      } catch {
+        failed++;
+      }
+    }
+
+    return reply.code(200).send({ succeeded, failed });
+  });
+
   // PATCH /passes/:id — update student fields, push to Apple/Google
   fastify.patch('/passes/:id', {
     schema: {

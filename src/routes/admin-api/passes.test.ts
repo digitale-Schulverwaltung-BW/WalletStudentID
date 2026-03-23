@@ -574,3 +574,58 @@ describe('PATCH /admin/api/passes/:id', () => {
     expect(res.statusCode).toBe(403);
   });
 });
+
+// ---------------------------------------------------------------------------
+// BULK-01: POST /admin/api/passes/bulk-void
+// ---------------------------------------------------------------------------
+
+describe('POST /admin/api/passes/bulk-void', () => {
+  it('BULK-01: returns succeeded/failed counts', async () => {
+    vi.mocked(voidPass).mockResolvedValue(undefined as never);
+    const db = makeDbMock([]);
+    const app = await buildApp('tenant_admin', 'tenant-uuid', db)();
+
+    const res = await app.inject({
+      method: 'POST',
+      url: '/admin/api/passes/bulk-void',
+      payload: { ids: ['pass-1', 'pass-2'] },
+    });
+
+    expect(res.statusCode).toBe(200);
+    const body = JSON.parse(res.body);
+    expect(body).toEqual({ succeeded: 2, failed: 0 });
+    expect(vi.mocked(voidPass)).toHaveBeenCalledTimes(2);
+  });
+
+  it('BULK-01: counts failed passes without aborting', async () => {
+    const { NotFoundError } = await import('../../lib/errors.js');
+    vi.mocked(voidPass)
+      .mockResolvedValueOnce(undefined as never)
+      .mockRejectedValueOnce(new NotFoundError('PASS_NOT_FOUND', 'Pass not found'));
+    const db = makeDbMock([]);
+    const app = await buildApp('tenant_admin', 'tenant-uuid', db)();
+
+    const res = await app.inject({
+      method: 'POST',
+      url: '/admin/api/passes/bulk-void',
+      payload: { ids: ['pass-ok', 'pass-missing'] },
+    });
+
+    expect(res.statusCode).toBe(200);
+    const body = JSON.parse(res.body);
+    expect(body).toEqual({ succeeded: 1, failed: 1 });
+  });
+
+  it('BULK-01: rejects empty ids array', async () => {
+    const db = makeDbMock([]);
+    const app = await buildApp('tenant_admin', 'tenant-uuid', db)();
+
+    const res = await app.inject({
+      method: 'POST',
+      url: '/admin/api/passes/bulk-void',
+      payload: { ids: [] },
+    });
+
+    expect(res.statusCode).toBe(400);
+  });
+});
