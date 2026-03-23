@@ -41,6 +41,10 @@ This is required if you want Apple Wallet to pull updated passes when student da
 4. Note the **Key ID** (10-character string shown on the key detail page)
 5. Note your **Team ID** (10-character string in the top-right of the Developer Portal, or under **Membership**)
 
+> **Tip:** You can upload the `.p8` key, Key ID, and Team ID through the platform admin UI
+> (tenant detail → Credentials tab) as an alternative to the API. After uploading,
+> activate the credential using the "Activate" button.
+
 ### 5. WWDR Certificate
 
 The Apple Worldwide Developer Relations (WWDR) G4 intermediate certificate is **already bundled** in `src/assets/wwdr-g4.pem` and is valid until 2030. No action needed.
