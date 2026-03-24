@@ -751,7 +751,42 @@ export async function voidPass(
     })();
   }
 
-  void config; // suppress unused warning — config may be used in future extensions
+  // 5. Fire-and-forget: APNs push so Apple devices re-fetch (and get 401 for voided pass)
+  if (pass.appleStatus === 'success') {
+    const passIdCopy = pass.id;
+    const tenantIdCopy = pass.tenantId;
+    void (async () => {
+      try {
+        const [apnsCred] = await (db as Database)
+          .select()
+          .from(tenantCredentials)
+          .where(and(
+            eq(tenantCredentials.tenantId, tenantIdCopy),
+            eq(tenantCredentials.platform, 'apple-apns'),
+            eq(tenantCredentials.status, 'active'),
+          ))
+          .limit(1);
+
+        if (apnsCred) {
+          const decryptedBuf = decryptFromDb(apnsCred);
+          const p8KeyBase64 = decryptedBuf.toString('utf8');
+          const p8Key = Buffer.from(p8KeyBase64, 'base64');
+          const apnsMeta = apnsCred.metadata as { keyId: string; teamId: string };
+
+          await apnsService.sendPassUpdatesToAllDevices(
+            db as Database,
+            passIdCopy,
+            tenantIdCopy,
+            p8Key,
+            apnsMeta.keyId,
+            apnsMeta.teamId,
+          );
+        }
+      } catch (err) {
+        console.error('[pass.service] voidPass APNs push failed:', err);
+      }
+    })();
+  }
 }
 
 async function loadGoogleCredentials(
