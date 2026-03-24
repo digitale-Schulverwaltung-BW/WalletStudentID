@@ -206,8 +206,10 @@ export const passes = pgTable(
       .defaultNow(),
   },
   (table) => [
-    // Idempotency: one pass per external_id per tenant
-    uniqueIndex('idx_passes_tenant_external').on(table.tenantId, table.externalId),
+    // Idempotency: one non-voided pass per external_id per tenant
+    uniqueIndex('idx_passes_tenant_external')
+      .on(table.tenantId, table.externalId)
+      .where(sql`status != 'voided'`),
     // Active pass lookup by tenant (for status queries)
     index('idx_passes_tenant')
       .on(table.tenantId)
