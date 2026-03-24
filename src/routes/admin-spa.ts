@@ -47,6 +47,9 @@ async function adminSpa(fastify: FastifyInstance): Promise<void> {
     decorateReply: true,
   });
 
+  // Redirect root to admin login
+  fastify.get('/', (_req, reply) => reply.redirect('/admin/login'));
+
   // Explicit SPA routes — return index.html for all client-side routes.
   // GET /admin (no trailing slash) — direct navigation
   fastify.get('/admin', (_req, reply) => reply.sendFile('index.html'));
