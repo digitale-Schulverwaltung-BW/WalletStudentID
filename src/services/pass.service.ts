@@ -121,7 +121,7 @@ export async function createPass(
 
     // Build fresh Apple download URL
     const applePassUrl = existing.appleStatus === 'success'
-      ? buildAppleDownloadUrl(existing.id, config.BASE_URL, config.LINK_SIGNING_SECRET)
+      ? buildAppleDownloadUrl(existing.id, config.DOWNLOAD_URL, config.LINK_SIGNING_SECRET)
       : null;
 
     // Regenerate Google JWT save link from stored object ID
@@ -365,7 +365,7 @@ export async function createPass(
   // Step 8 — Build and return response (LIFE-01)
   // ------------------------------------------------------------------
   const applePassUrl = appleSuccess
-    ? buildAppleDownloadUrl(passUuid, config.BASE_URL, config.LINK_SIGNING_SECRET)
+    ? buildAppleDownloadUrl(passUuid, config.DOWNLOAD_URL, config.LINK_SIGNING_SECRET)
     : null;
   const googleSaveUrl = googleSuccess ? googleOutput!.saveUrl : null;
 
@@ -409,7 +409,7 @@ export async function getPass(
 
   // Generate fresh Apple download URL
   const applePassUrl = existing.appleStatus === 'success'
-    ? buildAppleDownloadUrl(existing.id, config.BASE_URL, config.LINK_SIGNING_SECRET)
+    ? buildAppleDownloadUrl(existing.id, config.DOWNLOAD_URL, config.LINK_SIGNING_SECRET)
     : null;
 
   // Regenerate Google JWT save link from stored object ID
@@ -648,7 +648,7 @@ export async function updatePass(
   const newExpiry = new Date(Date.now() + LINK_TTL_SECONDS * 1000);
 
   const applePassUrl = pass.appleStatus === 'success'
-    ? buildAppleDownloadUrl(pass.id, config.BASE_URL, config.LINK_SIGNING_SECRET)
+    ? buildAppleDownloadUrl(pass.id, config.DOWNLOAD_URL, config.LINK_SIGNING_SECRET)
     : null;
 
   let googleSaveUrl: string | null = null;

@@ -151,7 +151,8 @@ function buildApp(
           fastify.decorate('db', db as never);
           fastify.decorate('config', {
             DOWNLOAD_SECRET: 'test-secret-32-chars-xxxxxxxxxx',
-            BASE_URL: 'https://api.example.com',
+            DOWNLOAD_URL: 'https://api.example.com',
+            STATUS_URL: 'https://api.example.com',
           } as never);
         },
         { name: 'database' },

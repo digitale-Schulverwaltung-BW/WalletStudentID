@@ -252,7 +252,7 @@ async function bulkRoutes(fastify: FastifyInstance): Promise<void> {
 
       return reply.code(202).send({
         jobId,
-        statusUrl: `${fastify.config.BASE_URL}/v1/jobs/${jobId}`,
+        statusUrl: `${fastify.config.STATUS_URL}/v1/jobs/${jobId}`,
       });
     },
   );
@@ -308,7 +308,7 @@ async function bulkRoutes(fastify: FastifyInstance): Promise<void> {
 
       return reply.code(202).send({
         jobId,
-        statusUrl: `${fastify.config.BASE_URL}/v1/jobs/${jobId}`,
+        statusUrl: `${fastify.config.STATUS_URL}/v1/jobs/${jobId}`,
       });
     },
   );
@@ -364,7 +364,7 @@ async function bulkRoutes(fastify: FastifyInstance): Promise<void> {
 
       return reply.code(202).send({
         jobId,
-        statusUrl: `${fastify.config.BASE_URL}/v1/jobs/${jobId}`,
+        statusUrl: `${fastify.config.STATUS_URL}/v1/jobs/${jobId}`,
       });
     },
   );

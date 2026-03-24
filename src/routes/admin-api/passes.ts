@@ -335,7 +335,7 @@ export async function adminApiPassesRoutes(fastify: FastifyInstance): Promise<vo
     // Apple URL: HMAC-signed download link
     let appleUrl: string | null = null;
     if (pass.appleStatus === 'success') {
-      appleUrl = buildAppleDownloadUrl(pass.id, fastify.config.BASE_URL, fastify.config.LINK_SIGNING_SECRET);
+      appleUrl = buildAppleDownloadUrl(pass.id, fastify.config.DOWNLOAD_URL, fastify.config.LINK_SIGNING_SECRET);
     }
 
     // Google URL: re-signed JWT save link (objectId alone is not a valid URL)

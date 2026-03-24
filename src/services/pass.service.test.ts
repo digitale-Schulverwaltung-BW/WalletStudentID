@@ -181,7 +181,8 @@ function buildMockDb(passRow: object | null, additionalCredRows: object[] = []) 
 }
 
 const MOCK_CONFIG = {
-  BASE_URL: 'https://api.example.com',
+  DOWNLOAD_URL: 'https://api.example.com',
+  STATUS_URL: 'https://api.example.com',
   LINK_SIGNING_SECRET: 'secret',
   GOOGLE_WALLET_ISSUER_ID: '3388000000023079735',
   CREDENTIAL_ENCRYPTION_KEY: 'test-key',

@@ -95,7 +95,8 @@ async function buildBulkApp() {
         fastify.decorate('db', {} as never);
         fastify.decorate('sql', {} as never);
         fastify.decorate('config', {
-          BASE_URL: 'https://api.example.com',
+          DOWNLOAD_URL: 'https://api.example.com',
+          STATUS_URL: 'https://api.example.com',
           LINK_SIGNING_SECRET: 'secret',
           GOOGLE_WALLET_ISSUER_ID: '12345',
           CREDENTIAL_ENCRYPTION_KEY: 'key',

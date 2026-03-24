@@ -7,7 +7,8 @@ const schema = {
     'DATABASE_URL',
     'CREDENTIAL_ENCRYPTION_KEY',
     'PLATFORM_ADMIN_KEY',
-    'BASE_URL',
+    'DOWNLOAD_URL',
+    'STATUS_URL',
     'LINK_SIGNING_SECRET',
     'GOOGLE_WALLET_ISSUER_ID',
     'WALLET_BASE_URL',
@@ -26,7 +27,10 @@ const schema = {
       type: 'string',
       minLength: 1,
     },
-    BASE_URL: {
+    DOWNLOAD_URL: {
+      type: 'string',
+    },
+    STATUS_URL: {
       type: 'string',
     },
     LINK_SIGNING_SECRET: {
@@ -76,7 +80,8 @@ export interface AppConfig {
   DATABASE_URL: string;
   CREDENTIAL_ENCRYPTION_KEY: string;
   PLATFORM_ADMIN_KEY: string;
-  BASE_URL: string;
+  DOWNLOAD_URL: string;
+  STATUS_URL: string;
   LINK_SIGNING_SECRET: string;
   GOOGLE_WALLET_ISSUER_ID: string;
   WALLET_BASE_URL: string;
