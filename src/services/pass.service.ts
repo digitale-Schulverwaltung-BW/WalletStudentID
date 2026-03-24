@@ -1,4 +1,4 @@
-import { eq, and } from 'drizzle-orm';
+import { eq, and, ne } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
 import { passes, tenantCredentials } from '../db/schema.js';
@@ -102,7 +102,11 @@ export async function createPass(
   // ------------------------------------------------------------------
   const existingRows = await withTenant(db, tenantId, async (tx) => {
     return tx.select().from(passes)
-      .where(and(eq(passes.tenantId, tenantId), eq(passes.externalId, input.externalId)))
+      .where(and(
+        eq(passes.tenantId, tenantId),
+        eq(passes.externalId, input.externalId),
+        ne(passes.status, 'voided'),
+      ))
       .limit(1);
   });
 
