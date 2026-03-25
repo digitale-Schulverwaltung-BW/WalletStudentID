@@ -226,14 +226,14 @@ export async function adminApiPassesRoutes(fastify: FastifyInstance): Promise<vo
       .where(and(eq(passes.tenantId, tenantId), inArray(passes.id, ids)));
 
     // Group by themeId and load each theme once
-    const themeIds = [...new Set(rows.map((r: { themeId: string }) => r.themeId))];
+    const themeIds = [...new Set(rows.map((r) => r.themeId))];
     const themeConfigs = new Map<string, ThemeConfig>();
     for (const tid of themeIds) {
       const theme = await getTheme(fastify.db, tenantId, tid);
       themeConfigs.set(tid, theme.config);
     }
 
-    const passMap = new Map(rows.map((r: { id: string }) => [r.id, r]));
+    const passMap = new Map(rows.map((r) => [r.id, r]));
 
     let succeeded = 0;
     let failed = 0;

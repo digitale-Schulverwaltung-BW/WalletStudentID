@@ -1,6 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import { tenantAuth } from '../../plugins/tenant-auth.js';
-import { createPass, getPass, updatePass, voidPass } from '../../services/pass.service.js';
+import { createPass, getPass, getPassByExternalId, updatePass, voidPass } from '../../services/pass.service.js';
 import type { CreatePassInput } from '../../services/pass.service.js';
 
 // ---------------------------------------------------------------------------
@@ -62,6 +62,31 @@ const getPassSchema = {
   },
   response: {
     200: { $ref: 'PassResponse#' },
+    401: { $ref: 'ErrorResponse#' },
+    404: { $ref: 'ErrorResponse#' },
+  },
+} as const;
+
+const getPassByExternalIdSchema = {
+  params: {
+    type: 'object',
+    required: ['externalId'],
+    properties: {
+      externalId: { type: 'string', minLength: 1, maxLength: 255 },
+    },
+  },
+  response: {
+    200: {
+      type: 'object',
+      properties: {
+        id:            { type: 'string', format: 'uuid' },
+        status:        { type: 'string' },
+        external_id:   { type: 'string' },
+        apple_status:  { type: 'string' },
+        google_status: { type: 'string' },
+        created_at:    { type: 'string', format: 'date-time' },
+      },
+    },
     401: { $ref: 'ErrorResponse#' },
     404: { $ref: 'ErrorResponse#' },
   },
@@ -185,6 +210,22 @@ async function passRoutes(fastify: FastifyInstance): Promise<void> {
       const tenantId = request.tenantId!;
 
       const result = await getPass(fastify.db, id, tenantId, fastify.config);
+
+      return reply.code(200).send(result);
+    },
+  );
+
+  // -------------------------------------------------------------------------
+  // GET /v1/passes/by-external-id/:externalId — look up pass by external_id
+  // -------------------------------------------------------------------------
+  fastify.get(
+    '/v1/passes/by-external-id/:externalId',
+    { schema: { ...getPassByExternalIdSchema, tags: ['Passes'], security: [{ tenantApiKey: [] }] } },
+    async (request, reply) => {
+      const { externalId } = request.params as { externalId: string };
+      const tenantId = request.tenantId!;
+
+      const result = await getPassByExternalId(fastify.db, externalId, tenantId);
 
       return reply.code(200).send(result);
     },

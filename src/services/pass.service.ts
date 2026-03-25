@@ -463,6 +463,47 @@ export async function getPass(
 }
 
 // ---------------------------------------------------------------------------
+// getPassByExternalId — look up pass by caller-provided external_id
+// ---------------------------------------------------------------------------
+
+export async function getPassByExternalId(
+  db: FastifyInstance['db'],
+  externalId: string,
+  tenantId: string,
+) {
+  const rows = await withTenant(db, tenantId, async (tx) => {
+    return tx.select({
+      id:           passes.id,
+      status:       passes.status,
+      externalId:   passes.externalId,
+      appleStatus:  passes.appleStatus,
+      googleStatus: passes.googleStatus,
+      createdAt:    passes.createdAt,
+    }).from(passes)
+      .where(and(
+        eq(passes.tenantId, tenantId),
+        eq(passes.externalId, externalId),
+        ne(passes.status, 'voided'),
+      ))
+      .limit(1);
+  });
+
+  if (rows.length === 0) {
+    throw new NotFoundError('PASS_NOT_FOUND', 'No active pass found for this external_id');
+  }
+
+  const row = rows[0];
+  return {
+    id:            row.id,
+    status:        row.status,
+    external_id:   row.externalId,
+    apple_status:  row.appleStatus,
+    google_status: row.googleStatus,
+    created_at:    row.createdAt?.toISOString() ?? null,
+  };
+}
+
+// ---------------------------------------------------------------------------
 // Internal helper: load Google credentials for JWT re-signing
 // ---------------------------------------------------------------------------
 

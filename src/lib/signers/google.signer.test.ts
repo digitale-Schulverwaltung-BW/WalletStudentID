@@ -31,6 +31,7 @@ const STUDENT = {
   first_name: 'Jane',
   last_name: 'Doe',
   student_shortcode: 'jdoe',
+  short_id: 'JD001',
   birthdate: '2000-01-01',
   valid_from: '2024-01-01T00:00:00Z',
   valid_until: '2025-06-30T00:00:00Z',

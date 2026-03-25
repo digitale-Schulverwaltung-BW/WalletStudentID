@@ -321,7 +321,7 @@ describe('PATCH /admin/api/tenants/:tenantId/credentials/:credentialId', () => {
       id: CREDENTIAL_ID,
       platform: 'apple' as const,
       status: 'previous' as const,
-      metadata: {},
+      metadata: { keyId: 'KEY1', teamId: 'TEAM1' },
       createdAt: new Date('2026-01-01'),
       updatedAt: new Date('2026-01-02'),
     });
