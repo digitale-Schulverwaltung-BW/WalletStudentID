@@ -89,6 +89,7 @@ All routes require `Authorization: Bearer <tenant-api-key>`.
 |--------|------|-------------|
 | POST | `/v1/passes` | Create pass (returns Apple + Google URLs) |
 | GET | `/v1/passes/:id` | Get pass with refreshed download links |
+| GET | `/v1/passes/by-external-id/:externalId` | Look up pass by external_id |
 | PATCH | `/v1/passes/:id` | Update student data, push to both platforms |
 | DELETE | `/v1/passes/:id` | Void pass |
 
