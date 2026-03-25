@@ -44,6 +44,9 @@ export interface AppleSignerInput {
   // Theme rendering (Apple preview from Phase 2 renderer)
   themeConfig: ThemeConfig;
 
+  // Pass lifecycle — marks pass as voided (greyed out in Apple Wallet)
+  voided?: boolean;
+
   // Image URL overrides (theme defaults as fallback — caller resolves which to use)
   images: {
     logo_url:          string;
@@ -290,6 +293,7 @@ export async function generateApplePkpass(input: AppleSignerInput): Promise<Buff
         labelColor:          hexToRgb(colors.label),
         ...(input.themeConfig.apple_logo_text ? { logoText: buildStudentData(input.student)[input.themeConfig.apple_logo_text.field] } : {}),
         ...safeOverrides,
+        ...(input.voided ? { voided: true } : {}),
       },
     );
 
