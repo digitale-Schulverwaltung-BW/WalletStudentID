@@ -542,10 +542,19 @@ export async function pushPassToDevices(
       await jwtClient.authorize();
       const accessToken = jwtClient.credentials.access_token!;
       const textModulesData = buildTextModulesForPatch(studentData as CreatePassInput['student'], themeConfig);
+      const verificationId = config.VERIFICATION_ID_FIELD === 'student_shortcode'
+        ? studentData.student_shortcode
+        : (pass as unknown as { externalId: string }).externalId;
       await walletPatch(
         `/genericObject/${encodeURIComponent(pass.googleObjectId)}`,
         accessToken,
-        { textModulesData: textModulesData.length > 0 ? textModulesData : undefined },
+        {
+          textModulesData: textModulesData.length > 0 ? textModulesData : undefined,
+          barcode: {
+            type: 'QR_CODE',
+            value: `${studentData.verification_url}/${verificationId}`,
+          },
+        },
       );
       pushed = true;
     }
