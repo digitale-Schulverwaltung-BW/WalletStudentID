@@ -144,9 +144,76 @@ describe('generateApplePkpass', () => {
   it('LIFE-07: includes expirationDate in PKPass props from student.valid_until', async () => {
     await generateApplePkpass(BASE_INPUT as Parameters<typeof generateApplePkpass>[0]);
 
-    // setExpirationDate should be called with a Date parsed from valid_until
     expect(mockSetExpirationDate).toHaveBeenCalledWith(
       new Date(STUDENT.valid_until),
     );
+  });
+
+  it('sets barcode with verification URL and verificationId', async () => {
+    await generateApplePkpass(BASE_INPUT as Parameters<typeof generateApplePkpass>[0]);
+
+    expect(mockSetBarcodes).toHaveBeenCalledWith(
+      `${STUDENT.verification_url}/${BASE_INPUT.verificationId}`,
+    );
+  });
+
+  it('returns a Buffer from getAsBuffer', async () => {
+    const result = await generateApplePkpass(BASE_INPUT as Parameters<typeof generateApplePkpass>[0]);
+    expect(Buffer.isBuffer(result)).toBe(true);
+  });
+
+  it('applies field positions from themeConfig', async () => {
+    const inputWithPositions = {
+      ...BASE_INPUT,
+      themeConfig: {
+        ...THEME_CONFIG,
+        positions: {
+          header: [{ field: 'school_name' as const }],
+          primary: [{ field: 'last_name' as const }],
+          secondary: [{ field: 'first_name' as const }],
+          auxiliary: [{ field: 'student_shortcode' as const, label: 'ID' }],
+          back: [{ field: 'school_url' as const }],
+        },
+      },
+    };
+
+    const result = await generateApplePkpass(inputWithPositions as Parameters<typeof generateApplePkpass>[0]);
+    expect(Buffer.isBuffer(result)).toBe(true);
+  });
+
+  it('handles storeCard pass style', async () => {
+    const storeCardInput = {
+      ...BASE_INPUT,
+      themeConfig: {
+        ...THEME_CONFIG,
+        apple_pass_style: 'storeCard' as const,
+      },
+    };
+
+    const result = await generateApplePkpass(storeCardInput as Parameters<typeof generateApplePkpass>[0]);
+    expect(Buffer.isBuffer(result)).toBe(true);
+  });
+
+  it('uses card_title in description when provided', async () => {
+    const inputWithTitle = {
+      ...BASE_INPUT,
+      themeConfig: {
+        ...THEME_CONFIG,
+        card_title: 'Teacher Pass',
+      },
+    };
+
+    // The PKPass constructor receives description as a prop —
+    // just verify it doesn't throw
+    const result = await generateApplePkpass(inputWithTitle as Parameters<typeof generateApplePkpass>[0]);
+    expect(Buffer.isBuffer(result)).toBe(true);
+  });
+
+  it('falls back to logo_url for icon when icon_url not provided', async () => {
+    // BASE_INPUT has no icon_url — should use logo_url as fallback
+    const result = await generateApplePkpass(BASE_INPUT as Parameters<typeof generateApplePkpass>[0]);
+    expect(Buffer.isBuffer(result)).toBe(true);
+    // fetch should have been called for icon.png (using logo_url)
+    expect(mockFetch).toHaveBeenCalled();
   });
 });

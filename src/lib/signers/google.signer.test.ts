@@ -88,6 +88,17 @@ describe('walletPatch', () => {
       }),
     );
   });
+
+  it('throws when PATCH response is not ok', async () => {
+    mockFetch.mockResolvedValue({
+      ok: false,
+      status: 500,
+      text: vi.fn().mockResolvedValue('Internal Server Error'),
+    });
+
+    await expect(walletPatch('/genericObject/test-id', 'token', {}))
+      .rejects.toThrow('Wallet API PATCH');
+  });
 });
 
 // ---------------------------------------------------------------------------
@@ -99,15 +110,18 @@ describe('createGooglePass', () => {
     vi.clearAllMocks();
   });
 
-  it('LIFE-07: includes validTimeInterval.end.date in genericObject payload', async () => {
-    // Mock: GET class → 200 (exists), POST object → 200
+  function mockClassExistsObjectCreated() {
     mockFetch
-      .mockResolvedValueOnce({ ok: true, status: 200, text: vi.fn().mockResolvedValue('') }) // GET class
-      .mockResolvedValueOnce({ ok: true, status: 200, text: vi.fn().mockResolvedValue('') }); // POST object
+      .mockResolvedValueOnce({ ok: true, status: 200, text: vi.fn().mockResolvedValue('') })  // GET class → 200
+      .mockResolvedValueOnce({ ok: true, status: 200, text: vi.fn().mockResolvedValue('') })  // PATCH class callback
+      .mockResolvedValueOnce({ ok: true, status: 200, text: vi.fn().mockResolvedValue('') }); // POST object → 200
+  }
 
-    await createGooglePass(SIGNER_INPUT);
+  it('LIFE-07: includes validTimeInterval.end.date in genericObject payload', async () => {
+    mockClassExistsObjectCreated();
 
-    // Find the POST /genericObject call
+    await createGooglePass({ ...SIGNER_INPUT, callbackUrl: 'https://example.com/callback' });
+
     const postCall = mockFetch.mock.calls.find(
       (args: unknown[]) => {
         const url = args[0] as string;
@@ -120,5 +134,130 @@ describe('createGooglePass', () => {
     expect(body.validTimeInterval).toMatchObject({
       end: { date: STUDENT.valid_until },
     });
+  });
+
+  it('returns objectId and saveUrl', async () => {
+    mockClassExistsObjectCreated();
+
+    const result = await createGooglePass({ ...SIGNER_INPUT, callbackUrl: 'https://example.com/callback' });
+
+    expect(result.objectId).toContain(SIGNER_INPUT.issuerId);
+    expect(result.saveUrl).toContain('https://pay.google.com/gp/v/save/');
+  });
+
+  it('creates class when GET returns 404', async () => {
+    mockFetch
+      .mockResolvedValueOnce({ ok: false, status: 404, text: vi.fn().mockResolvedValue('') }) // GET class → 404
+      .mockResolvedValueOnce({ ok: true, status: 200, text: vi.fn().mockResolvedValue('') })  // POST class → 200
+      .mockResolvedValueOnce({ ok: true, status: 200, text: vi.fn().mockResolvedValue('') }); // POST object → 200
+
+    const result = await createGooglePass(SIGNER_INPUT);
+    expect(result.objectId).toBeDefined();
+
+    // Verify POST /genericClass was called
+    const classPostCall = mockFetch.mock.calls.find(
+      (args: unknown[]) => {
+        const url = args[0] as string;
+        const opts = args[1] as Record<string, unknown>;
+        return url?.includes('/genericClass') && opts?.method === 'POST';
+      },
+    );
+    expect(classPostCall).toBeDefined();
+  });
+
+  it('handles 409 conflict on object insert (already exists)', async () => {
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    mockFetch
+      .mockResolvedValueOnce({ ok: true, status: 200, text: vi.fn().mockResolvedValue('') })  // GET class → 200
+      .mockResolvedValueOnce({ ok: false, status: 409, text: vi.fn().mockResolvedValue('') }); // POST object → 409
+
+    const result = await createGooglePass(SIGNER_INPUT);
+    expect(result.objectId).toBeDefined();
+    expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining('already exists (409)'));
+    warnSpy.mockRestore();
+  });
+
+  it('includes logo when images.icon is set', async () => {
+    mockClassExistsObjectCreated();
+
+    const inputWithImages = {
+      ...SIGNER_INPUT,
+      callbackUrl: 'https://example.com/callback',
+      themeConfig: {
+        ...THEME_CONFIG,
+        images: { icon: 'https://cdn.example.com/icon.png' },
+      },
+    };
+
+    await createGooglePass(inputWithImages);
+
+    const postCall = mockFetch.mock.calls.find(
+      (args: unknown[]) => {
+        const url = args[0] as string;
+        return url?.includes('/genericObject') && !url.includes('genericClass');
+      },
+    );
+    const body = JSON.parse((postCall![1] as Record<string, unknown>).body as string) as Record<string, unknown>;
+    expect(body.logo).toMatchObject({
+      sourceUri: { uri: 'https://cdn.example.com/icon.png' },
+    });
+  });
+
+  it('includes heroImage when images.hero is set', async () => {
+    mockClassExistsObjectCreated();
+
+    const inputWithHero = {
+      ...SIGNER_INPUT,
+      callbackUrl: 'https://example.com/callback',
+      themeConfig: {
+        ...THEME_CONFIG,
+        images: { hero: 'https://cdn.example.com/hero.png' },
+      },
+    };
+
+    await createGooglePass(inputWithHero);
+
+    const postCall = mockFetch.mock.calls.find(
+      (args: unknown[]) => {
+        const url = args[0] as string;
+        return url?.includes('/genericObject') && !url.includes('genericClass');
+      },
+    );
+    const body = JSON.parse((postCall![1] as Record<string, unknown>).body as string) as Record<string, unknown>;
+    expect(body.heroImage).toMatchObject({
+      sourceUri: { uri: 'https://cdn.example.com/hero.png' },
+    });
+  });
+
+  it('uses card_title from themeConfig when provided', async () => {
+    mockClassExistsObjectCreated();
+
+    const inputWithTitle = {
+      ...SIGNER_INPUT,
+      callbackUrl: 'https://example.com/callback',
+      themeConfig: { ...THEME_CONFIG, card_title: 'Teacher Pass' },
+    };
+
+    await createGooglePass(inputWithTitle);
+
+    const postCall = mockFetch.mock.calls.find(
+      (args: unknown[]) => {
+        const url = args[0] as string;
+        return url?.includes('/genericObject') && !url.includes('genericClass');
+      },
+    );
+    const body = JSON.parse((postCall![1] as Record<string, unknown>).body as string) as Record<string, unknown>;
+    expect(body.cardTitle).toMatchObject({
+      defaultValue: { value: 'Teacher Pass' },
+    });
+  });
+
+  it('throws GOOGLE_WALLET_FAILED when object insert fails with non-409 error', async () => {
+    mockFetch
+      .mockResolvedValueOnce({ ok: true, status: 200, text: vi.fn().mockResolvedValue('') })  // GET class
+      .mockResolvedValueOnce({ ok: false, status: 500, text: vi.fn().mockResolvedValue('Server Error') }); // POST object → 500
+
+    await expect(createGooglePass(SIGNER_INPUT))
+      .rejects.toMatchObject({ code: 'GOOGLE_WALLET_FAILED' });
   });
 });
