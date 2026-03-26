@@ -10,6 +10,7 @@ import { errorHandlerPlugin } from '../../plugins/error-handler.js';
 vi.mock('../../services/pass.service.js', () => ({
   createPass: vi.fn(),
   getPass: vi.fn(),
+  getPassByExternalId: vi.fn(),
   updatePass: vi.fn(),
   voidPass: vi.fn(),
 }));
@@ -23,7 +24,7 @@ vi.mock('../../plugins/tenant-auth.js', () => ({
   }, { name: 'tenant-auth' }),
 }));
 
-import { updatePass, voidPass } from '../../services/pass.service.js';
+import { createPass, getPass, getPassByExternalId, updatePass, voidPass } from '../../services/pass.service.js';
 import { passRoutesPlugin } from './passes.js';
 import { responseSchemasPlugin } from '../../schemas/index.js';
 
@@ -223,6 +224,145 @@ describe('DELETE /v1/passes/:id', () => {
     const res = await app.inject({
       method: 'DELETE',
       url: `/v1/passes/${PASS_ID}`,
+    });
+
+    expect(res.statusCode).toBe(404);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// POST /v1/passes
+// ---------------------------------------------------------------------------
+
+describe('POST /v1/passes', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    (createPass as ReturnType<typeof vi.fn>).mockResolvedValue(MOCK_PASS_RESPONSE);
+  });
+
+  it('returns 200 with pass response', async () => {
+    const app = await buildPassApp();
+    const res = await app.inject({
+      method: 'POST',
+      url: '/v1/passes',
+      payload: {
+        theme_id: PASS_ID,
+        external_id: 'ext-123',
+        student: STUDENT_BODY,
+      },
+    });
+
+    expect(res.statusCode).toBe(200);
+    const body = JSON.parse(res.body);
+    expect(body.id).toBe(PASS_ID);
+    expect(body.apple_pass_url).toBeTruthy();
+  });
+
+  it('returns 400 when required fields are missing', async () => {
+    const app = await buildPassApp();
+    const res = await app.inject({
+      method: 'POST',
+      url: '/v1/passes',
+      payload: { student: STUDENT_BODY }, // missing theme_id, external_id
+    });
+
+    expect(res.statusCode).toBe(400);
+  });
+
+  it('calls createPass with mapped input', async () => {
+    const app = await buildPassApp();
+    await app.inject({
+      method: 'POST',
+      url: '/v1/passes',
+      payload: {
+        theme_id: PASS_ID,
+        external_id: 'ext-123',
+        student: STUDENT_BODY,
+      },
+    });
+
+    expect(createPass).toHaveBeenCalledWith(
+      expect.anything(), // db
+      expect.anything(), // config
+      expect.objectContaining({ themeId: PASS_ID, externalId: 'ext-123' }),
+      TENANT_ID,
+    );
+  });
+});
+
+// ---------------------------------------------------------------------------
+// GET /v1/passes/:id
+// ---------------------------------------------------------------------------
+
+describe('GET /v1/passes/:id', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    (getPass as ReturnType<typeof vi.fn>).mockResolvedValue(MOCK_PASS_RESPONSE);
+  });
+
+  it('returns 200 with pass data', async () => {
+    const app = await buildPassApp();
+    const res = await app.inject({
+      method: 'GET',
+      url: `/v1/passes/${PASS_ID}`,
+    });
+
+    expect(res.statusCode).toBe(200);
+    expect(JSON.parse(res.body).id).toBe(PASS_ID);
+  });
+
+  it('returns 404 when pass not found', async () => {
+    const { AppError } = await import('../../lib/errors.js');
+    (getPass as ReturnType<typeof vi.fn>).mockRejectedValue(
+      new AppError('PASS_NOT_FOUND', 'Pass not found', 404),
+    );
+    const app = await buildPassApp();
+    const res = await app.inject({
+      method: 'GET',
+      url: `/v1/passes/${PASS_ID}`,
+    });
+
+    expect(res.statusCode).toBe(404);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// GET /v1/passes/by-external-id/:externalId
+// ---------------------------------------------------------------------------
+
+describe('GET /v1/passes/by-external-id/:externalId', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    (getPassByExternalId as ReturnType<typeof vi.fn>).mockResolvedValue({
+      id: PASS_ID,
+      status: 'active',
+      external_id: 'ext-123',
+      apple_status: 'success',
+      google_status: 'success',
+      created_at: new Date().toISOString(),
+    });
+  });
+
+  it('returns 200 with pass lookup result', async () => {
+    const app = await buildPassApp();
+    const res = await app.inject({
+      method: 'GET',
+      url: '/v1/passes/by-external-id/ext-123',
+    });
+
+    expect(res.statusCode).toBe(200);
+    expect(JSON.parse(res.body).external_id).toBe('ext-123');
+  });
+
+  it('returns 404 when not found', async () => {
+    const { AppError } = await import('../../lib/errors.js');
+    (getPassByExternalId as ReturnType<typeof vi.fn>).mockRejectedValue(
+      new AppError('PASS_NOT_FOUND', 'Pass not found', 404),
+    );
+    const app = await buildPassApp();
+    const res = await app.inject({
+      method: 'GET',
+      url: '/v1/passes/by-external-id/missing',
     });
 
     expect(res.statusCode).toBe(404);
