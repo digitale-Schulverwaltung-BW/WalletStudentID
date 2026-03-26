@@ -74,7 +74,7 @@ import { apnsService } from '../services/apns.service.js';
 import { withTenant } from '../plugins/database.js';
 
 // Import under test (after mocks)
-import { updatePass, voidPass } from './pass.service.js';
+import { updatePass, voidPass, pushPassToDevices } from './pass.service.js';
 
 // ---------------------------------------------------------------------------
 // Shared fixtures
@@ -188,6 +188,15 @@ const MOCK_CONFIG = {
   GOOGLE_WALLET_ISSUER_ID: '3388000000023079735',
   CREDENTIAL_ENCRYPTION_KEY: 'test-key',
 } as never;
+
+const THEME_CONFIG = {
+  positions: {
+    secondary: [{ field: 'first_name' as const }],
+    auxiliary: [{ field: 'last_name' as const }],
+    back: [] as { field: string }[],
+  },
+  colors: { background: '#ffffff', foreground: '#000000', label: '#aaaaaa' },
+};
 
 // ---------------------------------------------------------------------------
 // updatePass tests
@@ -492,3 +501,100 @@ describe('voidPass', () => {
     );
   });
 });
+
+// ---------------------------------------------------------------------------
+// pushPassToDevices tests
+// ---------------------------------------------------------------------------
+
+describe('pushPassToDevices', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('throws PASS_VOIDED for voided passes', async () => {
+    const db = {} as never;
+    await expect(pushPassToDevices(db, VOIDED_PASS as never, TENANT_ID, MOCK_CONFIG, THEME_CONFIG as never))
+      .rejects.toMatchObject({ code: 'PASS_VOIDED', statusCode: 409 });
+  });
+
+  it('calls walletPatch for google-success passes', async () => {
+    const withTenantMock = withTenant as ReturnType<typeof vi.fn>;
+    withTenantMock.mockImplementation(async (_db: unknown, _tenantId: unknown, fn: (tx: unknown) => Promise<unknown>) => {
+      // loadGoogleCredentials
+      const tx = {
+        select: vi.fn().mockReturnValue({
+          from: vi.fn().mockReturnValue({
+            where: vi.fn().mockReturnValue({
+              limit: vi.fn().mockResolvedValue([GOOGLE_CRED]),
+            }),
+          }),
+        }),
+        update: vi.fn().mockReturnValue({
+          set: vi.fn().mockReturnValue({
+            where: vi.fn().mockResolvedValue([]),
+          }),
+        }),
+      };
+      return fn(tx);
+    });
+
+    const noApplePass = { ...ACTIVE_PASS, appleStatus: 'failed' } as never;
+    const db = {
+      select: vi.fn().mockReturnValue({
+        from: vi.fn().mockReturnValue({
+          where: vi.fn().mockReturnValue({
+            limit: vi.fn().mockResolvedValue([]),
+          }),
+        }),
+      }),
+    } as never;
+
+    await pushPassToDevices(db, noApplePass, TENANT_ID, MOCK_CONFIG, THEME_CONFIG as never);
+
+    expect(walletPatch).toHaveBeenCalledWith(
+      expect.stringContaining('/genericObject/'),
+      expect.any(String),
+      expect.objectContaining({ textModulesData: expect.any(Array) }),
+    );
+  });
+
+  it('calls APNs for apple-success passes', async () => {
+    const withTenantMock = withTenant as ReturnType<typeof vi.fn>;
+    withTenantMock.mockImplementation(async (_db: unknown, _tenantId: unknown, fn: (tx: unknown) => Promise<unknown>) => {
+      const tx = {
+        update: vi.fn().mockReturnValue({
+          set: vi.fn().mockReturnValue({
+            where: vi.fn().mockResolvedValue([]),
+          }),
+        }),
+      };
+      return fn(tx);
+    });
+
+    const noGooglePass = { ...ACTIVE_PASS, googleStatus: 'failed', googleObjectId: null } as never;
+    const db = {
+      select: vi.fn().mockReturnValue({
+        from: vi.fn().mockReturnValue({
+          where: vi.fn().mockReturnValue({
+            limit: vi.fn().mockResolvedValue([APPLE_APNS_CRED]),
+          }),
+        }),
+      }),
+    } as never;
+
+    await pushPassToDevices(db, noGooglePass, TENANT_ID, MOCK_CONFIG, THEME_CONFIG as never);
+
+    expect(apnsService.sendPassUpdatesToAllDevices).toHaveBeenCalled();
+  });
+
+  it('skips push when neither platform has success', async () => {
+    const failedPass = { ...ACTIVE_PASS, appleStatus: 'failed', googleStatus: 'failed', googleObjectId: null } as never;
+    const db = {} as never;
+
+    await pushPassToDevices(db, failedPass, TENANT_ID, MOCK_CONFIG, THEME_CONFIG as never);
+
+    expect(walletPatch).not.toHaveBeenCalled();
+    expect(apnsService.sendPassUpdatesToAllDevices).not.toHaveBeenCalled();
+  });
+});
+
