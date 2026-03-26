@@ -265,7 +265,7 @@ describe('GET /apple-wallet/v1/passes/:passTypeId/:serialNumber — ACALL-04', (
     expect(new Date(lastModified).getTime()).toBe(UPDATED_AT.getTime());
   });
 
-  it('LIFE-05: returns 401 when pass status is voided', async () => {
+  it('LIFE-05: returns 200 with voided pkpass when pass status is voided', async () => {
     const voidedPassRow = {
       ...validPassRow,
       status: 'voided',
@@ -280,6 +280,7 @@ describe('GET /apple-wallet/v1/passes/:passTypeId/:serialNumber — ACALL-04', (
       url: BASE_URL,
       headers: { authorization: `ApplePass ${AUTH_TOKEN}` },
     });
-    expect(res.statusCode).toBe(401);
+    expect(res.statusCode).toBe(200);
+    expect(res.headers['content-type']).toContain('application/vnd.apple.pkpass');
   });
 });
