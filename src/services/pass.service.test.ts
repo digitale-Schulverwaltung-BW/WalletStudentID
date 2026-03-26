@@ -6,7 +6,24 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 vi.mock('../lib/signers/google.signer.js', () => ({
   walletPatch: vi.fn().mockResolvedValue(200),
-  createGooglePass: vi.fn(),
+  createGooglePass: vi.fn().mockResolvedValue({ objectId: 'google-obj-id', saveUrl: 'https://pay.google.com/save/fake' }),
+}));
+
+vi.mock('../lib/signers/apple.signer.js', () => ({
+  generateApplePkpass: vi.fn().mockResolvedValue(Buffer.from('fake-pkpass')),
+}));
+
+vi.mock('../lib/wwdr.js', () => ({
+  loadWwdrPem: vi.fn().mockReturnValue('fake-pem'),
+}));
+
+vi.mock('../config.js', () => ({
+  appleWebServiceURL: vi.fn().mockReturnValue('https://example.com/apple-wallet/'),
+  googleCallbackURL: vi.fn().mockReturnValue('https://example.com/google-wallet/v1/callbacks'),
+}));
+
+vi.mock('../lib/date-utils.js', () => ({
+  formatDateMmYyyy: vi.fn().mockReturnValue('01/2024'),
 }));
 
 vi.mock('../services/apns.service.js', () => ({
@@ -19,15 +36,11 @@ vi.mock('../plugins/database.js', () => ({
   withTenant: vi.fn(),
 }));
 
+const { decryptFromDbMock } = vi.hoisted(() => ({
+  decryptFromDbMock: vi.fn(),
+}));
 vi.mock('../lib/encryption.js', () => ({
-  decryptFromDb: vi.fn().mockReturnValue(
-    Buffer.from(
-      JSON.stringify({
-        client_email: 'svc@project.iam.gserviceaccount.com',
-        private_key: '-----BEGIN RSA PRIVATE KEY-----\nfake\n-----END RSA PRIVATE KEY-----',
-      }),
-    ),
-  ),
+  decryptFromDb: decryptFromDbMock,
 }));
 
 vi.mock('../db/schema.js', () => ({
@@ -74,7 +87,7 @@ import { apnsService } from '../services/apns.service.js';
 import { withTenant } from '../plugins/database.js';
 
 // Import under test (after mocks)
-import { updatePass, voidPass, pushPassToDevices } from './pass.service.js';
+import { createPass, getPass, updatePass, voidPass, pushPassToDevices } from './pass.service.js';
 
 // ---------------------------------------------------------------------------
 // Shared fixtures
@@ -187,7 +200,22 @@ const MOCK_CONFIG = {
   LINK_SIGNING_SECRET: 'secret',
   GOOGLE_WALLET_ISSUER_ID: '3388000000023079735',
   CREDENTIAL_ENCRYPTION_KEY: 'test-key',
+  VERIFICATION_ID_FIELD: 'external_id',
+  WALLET_BASE_URL: 'https://example.com/',
 } as never;
+
+const APPLE_CRED = {
+  id: 'cred-apple',
+  platform: 'apple',
+  status: 'active',
+  metadata: { passTypeId: 'pass.com.example', teamId: 'TEAMID0001' },
+};
+
+const CREATE_INPUT = {
+  themeId: 'theme-uuid',
+  externalId: 'ext-123',
+  student: { ...STUDENT_DATA },
+};
 
 const THEME_CONFIG = {
   positions: {
@@ -205,6 +233,12 @@ const THEME_CONFIG = {
 describe('updatePass', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    decryptFromDbMock.mockReturnValue(
+      Buffer.from(JSON.stringify({
+        client_email: 'svc@project.iam.gserviceaccount.com',
+        private_key: '-----BEGIN RSA PRIVATE KEY-----\nfake\n-----END RSA PRIVATE KEY-----',
+      })),
+    );
   });
 
   it('LIFE-02: returns fresh links with updated student data', async () => {
@@ -595,6 +629,298 @@ describe('pushPassToDevices', () => {
 
     expect(walletPatch).not.toHaveBeenCalled();
     expect(apnsService.sendPassUpdatesToAllDevices).not.toHaveBeenCalled();
+  });
+});
+
+// ---------------------------------------------------------------------------
+// createPass tests
+// ---------------------------------------------------------------------------
+
+describe('createPass', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    // Apple p12 decrypt (called first)
+    decryptFromDbMock
+      .mockReturnValueOnce(Buffer.from(JSON.stringify({ p12: 'base64p12', passphrase: 'pass' })))
+      // Google service account decrypt (called second)
+      .mockReturnValueOnce(Buffer.from(JSON.stringify({
+        client_email: 'svc@project.iam.gserviceaccount.com',
+        private_key: '-----BEGIN RSA PRIVATE KEY-----\nfake\n-----END RSA PRIVATE KEY-----',
+      })));
+  });
+
+  it('IDEMPOTENT: returns existing pass with fresh links when externalId already exists', async () => {
+    const withTenantMock = withTenant as ReturnType<typeof vi.fn>;
+    let callCount = 0;
+    withTenantMock.mockImplementation(async (_db: unknown, _tenantId: unknown, fn: (tx: unknown) => Promise<unknown>) => {
+      callCount++;
+      if (callCount === 1) {
+        // Idempotency check — return existing pass
+        const tx = {
+          select: vi.fn().mockReturnValue({
+            from: vi.fn().mockReturnValue({
+              where: vi.fn().mockReturnValue({
+                limit: vi.fn().mockResolvedValue([ACTIVE_PASS]),
+              }),
+            }),
+          }),
+        };
+        return fn(tx);
+      }
+      // loadGoogleCredentials
+      if (callCount === 2) {
+        const tx = {
+          select: vi.fn().mockReturnValue({
+            from: vi.fn().mockReturnValue({
+              where: vi.fn().mockReturnValue({
+                limit: vi.fn().mockResolvedValue([GOOGLE_CRED]),
+              }),
+            }),
+          }),
+        };
+        return fn(tx);
+      }
+      // Update linksExpireAt
+      const tx = {
+        update: vi.fn().mockReturnValue({
+          set: vi.fn().mockReturnValue({
+            where: vi.fn().mockResolvedValue([]),
+          }),
+        }),
+      };
+      return fn(tx);
+    });
+
+    const db = {} as never;
+    const result = await createPass(db, MOCK_CONFIG, CREATE_INPUT, TENANT_ID);
+
+    expect(result.id).toBe(PASS_ID);
+    expect(result.external_id).toBe('ext-123');
+    expect(result.apple_pass_url).toBeTruthy();
+    expect(result.google_save_url).toContain('https://pay.google.com/gp/v/save/');
+    expect(result.status).toBe('active');
+  });
+
+  it('IDEMPOTENT: includes warnings when student data differs', async () => {
+    const withTenantMock = withTenant as ReturnType<typeof vi.fn>;
+    const differentStudentPass = {
+      ...ACTIVE_PASS,
+      studentData: { ...ACTIVE_PASS.studentData, first_name: 'OldName' },
+    };
+    let callCount = 0;
+    withTenantMock.mockImplementation(async (_db: unknown, _tenantId: unknown, fn: (tx: unknown) => Promise<unknown>) => {
+      callCount++;
+      if (callCount === 1) {
+        const tx = {
+          select: vi.fn().mockReturnValue({
+            from: vi.fn().mockReturnValue({
+              where: vi.fn().mockReturnValue({
+                limit: vi.fn().mockResolvedValue([differentStudentPass]),
+              }),
+            }),
+          }),
+        };
+        return fn(tx);
+      }
+      if (callCount === 2) {
+        const tx = {
+          select: vi.fn().mockReturnValue({
+            from: vi.fn().mockReturnValue({
+              where: vi.fn().mockReturnValue({
+                limit: vi.fn().mockResolvedValue([GOOGLE_CRED]),
+              }),
+            }),
+          }),
+        };
+        return fn(tx);
+      }
+      const tx = {
+        update: vi.fn().mockReturnValue({
+          set: vi.fn().mockReturnValue({
+            where: vi.fn().mockResolvedValue([]),
+          }),
+        }),
+      };
+      return fn(tx);
+    });
+
+    const db = {} as never;
+    const result = await createPass(db, MOCK_CONFIG, CREATE_INPUT, TENANT_ID);
+
+    expect(result.warnings).toBeDefined();
+    expect(result.warnings![0]).toContain('Student data in request differs');
+  });
+
+  it('creates new pass when no existing pass found', async () => {
+    const withTenantMock = withTenant as ReturnType<typeof vi.fn>;
+    let callCount = 0;
+    withTenantMock.mockImplementation(async (_db: unknown, _tenantId: unknown, fn: (tx: unknown) => Promise<unknown>) => {
+      callCount++;
+      if (callCount === 1) {
+        // Idempotency check — no existing pass
+        const tx = {
+          select: vi.fn().mockReturnValue({
+            from: vi.fn().mockReturnValue({
+              where: vi.fn().mockReturnValue({
+                limit: vi.fn().mockResolvedValue([]),
+              }),
+            }),
+          }),
+        };
+        return fn(tx);
+      }
+      if (callCount === 2 || callCount === 3) {
+        // Load apple/google credentials
+        const credRow = callCount === 2 ? APPLE_CRED : GOOGLE_CRED;
+        const tx = {
+          select: vi.fn().mockReturnValue({
+            from: vi.fn().mockReturnValue({
+              where: vi.fn().mockReturnValue({
+                limit: vi.fn().mockResolvedValue([credRow]),
+              }),
+            }),
+          }),
+        };
+        return fn(tx);
+      }
+      // Insert pass
+      const tx = {
+        insert: vi.fn().mockReturnValue({
+          values: vi.fn().mockResolvedValue([]),
+        }),
+      };
+      return fn(tx);
+    });
+
+    const db = {} as never;
+    const result = await createPass(db, MOCK_CONFIG, CREATE_INPUT, TENANT_ID);
+
+    expect(result.external_id).toBe('ext-123');
+    expect(result.apple_pass_url).toBeTruthy();
+    expect(result.google_save_url).toBeTruthy();
+    expect(result.status).toBe('active');
+  });
+
+  it('throws APPLE_CREDENTIAL_NOT_FOUND when no apple credential', async () => {
+    const withTenantMock = withTenant as ReturnType<typeof vi.fn>;
+    let callCount = 0;
+    withTenantMock.mockImplementation(async (_db: unknown, _tenantId: unknown, fn: (tx: unknown) => Promise<unknown>) => {
+      callCount++;
+      if (callCount === 1) {
+        // No existing pass
+        const tx = {
+          select: vi.fn().mockReturnValue({
+            from: vi.fn().mockReturnValue({
+              where: vi.fn().mockReturnValue({
+                limit: vi.fn().mockResolvedValue([]),
+              }),
+            }),
+          }),
+        };
+        return fn(tx);
+      }
+      // No apple credential
+      const tx = {
+        select: vi.fn().mockReturnValue({
+          from: vi.fn().mockReturnValue({
+            where: vi.fn().mockReturnValue({
+              limit: vi.fn().mockResolvedValue([]),
+            }),
+          }),
+        }),
+      };
+      return fn(tx);
+    });
+
+    const db = {} as never;
+    await expect(createPass(db, MOCK_CONFIG, CREATE_INPUT, TENANT_ID))
+      .rejects.toMatchObject({ code: 'APPLE_CREDENTIAL_NOT_FOUND' });
+  });
+});
+
+// ---------------------------------------------------------------------------
+// getPass tests
+// ---------------------------------------------------------------------------
+
+describe('getPass', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    decryptFromDbMock.mockReturnValue(
+      Buffer.from(JSON.stringify({
+        client_email: 'svc@project.iam.gserviceaccount.com',
+        private_key: '-----BEGIN RSA PRIVATE KEY-----\nfake\n-----END RSA PRIVATE KEY-----',
+      })),
+    );
+  });
+
+  it('returns pass with fresh links', async () => {
+    const withTenantMock = withTenant as ReturnType<typeof vi.fn>;
+    let callCount = 0;
+    withTenantMock.mockImplementation(async (_db: unknown, _tenantId: unknown, fn: (tx: unknown) => Promise<unknown>) => {
+      callCount++;
+      if (callCount === 1) {
+        // Pass lookup
+        const tx = {
+          select: vi.fn().mockReturnValue({
+            from: vi.fn().mockReturnValue({
+              where: vi.fn().mockReturnValue({
+                limit: vi.fn().mockResolvedValue([ACTIVE_PASS]),
+              }),
+            }),
+          }),
+        };
+        return fn(tx);
+      }
+      if (callCount === 2) {
+        // loadGoogleCredentials
+        const tx = {
+          select: vi.fn().mockReturnValue({
+            from: vi.fn().mockReturnValue({
+              where: vi.fn().mockReturnValue({
+                limit: vi.fn().mockResolvedValue([GOOGLE_CRED]),
+              }),
+            }),
+          }),
+        };
+        return fn(tx);
+      }
+      // Update linksExpireAt
+      const tx = {
+        update: vi.fn().mockReturnValue({
+          set: vi.fn().mockReturnValue({
+            where: vi.fn().mockResolvedValue([]),
+          }),
+        }),
+      };
+      return fn(tx);
+    });
+
+    const db = {} as never;
+    const result = await getPass(db, PASS_ID, TENANT_ID, MOCK_CONFIG);
+
+    expect(result.id).toBe(PASS_ID);
+    expect(result.apple_pass_url).toBeTruthy();
+    expect(result.google_save_url).toContain('https://pay.google.com/gp/v/save/');
+  });
+
+  it('throws PASS_NOT_FOUND when pass does not exist', async () => {
+    const withTenantMock = withTenant as ReturnType<typeof vi.fn>;
+    withTenantMock.mockImplementation(async (_db: unknown, _tenantId: unknown, fn: (tx: unknown) => Promise<unknown>) => {
+      const tx = {
+        select: vi.fn().mockReturnValue({
+          from: vi.fn().mockReturnValue({
+            where: vi.fn().mockReturnValue({
+              limit: vi.fn().mockResolvedValue([]),
+            }),
+          }),
+        }),
+      };
+      return fn(tx);
+    });
+
+    const db = {} as never;
+    await expect(getPass(db, 'missing', TENANT_ID, MOCK_CONFIG))
+      .rejects.toMatchObject({ code: 'PASS_NOT_FOUND' });
   });
 });
 
