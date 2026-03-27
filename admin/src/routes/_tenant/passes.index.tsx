@@ -1,7 +1,7 @@
 import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState, useEffect } from 'react';
-import { ChevronUp, ChevronDown, Search, CreditCard, Send, Ban, ChevronLeft, ChevronRight } from 'lucide-react';
+import { ChevronUp, ChevronDown, Search, CreditCard, Send, Ban, ChevronLeft, ChevronRight, Check, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiFetch } from '@/lib/api-client';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -456,14 +456,18 @@ function PassesPage() {
                         {formatDate(validUntil)}
                       </td>
                       <td className="px-5 py-3.5">
-                        <span className="inline-flex items-center gap-2">
-                          <span className="inline-flex items-center gap-1" title={`Apple: ${platformLabel(pass.appleStatus)}`}>
-                            <span className={`inline-block w-2 h-2 rounded-full ${platformDotClass(pass.appleStatus)}`} />
-                            <span className="text-[10px] text-muted-foreground"></span>
+                        <span className="inline-flex items-center gap-3">
+                          <span className="inline-flex items-center gap-1" title={`Apple: ${platformLabel(pass.appleStatus)}${pass.appleDownloadedAt ? ' — Installed' : ''}`}>
+                            <span className={`inline-flex items-center justify-center w-4 h-4 rounded text-[9px] font-bold leading-none text-white ${platformDotClass(pass.appleStatus)}`}>A</span>
+                            {pass.appleDownloadedAt
+                              ? <Check className="w-3 h-3 text-emerald-500" />
+                              : <X className="w-3 h-3 text-muted-foreground/40" />}
                           </span>
-                          <span className="inline-flex items-center gap-1" title={`Google: ${platformLabel(pass.googleStatus)}`}>
-                            <span className={`inline-block w-2 h-2 rounded-full ${platformDotClass(pass.googleStatus)}`} />
-                            <span className="text-[10px] text-muted-foreground"></span>
+                          <span className="inline-flex items-center gap-1" title={`Google: ${platformLabel(pass.googleStatus)}${pass.googleInstalledAt ? ' — Installed' : ''}`}>
+                            <span className={`inline-flex items-center justify-center w-4 h-4 rounded text-[9px] font-bold leading-none text-white ${platformDotClass(pass.googleStatus)}`}>G</span>
+                            {pass.googleInstalledAt
+                              ? <Check className="w-3 h-3 text-emerald-500" />
+                              : <X className="w-3 h-3 text-muted-foreground/40" />}
                           </span>
                         </span>
                       </td>
