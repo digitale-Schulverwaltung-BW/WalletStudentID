@@ -50,8 +50,8 @@ export function renderApplePreview(config: ThemeConfig): ApplePassPreview {
   /** Map a canonical field list to Apple field objects, omitting undefined arrays */
   function toFields(fields: CanonicalField[] | undefined): ApplePassField[] | undefined {
     if (!fields || fields.length === 0) return undefined;
-    return fields.map((f) => ({
-      key:   resolveFieldKey(f),
+    return fields.map((f, i) => ({
+      key:   resolveFieldKey(f, i),
       label: resolveFieldLabel(f),
       value: resolveFieldValue(f, PLACEHOLDER),
     }));

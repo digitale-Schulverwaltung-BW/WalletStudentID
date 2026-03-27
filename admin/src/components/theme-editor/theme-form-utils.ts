@@ -16,10 +16,14 @@ import { APPLE_LIMITS_BY_STYLE, APPLE_SEC_AUX_COMBINED } from '../../lib/preview
 // Types
 // ---------------------------------------------------------------------------
 
-/** A single editable slot in the form — maps to a single-field CanonicalField. */
+/** Sentinel value used in the field dropdown to indicate a static text slot. */
+export const STATIC_TEXT_SENTINEL = '__text__' as const;
+
+/** A single editable slot in the form — maps to a single-field or static-text CanonicalField. */
 export interface SlotValue {
-  field: StudentFieldName;
+  field: StudentFieldName | typeof STATIC_TEXT_SENTINEL;
   label: string;
+  text?: string;  // Only used when field === '__text__'
 }
 
 /**
@@ -92,8 +96,9 @@ export const SEC_AUX_COMBINED_MAX = 4;
 /** Default slot inserted when the user clicks "+ Add field". */
 export const DEFAULT_SLOT: SlotValue = { field: 'first_name', label: '' };
 
-/** Ordered list of StudentFieldName options for field dropdowns. */
-export const STUDENT_FIELD_OPTIONS: { value: StudentFieldName; label: string }[] = [
+/** Ordered list of field options for dropdowns — includes static text sentinel. */
+export const STUDENT_FIELD_OPTIONS: { value: StudentFieldName | typeof STATIC_TEXT_SENTINEL; label: string }[] = [
+  { value: STATIC_TEXT_SENTINEL, label: '— Text —' },
   { value: 'first_name', label: 'First Name' },
   { value: 'last_name', label: 'Last Name' },
   { value: 'student_shortcode', label: 'Student Shortcode' },
@@ -119,6 +124,13 @@ export function isCombinedField(
   f: CanonicalField,
 ): f is Extract<CanonicalField, { fields: StudentFieldName[] }> {
   return Array.isArray((f as { fields?: unknown }).fields);
+}
+
+/** Returns true if `f` is a static-text CanonicalField (has a `text` string). */
+export function isStaticTextField(
+  f: CanonicalField,
+): f is Extract<CanonicalField, { text: string }> {
+  return 'text' in f && typeof (f as { text?: unknown }).text === 'string';
 }
 
 /**
@@ -178,8 +190,10 @@ export function themeConfigToForm(config: ThemeConfig): {
     fields.forEach((f, i) => {
       if (isCombinedField(f)) {
         combinedSlots[pos].push({ originalIndex: i, slot: f });
+      } else if (isStaticTextField(f)) {
+        formValues[pos].push({ field: STATIC_TEXT_SENTINEL, label: f.label ?? '', text: f.text });
       } else {
-        formValues[pos].push({ field: f.field, label: f.label ?? '' });
+        formValues[pos].push({ field: f.field!, label: f.label ?? '' });
       }
     });
   }
@@ -246,9 +260,16 @@ export function formToThemeConfig(
     for (let i = 0; i < totalLength; i++) {
       if (!usedIndices.has(i) && editableIdx < editableSlots.length) {
         const sv = editableSlots[editableIdx++];
-        output[i] = sv.label
-          ? { field: sv.field, label: sv.label }
-          : { field: sv.field };
+        if (sv.field === STATIC_TEXT_SENTINEL) {
+          output[i] = {
+            text: sv.text ?? '',
+            ...(sv.label ? { label: sv.label } : {}),
+          } as CanonicalField;
+        } else {
+          output[i] = sv.label
+            ? { field: sv.field as StudentFieldName, label: sv.label }
+            : { field: sv.field as StudentFieldName };
+        }
       }
     }
 

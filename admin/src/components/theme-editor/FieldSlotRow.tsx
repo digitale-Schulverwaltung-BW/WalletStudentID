@@ -2,7 +2,7 @@ import { useController, type Control } from 'react-hook-form';
 
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { STUDENT_FIELD_OPTIONS, type FormValues, type PositionName } from './theme-form-utils';
+import { STUDENT_FIELD_OPTIONS, STATIC_TEXT_SENTINEL, type FormValues, type PositionName } from './theme-form-utils';
 
 interface FieldSlotRowProps {
   control: Control<FormValues>;
@@ -21,6 +21,13 @@ export function FieldSlotRow({ control, positionName, index, onRemove }: FieldSl
     control,
     name: `${positionName}.${index}.label`,
   });
+
+  const { field: textController } = useController({
+    control,
+    name: `${positionName}.${index}.text` as `${PositionName}.${number}.label`,
+  });
+
+  const isStaticText = fieldController.value === STATIC_TEXT_SENTINEL;
 
   return (
     <div className="flex items-center gap-2">
@@ -43,9 +50,20 @@ export function FieldSlotRow({ control, positionName, index, onRemove }: FieldSl
         onChange={labelController.onChange}
         onBlur={labelController.onBlur}
         ref={labelController.ref}
-        placeholder="Auto (e.g. First Name)"
+        placeholder={isStaticText ? 'Label (optional)' : 'Auto (e.g. First Name)'}
         className="flex-1"
       />
+
+      {isStaticText && (
+        <Input
+          value={textController.value ?? ''}
+          onChange={textController.onChange}
+          onBlur={textController.onBlur}
+          ref={textController.ref}
+          placeholder="Text value"
+          className="flex-1"
+        />
+      )}
 
       <Button variant="ghost" size="sm" type="button" onClick={onRemove}>
         ✕

@@ -79,6 +79,9 @@ export const ThemeFormEditor = forwardRef<ThemeFormEditorHandle, ThemeFormEditor
     // Card title (shared — Google cardTitle + Apple description)
     const [cardTitle, setCardTitle] = useState(config.card_title ?? '');
 
+    // Barcode alt text (shared — Apple altText + Google firstBottomDetail)
+    const [barcodeAltText, setBarcodeAltText] = useState(config.barcode_alt_text ?? '');
+
     // Apple-only fields
     const [appleLogoTextField, setAppleLogoTextField] = useState<StudentFieldName | ''>(config.apple_logo_text?.field ?? '');
     const [appleLogoTextLabel, setAppleLogoTextLabel] = useState(config.apple_logo_text?.label ?? '');
@@ -122,6 +125,7 @@ export const ThemeFormEditor = forwardRef<ThemeFormEditorHandle, ThemeFormEditor
         ...config,
         apple_pass_style: applePassStyle,
         card_title: cardTitle || undefined,
+        barcode_alt_text: barcodeAltText || undefined,
         colors: { background: bgColor, foreground: fgColor, label: labelColor },
         images: buildImages(),
         apple_logo_text: appleLogoTextField ? { field: appleLogoTextField, ...(appleLogoTextLabel ? { label: appleLogoTextLabel } : {}) } : undefined,
@@ -150,6 +154,7 @@ export const ThemeFormEditor = forwardRef<ThemeFormEditorHandle, ThemeFormEditor
         setIconUrl(newConfig.images?.icon ?? '');
         setApplePassStyle(newConfig.apple_pass_style ?? 'generic');
         setCardTitle(newConfig.card_title ?? '');
+        setBarcodeAltText(newConfig.barcode_alt_text ?? '');
         setAppleLogoTextField(newConfig.apple_logo_text?.field ?? '');
         setAppleLogoTextLabel(newConfig.apple_logo_text?.label ?? '');
       },
@@ -162,6 +167,7 @@ export const ThemeFormEditor = forwardRef<ThemeFormEditorHandle, ThemeFormEditor
           ...config,
           apple_pass_style: applePassStyle,
           card_title: cardTitle || undefined,
+          barcode_alt_text: barcodeAltText || undefined,
           colors: { background: bgColor, foreground: fgColor, label: labelColor },
           images: buildImages(),
           apple_logo_text: appleLogoTextField ? { field: appleLogoTextField, ...(appleLogoTextLabel ? { label: appleLogoTextLabel } : {}) } : undefined,
@@ -174,6 +180,12 @@ export const ThemeFormEditor = forwardRef<ThemeFormEditorHandle, ThemeFormEditor
     function handleCardTitleChange(value: string) {
       setCardTitle(value);
       notifyConfigChange({ card_title: value || undefined });
+    }
+
+    // Barcode alt text handler
+    function handleBarcodeAltTextChange(value: string) {
+      setBarcodeAltText(value);
+      notifyConfigChange({ barcode_alt_text: value || undefined });
     }
 
     // Color change handlers
@@ -308,6 +320,25 @@ export const ThemeFormEditor = forwardRef<ThemeFormEditorHandle, ThemeFormEditor
         <section className="space-y-3">
           <h2 className="text-base font-semibold">Colors</h2>
           <ColorRow label="Background" value={bgColor} onChange={handleBgColorChange} />
+        </section>
+
+        {/* Barcode */}
+        <section className="space-y-3">
+          <h2 className="text-base font-semibold">Barcode</h2>
+          <div className="flex items-center gap-3">
+            <span className="w-24 text-sm font-medium shrink-0">Alt Text</span>
+            <Input
+              value={barcodeAltText}
+              onChange={(e) => handleBarcodeAltTextChange(e.target.value)}
+              placeholder="e.g. {{first_name}} {{last_name}} — {{student_shortcode}}"
+              className="flex-1"
+            />
+          </div>
+          <p className="text-xs text-muted-foreground ml-[calc(6rem+0.75rem)]">
+            Shown below the QR code on both platforms. Use {'{{field_name}}'} for dynamic values:
+            {' '}first_name, last_name, student_shortcode, short_id, birthdate, valid_from, valid_until,
+            {' '}valid_from_short, valid_until_short, school_name.
+          </p>
         </section>
 
         {/* Apple Wallet */}

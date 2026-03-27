@@ -39,6 +39,7 @@ const canonicalFieldSchema = {
     fields:    { type: 'array', items: { type: 'string', enum: FIELD_NAMES }, minItems: 2, maxItems: 8 },
     separator: { type: 'string', maxLength: 10 },
     label:     { type: 'string', minLength: 1, maxLength: 50 },
+    text:      { type: 'string', maxLength: 200 },
   },
   // Note: "must have field or fields" is enforced by validateThemeConstraints, not here.
   // anyOf + additionalProperties: false inside nested `items` schemas causes AJV compilation issues in Fastify.

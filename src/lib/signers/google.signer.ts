@@ -2,7 +2,7 @@ import { JWT } from 'google-auth-library';
 import jwt from 'jsonwebtoken';
 import { AppError } from '../errors.js';
 import type { ThemeConfig, StudentFieldName } from '../renderers/types.js';
-import { resolveFieldKey, resolveFieldLabel, resolveFieldValue } from '../renderers/types.js';
+import { resolveFieldKey, resolveFieldLabel, resolveFieldValue, interpolateTemplate } from '../renderers/types.js';
 import { formatDateMmYyyy } from '../date-utils.js';
 
 // ---------------------------------------------------------------------------
@@ -79,31 +79,31 @@ function buildTextModules(
   };
 
   // secondary → textModulesData (first)
-  for (const f of themeConfig.positions.secondary ?? []) {
+  (themeConfig.positions.secondary ?? []).forEach((f, i) => {
     modules.push({
-      id:     resolveFieldKey(f),
+      id:     resolveFieldKey(f, i),
       header: resolveFieldLabel(f),
       body:   resolveFieldValue(f, data),
     });
-  }
+  });
 
   // auxiliary → textModulesData (after secondary)
-  for (const f of themeConfig.positions.auxiliary ?? []) {
+  (themeConfig.positions.auxiliary ?? []).forEach((f, i) => {
     modules.push({
-      id:     resolveFieldKey(f),
+      id:     resolveFieldKey(f, i),
       header: resolveFieldLabel(f),
       body:   resolveFieldValue(f, data),
     });
-  }
+  });
 
   // back → additional textModulesData
-  for (const f of themeConfig.positions.back ?? []) {
+  (themeConfig.positions.back ?? []).forEach((f, i) => {
     modules.push({
-      id:     `back_${resolveFieldKey(f)}`,
+      id:     `back_${resolveFieldKey(f, i)}`,
       header: resolveFieldLabel(f),
       body:   resolveFieldValue(f, data),
     });
-  }
+  });
 
   return modules;
 }
@@ -151,20 +151,48 @@ export async function walletPatch(path: string, token: string, body: unknown): P
 }
 
 /**
+ * Build classTemplateInfo with cardBarcodeSectionDetails.firstBottomDetail
+ * pointing to object.textModulesData['barcode_label'].
+ * Returns undefined when barcode alt text is not configured.
+ */
+function buildClassTemplateInfo(hasBarcodeAltText: boolean): Record<string, unknown> | undefined {
+  if (!hasBarcodeAltText) return undefined;
+  return {
+    cardBarcodeSectionDetails: {
+      firstBottomDetail: {
+        fieldSelector: {
+          fields: [{ fieldPath: "object.textModulesData['barcode_label']" }],
+        },
+      },
+    },
+  };
+}
+
+/**
  * Ensure a GenericClass exists — GET first, insert on 404 (Pitfall 3).
  * Class is permanent once created (never deleted).
  * callbackOptions.url set at creation time so Google can send OBJECT_SAVE/OBJECT_DELETE events.
+ * classTemplateInfo is patched on every call when hasBarcodeAltText is true, to ensure
+ * the firstBottomDetail reference is always present.
  */
-async function ensureGoogleClass(classId: string, token: string, callbackUrl: string): Promise<void> {
+async function ensureGoogleClass(
+  classId: string,
+  token: string,
+  callbackUrl: string,
+  hasBarcodeAltText: boolean,
+): Promise<void> {
+  const classTemplateInfo = buildClassTemplateInfo(hasBarcodeAltText);
   const status = await walletGet(`/genericClass/${encodeURIComponent(classId)}`, token);
   if (status === 200) {
-    // Class exists — patch callbackOptions.url if we have a non-empty URL.
-    // This repairs classes created before callbacks were configured (existing deployments).
-    if (callbackUrl) {
+    // Class exists — patch callbackOptions and classTemplateInfo as needed.
+    const patchBody: Record<string, unknown> = {};
+    if (callbackUrl) patchBody.callbackOptions = { url: callbackUrl };
+    if (classTemplateInfo) patchBody.classTemplateInfo = classTemplateInfo;
+    if (Object.keys(patchBody).length > 0) {
       await walletPatch(
         `/genericClass/${encodeURIComponent(classId)}`,
         token,
-        { callbackOptions: { url: callbackUrl } },
+        patchBody,
       );
     }
     return;
@@ -173,6 +201,7 @@ async function ensureGoogleClass(classId: string, token: string, callbackUrl: st
   await walletPost('/genericClass', token, {
     id: classId,
     callbackOptions: { url: callbackUrl },
+    ...(classTemplateInfo ? { classTemplateInfo } : {}),
   });
 }
 
@@ -209,10 +238,35 @@ export async function createGooglePass(input: GoogleSignerInput): Promise<Google
     const accessToken = jwtClient.credentials.access_token!;
 
     // Step 3 — Ensure GenericClass exists (GET-before-insert, RESEARCH.md Pitfall 3)
-    await ensureGoogleClass(classId, accessToken, input.callbackUrl ?? '');
+    const hasBarcodeAltText = !!input.themeConfig.barcode_alt_text;
+    await ensureGoogleClass(classId, accessToken, input.callbackUrl ?? '', hasBarcodeAltText);
 
     // Step 4 — Build GenericObject body
     const textModulesData = buildTextModules(input.student, input.themeConfig);
+
+    // Add barcode_label text module when barcode_alt_text is configured.
+    // Referenced by classTemplateInfo.cardBarcodeSectionDetails.firstBottomDetail.
+    if (input.themeConfig.barcode_alt_text) {
+      const data: Record<StudentFieldName, string> = {
+        first_name:        input.student.first_name,
+        last_name:         input.student.last_name,
+        student_shortcode: input.student.student_shortcode,
+        short_id:          input.student.short_id,
+        birthdate:         input.student.birthdate,
+        valid_from:        input.student.valid_from,
+        valid_until:       input.student.valid_until,
+        valid_from_short:  formatDateMmYyyy(input.student.valid_from),
+        valid_until_short: formatDateMmYyyy(input.student.valid_until),
+        school_name:       input.student.school_name,
+        school_url:        input.student.school_url,
+      };
+      const resolvedText = interpolateTemplate(input.themeConfig.barcode_alt_text, data);
+      textModulesData.push({
+        id:     'barcode_label',
+        header: '',       // no header — just the body text below the QR code
+        body:   resolvedText,
+      });
+    }
 
     const genericObject: Record<string, unknown> = {
       id:      objectId,

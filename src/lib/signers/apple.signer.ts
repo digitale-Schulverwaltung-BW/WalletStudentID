@@ -2,7 +2,7 @@ import { PKPass } from 'passkit-generator';
 import forge from 'node-forge';
 import { AppError, ValidationError } from '../errors.js';
 import type { ThemeConfig, StudentFieldName, CanonicalField } from '../renderers/types.js';
-import { resolveFieldKey, resolveFieldLabel, resolveFieldValue } from '../renderers/types.js';
+import { resolveFieldKey, resolveFieldLabel, resolveFieldValue, interpolateTemplate } from '../renderers/types.js';
 import { formatDateMmYyyy } from '../date-utils.js';
 
 // ---------------------------------------------------------------------------
@@ -298,7 +298,21 @@ export async function generateApplePkpass(input: AppleSignerInput): Promise<Buff
     );
 
     pass.type = input.themeConfig.apple_pass_style ?? 'generic';
-    pass.setBarcodes(`${input.student.verification_url}/${input.verificationId}`);
+
+    // Barcode — use object form when altText is configured, plain string otherwise
+    const barcodeMessage = `${input.student.verification_url}/${input.verificationId}`;
+    if (input.themeConfig.barcode_alt_text) {
+      const studentData = buildStudentData(input.student);
+      const altText = interpolateTemplate(input.themeConfig.barcode_alt_text, studentData);
+      pass.setBarcodes({
+        message: barcodeMessage,
+        format: 'PKBarcodeFormatQR',
+        altText,
+      });
+    } else {
+      pass.setBarcodes(barcodeMessage);
+    }
+
     pass.setExpirationDate(new Date(input.student.valid_until));
 
     // ------------------------------------------------------------------
@@ -313,13 +327,13 @@ export async function generateApplePkpass(input: AppleSignerInput): Promise<Buff
       target: { push: (field: { key: string; label: string; value: string }) => void },
     ): void {
       if (!fields || fields.length === 0) return;
-      for (const f of fields) {
+      fields.forEach((f, i) => {
         target.push({
-          key:   resolveFieldKey(f),
+          key:   resolveFieldKey(f, i),
           label: resolveFieldLabel(f),
           value: resolveFieldValue(f, studentData),
         });
-      }
+      });
     }
 
     applyFields(positions.header,    pass.headerFields);

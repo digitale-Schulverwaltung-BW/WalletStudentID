@@ -1,5 +1,5 @@
 import type { ThemeConfig, GooglePassPreview, StudentFieldName } from './types';
-import { resolveFieldKey, resolveFieldLabel, resolveFieldValue } from './types';
+import { resolveFieldKey, resolveFieldLabel, resolveFieldValue, interpolateTemplate } from './types';
 import { formatDateMmYyyy } from './date-utils';
 
 /** Realistic placeholder values for preview output */
@@ -56,31 +56,31 @@ export function renderGooglePreview(
   const textModules: NonNullable<GooglePassPreview['textModulesData']> = [];
 
   // secondary → textModulesData[0..n]
-  for (const f of config.positions.secondary ?? []) {
+  (config.positions.secondary ?? []).forEach((f, i) => {
     textModules.push({
-      id:     resolveFieldKey(f),
+      id:     resolveFieldKey(f, i),
       header: resolveFieldLabel(f),
       body:   resolveFieldValue(f, data),
     });
-  }
+  });
 
   // auxiliary → textModulesData (after secondary)
-  for (const f of config.positions.auxiliary ?? []) {
+  (config.positions.auxiliary ?? []).forEach((f, i) => {
     textModules.push({
-      id:     resolveFieldKey(f),
+      id:     resolveFieldKey(f, i),
       header: resolveFieldLabel(f),
       body:   resolveFieldValue(f, data),
     });
-  }
+  });
 
   // back → additional textModulesData
-  for (const f of config.positions.back ?? []) {
+  (config.positions.back ?? []).forEach((f, i) => {
     textModules.push({
-      id:     `back_${resolveFieldKey(f)}`,
+      id:     `back_${resolveFieldKey(f, i)}`,
       header: resolveFieldLabel(f),
       body:   resolveFieldValue(f, data),
     });
-  }
+  });
 
   // Build logo from images.icon (Google: logo shown in upper left)
   const logo = config.images?.icon
@@ -105,6 +105,7 @@ export function renderGooglePreview(
       : undefined,
     textModulesData: textModules.length > 0 ? textModules : undefined,
     barcode:         { type: 'QR_CODE', value: 'https://example.edu/verify/{{SERIAL}}' },
+    ...(config.barcode_alt_text ? { barcodeAltText: interpolateTemplate(config.barcode_alt_text, data) } : {}),
     hexBackgroundColor: config.colors.background,  // hex passed directly; no conversion for Google
   };
 

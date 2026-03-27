@@ -50,31 +50,31 @@ export function renderGooglePreview(config: ThemeConfig): GooglePassPreview {
   const textModules: NonNullable<GooglePassPreview['textModulesData']> = [];
 
   // secondary → textModulesData[0..n]
-  for (const f of config.positions.secondary ?? []) {
+  (config.positions.secondary ?? []).forEach((f, i) => {
     textModules.push({
-      id:     resolveFieldKey(f),
+      id:     resolveFieldKey(f, i),
       header: resolveFieldLabel(f),
       body:   resolveFieldValue(f, PLACEHOLDER),
     });
-  }
+  });
 
   // auxiliary → textModulesData (after secondary)
-  for (const f of config.positions.auxiliary ?? []) {
+  (config.positions.auxiliary ?? []).forEach((f, i) => {
     textModules.push({
-      id:     resolveFieldKey(f),
+      id:     resolveFieldKey(f, i),
       header: resolveFieldLabel(f),
       body:   resolveFieldValue(f, PLACEHOLDER),
     });
-  }
+  });
 
   // back → additional textModulesData
-  for (const f of config.positions.back ?? []) {
+  (config.positions.back ?? []).forEach((f, i) => {
     textModules.push({
-      id:     `back_${resolveFieldKey(f)}`,
+      id:     `back_${resolveFieldKey(f, i)}`,
       header: resolveFieldLabel(f),
       body:   resolveFieldValue(f, PLACEHOLDER),
     });
-  }
+  });
 
   // Build logo from images.icon (Google: logo shown in upper left)
   const logo = config.images?.icon

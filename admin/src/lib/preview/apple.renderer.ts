@@ -1,5 +1,5 @@
 import type { ThemeConfig, ApplePassPreview, ApplePassField, AppleFieldArrays, CanonicalField, StudentFieldName, ApplePassStyle } from './types';
-import { resolveFieldKey, resolveFieldLabel, resolveFieldValue } from './types';
+import { resolveFieldKey, resolveFieldLabel, resolveFieldValue, interpolateTemplate } from './types';
 import { formatDateMmYyyy } from './date-utils';
 
 // ---------------------------------------------------------------------------
@@ -60,8 +60,8 @@ export function renderApplePreview(
   /** Map a canonical field list to Apple field objects, omitting undefined arrays */
   function toFields(fields: CanonicalField[] | undefined): ApplePassField[] | undefined {
     if (!fields || fields.length === 0) return undefined;
-    return fields.map((f) => ({
-      key:   resolveFieldKey(f),
+    return fields.map((f, i) => ({
+      key:   resolveFieldKey(f, i),
       label: resolveFieldLabel(f),
       value: resolveFieldValue(f, data),
     }));
@@ -98,6 +98,7 @@ export function renderApplePreview(
       message:         'https://example.edu/verify/{{SERIAL}}',
       messageEncoding: 'iso-8859-1',
     },
+    ...(config.barcode_alt_text ? { barcodeAltText: interpolateTemplate(config.barcode_alt_text, data) } : {}),
     ...(style === 'storeCard'
       ? { stripUrl: config.images?.strip }
       : { thumbnailUrl: config.images?.thumbnail }),

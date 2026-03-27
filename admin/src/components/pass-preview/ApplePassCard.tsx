@@ -10,7 +10,7 @@ interface ApplePassCardProps {
 }
 
 export function ApplePassCard({ preview, images, onFlipToBack, hasBackFields }: ApplePassCardProps) {
-  const { passStyle, backgroundColor, foregroundColor, labelColor, logoText, logoLabel } = preview;
+  const { passStyle, backgroundColor, foregroundColor, labelColor, logoText, logoLabel, barcodeAltText } = preview;
 
   // Extract field arrays from the style-keyed property
   const fields: AppleFieldArrays = passStyle === 'storeCard'
@@ -127,13 +127,18 @@ export function ApplePassCard({ preview, images, onFlipToBack, hasBackFields }: 
       )}
 
       {/* QR placeholder zone (~120px) */}
-      <div className="flex items-center justify-center py-4">
+      <div className="flex flex-col items-center justify-center py-4 gap-1">
         <div
           className="flex items-center justify-center w-[100px] h-[100px] rounded-lg"
           style={{ border: `2px solid color-mix(in srgb, ${foregroundColor} 20%, transparent)` }}
         >
           <QrCode className="w-12 h-12" style={{ color: `color-mix(in srgb, ${foregroundColor} 30%, transparent)` }} />
         </div>
+        {barcodeAltText && (
+          <p className="text-xs text-center px-4 mt-1" style={{ color: foregroundColor }}>
+            {barcodeAltText}
+          </p>
+        )}
       </div>
 
       {/* Flip button — only when back fields exist */}

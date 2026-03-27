@@ -9,7 +9,7 @@ interface GooglePassCardProps {
 }
 
 export function GooglePassCard({ preview, images }: GooglePassCardProps) {
-  const { cardTitle, header, subheader, textModulesData, hexBackgroundColor } = preview;
+  const { cardTitle, header, subheader, textModulesData, hexBackgroundColor, barcodeAltText } = preview;
 
   const dark = shouldUseDarkText(hexBackgroundColor);
   const textColor = dark ? '#1f1f1f' : '#ffffff';
@@ -76,13 +76,18 @@ export function GooglePassCard({ preview, images }: GooglePassCardProps) {
       )}
 
       {/* QR placeholder zone */}
-      <div className="flex items-center justify-center py-4">
+      <div className="flex flex-col items-center justify-center py-4 gap-1">
         <div
           className="flex items-center justify-center w-[100px] h-[100px] rounded-lg"
           style={{ border: `2px solid ${borderColor}` }}
         >
           <QrCode className="w-12 h-12" style={{ color: mutedColor }} />
         </div>
+        {barcodeAltText && (
+          <p className="text-xs text-center px-4 mt-1" style={{ color: subtleColor }}>
+            {barcodeAltText}
+          </p>
+        )}
       </div>
     </div>
   );

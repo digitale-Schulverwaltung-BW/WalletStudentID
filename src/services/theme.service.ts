@@ -34,19 +34,24 @@ export function validateThemeConstraints(config: ThemeConfig): void {
     const fieldDefs = config.positions[position];
     if (!fieldDefs || fieldDefs.length === 0) continue;
 
-    // Validate each field definition has exactly one of field/fields (and correct types)
+    // Validate each field definition has exactly one of field/fields/text (and correct types)
     fieldDefs.forEach((f, i) => {
-      if (!f.field && !f.fields) {
+      const hasField  = !!f.field;
+      const hasFields = !!((f as Record<string, unknown>).fields);
+      const hasText   = typeof (f as Record<string, unknown>).text === 'string';
+      const count     = [hasField, hasFields, hasText].filter(Boolean).length;
+
+      if (count === 0) {
         errors.push({
           field: `positions.${position}[${i}]`,
           code: 'FIELD_REQUIRED',
-          message: 'Each slot must have either "field" (single field name) or "fields" (array of field names)',
+          message: 'Each slot must have one of "field", "fields", or "text"',
         });
-      } else if (f.field && f.fields) {
+      } else if (count > 1) {
         errors.push({
           field: `positions.${position}[${i}]`,
           code: 'FIELD_CONFLICT',
-          message: 'A field definition must have either "field" or "fields", not both',
+          message: 'A field definition must have exactly one of "field", "fields", or "text"',
         });
       } else if (f.field !== undefined && typeof f.field !== 'string') {
         errors.push({

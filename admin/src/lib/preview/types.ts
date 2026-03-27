@@ -31,8 +31,9 @@ export type ApplePassStyle = 'generic' | 'storeCard';
 // ---------------------------------------------------------------------------
 
 export type CanonicalField =
-  | { field: StudentFieldName; fields?: never; separator?: never; label?: string }
-  | { fields: StudentFieldName[]; field?: never; separator?: string; label?: string };
+  | { field: StudentFieldName; fields?: never; separator?: never; text?: never; label?: string }
+  | { fields: StudentFieldName[]; field?: never; separator?: string; text?: never; label?: string }
+  | { text: string; field?: never; fields?: never; separator?: never; label?: string };
 
 // ---------------------------------------------------------------------------
 // Shared resolution helpers
@@ -45,12 +46,14 @@ function humanizeFieldName(field: StudentFieldName): string {
     .join(' ');
 }
 
-export function resolveFieldKey(f: CanonicalField): string {
+export function resolveFieldKey(f: CanonicalField, index = 0): string {
+  if ('text' in f && f.text !== undefined) return `static_${index}`;
   return Array.isArray(f.fields) ? f.fields.join('_') : (f.field ?? '');
 }
 
 export function resolveFieldLabel(f: CanonicalField): string {
   if (f.label) return f.label;
+  if ('text' in f && f.text !== undefined) return '';
   if (Array.isArray(f.fields)) return f.fields.map(humanizeFieldName).join(' & ');
   return f.field ? humanizeFieldName(f.field) : '';
 }
@@ -59,8 +62,23 @@ export function resolveFieldValue(
   f: CanonicalField,
   data: Record<StudentFieldName, string>,
 ): string {
+  if ('text' in f && f.text !== undefined) return f.text;
   if (Array.isArray(f.fields)) return f.fields.map((fn) => data[fn]).join(f.separator ?? ' ');
   return f.field ? data[f.field] : '';
+}
+
+/**
+ * Interpolate {{variable}} template placeholders in a string using student data.
+ * Unknown variables are left as-is.
+ */
+export function interpolateTemplate(
+  template: string,
+  data: Record<StudentFieldName, string>,
+): string {
+  return template.replace(/\{\{(\w+)\}\}/g, (_match, key: string) => {
+    if (key in data) return data[key as StudentFieldName];
+    return `{{${key}}}`;
+  });
 }
 
 // ---------------------------------------------------------------------------
@@ -150,6 +168,13 @@ export interface ThemeConfig {
   /** Field + optional label displayed to the right of the logo image in the Apple pass header. Apple only — ignored by Google. */
   apple_logo_text?: { field: StudentFieldName; label?: string };
 
+  /**
+   * Human-readable text displayed below the QR code barcode.
+   * Supports template variables: {{first_name}}, {{last_name}}, etc.
+   * Apple: barcode altText. Google: firstBottomDetail via barcode_label text module.
+   */
+  barcode_alt_text?: string;
+
   apple_overrides?:  Record<string, unknown>;
   google_overrides?: Record<string, unknown>;
 }
@@ -199,6 +224,7 @@ interface ApplePassPreviewBase {
     message:         string;
     messageEncoding: string;
   };
+  barcodeAltText?:    string;  // resolved text displayed below QR code
   stripUrl?:          string;  // present when storeCard
   thumbnailUrl?:      string;  // present when generic
 }
@@ -271,6 +297,9 @@ export interface GooglePassPreview {
     type:  'QR_CODE';
     value: string;
   };
+
+  /** Resolved barcode alt text displayed below the QR code */
+  barcodeAltText?: string;
 
   /** Hex color directly from theme config.colors.background — no conversion */
   hexBackgroundColor: string;

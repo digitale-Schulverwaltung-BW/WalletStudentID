@@ -38,8 +38,9 @@ export type ApplePassStyle = 'generic' | 'storeCard';
  * pass field. The `label` falls back to humanized field names joined with ' & '.
  */
 export type CanonicalField =
-  | { field: StudentFieldName; fields?: never; separator?: never; label?: string }
-  | { fields: StudentFieldName[]; field?: never; separator?: string; label?: string };
+  | { field: StudentFieldName; fields?: never; separator?: never; text?: never; label?: string }
+  | { fields: StudentFieldName[]; field?: never; separator?: string; text?: never; label?: string }
+  | { text: string; field?: never; fields?: never; separator?: never; label?: string };
 
 // ---------------------------------------------------------------------------
 // Shared resolution helpers — used by renderers and pass.service
@@ -53,7 +54,8 @@ function humanizeFieldName(field: StudentFieldName): string {
 }
 
 /** Returns the stable key/id for a pass field slot (used as Apple key and Google id). */
-export function resolveFieldKey(f: CanonicalField): string {
+export function resolveFieldKey(f: CanonicalField, index = 0): string {
+  if ('text' in f && f.text !== undefined) return `static_${index}`;
   if (f.fields) return f.fields.join('_');
   if (typeof f.field !== 'string') {
     throw new TypeError(
@@ -67,8 +69,9 @@ export function resolveFieldKey(f: CanonicalField): string {
 /** Returns the display label for a pass field slot. */
 export function resolveFieldLabel(f: CanonicalField): string {
   if (f.label) return f.label;
+  if ('text' in f && f.text !== undefined) return '';
   if (f.fields) return f.fields.map(humanizeFieldName).join(' & ');
-  return humanizeFieldName(f.field);
+  return humanizeFieldName(f.field!);
 }
 
 /** Returns the resolved value for a pass field slot given a student data record. */
@@ -76,8 +79,23 @@ export function resolveFieldValue(
   f: CanonicalField,
   data: Record<StudentFieldName, string>,
 ): string {
+  if ('text' in f && f.text !== undefined) return f.text;
   if (f.fields) return f.fields.map((fn) => data[fn]).join(f.separator ?? ' ');
-  return data[f.field];
+  return data[f.field!];
+}
+
+/**
+ * Interpolate {{variable}} template placeholders in a string using student data.
+ * Unknown variables are left as-is. Returns the original string if no template is provided.
+ */
+export function interpolateTemplate(
+  template: string,
+  data: Record<StudentFieldName, string>,
+): string {
+  return template.replace(/\{\{(\w+)\}\}/g, (_match, key: string) => {
+    if (key in data) return data[key as StudentFieldName];
+    return `{{${key}}}`;
+  });
 }
 
 // ---------------------------------------------------------------------------
@@ -166,6 +184,18 @@ export interface ThemeConfig {
 
   /** Field + optional label displayed to the right of the logo image in the Apple pass header. Apple only — ignored by Google. */
   apple_logo_text?: { field: StudentFieldName; label?: string };
+
+  /**
+   * Human-readable text displayed below the QR code barcode.
+   * Supports template variables: {{first_name}}, {{last_name}}, {{student_shortcode}},
+   * {{short_id}}, {{birthdate}}, {{valid_from}}, {{valid_until}}, {{valid_from_short}},
+   * {{valid_until_short}}, {{school_name}}, {{school_url}}.
+   *
+   * Apple Wallet: rendered as barcode `altText` (native text below QR code).
+   * Google Wallet: rendered via `cardBarcodeSectionDetails.firstBottomDetail` on the class,
+   *   referencing a `barcode_label` textModulesData entry on the object.
+   */
+  barcode_alt_text?: string;
 
   apple_overrides?:  Record<string, unknown>;
   google_overrides?: Record<string, unknown>;
