@@ -1,6 +1,6 @@
 import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
-import { KeyRound, Wallet, ArrowRight } from 'lucide-react';
+import { KeyRound, ArrowRight } from 'lucide-react';
 import { apiFetch } from '../lib/api-client';
 import { setToken, parseToken } from '../lib/auth';
 import { Input } from '@/components/ui/input';
@@ -61,11 +61,12 @@ function LoginPage() {
 
       <div className="relative z-10 w-full max-w-sm">
         {/* Brand header */}
-        <div className="mb-8 text-center">
-          <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-primary/20 shadow-lg shadow-primary/10">
-            <Wallet className="h-7 w-7 text-primary" />
-          </div>
-          <h1 className="text-xl font-semibold text-white">WalletStudentID</h1>
+        <div className="mb-8 flex flex-col items-center">
+          <img
+            src={import.meta.env.BASE_URL + 'WalletStudentID-400-dark-xp.png'}
+            alt="WalletStudentID"
+            className="w-full mb-2"
+          />
           <p className="mt-1 text-sm text-sidebar-foreground">Admin Dashboard</p>
         </div>
 
