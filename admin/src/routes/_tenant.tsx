@@ -1,6 +1,6 @@
 import { createFileRoute, redirect, Outlet, useNavigate, Link, useMatchRoute } from '@tanstack/react-router';
 import { getToken, parseToken, clearToken } from '../lib/auth';
-import { CreditCard, Palette, LogOut, Wallet } from 'lucide-react';
+import { CreditCard, Palette, LogOut } from 'lucide-react';
 
 const NAV_ITEMS = [
   { to: '/passes' as const, label: 'Passes', icon: CreditCard },
@@ -23,9 +23,11 @@ function TenantLayout() {
         <div className="flex items-center gap-8">
           {/* Brand */}
           <div className="flex items-center gap-2.5">
-            <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-primary/10">
-              <Wallet className="h-3.5 w-3.5 text-primary" />
-            </div>
+            <img
+              src={import.meta.env.BASE_URL + 'WalletStudentID-192-transp.png'}
+              alt="WalletStudentID"
+              className="h-7 w-7"
+            />
             <span className="text-sm font-semibold tracking-tight">WalletStudentID</span>
           </div>
 

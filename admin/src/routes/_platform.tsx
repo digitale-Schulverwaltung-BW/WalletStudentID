@@ -1,6 +1,6 @@
 import { createFileRoute, redirect, Outlet, useNavigate, Link, useMatchRoute } from '@tanstack/react-router';
 import { getToken, parseToken, clearToken } from '../lib/auth';
-import { Building2, Layers, LogOut, Wallet } from 'lucide-react';
+import { Building2, Layers, LogOut } from 'lucide-react';
 
 const NAV_ITEMS = [
   { to: '/tenants' as const, label: 'Tenants', icon: Building2 },
@@ -22,9 +22,11 @@ function PlatformLayout() {
       <aside className="flex w-60 flex-col bg-sidebar">
         {/* Brand */}
         <div className="flex items-center gap-3 px-5 py-5">
-          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary/20">
-            <Wallet className="h-4 w-4 text-primary" />
-          </div>
+          <img
+            src={import.meta.env.BASE_URL + 'WalletStudentID-192-transp.png'}
+            alt="WalletStudentID"
+            className="h-8 w-8"
+          />
           <div>
             <p className="text-sm font-semibold text-white">WalletStudentID</p>
             <p className="text-[11px] text-sidebar-foreground">Platform Admin</p>
