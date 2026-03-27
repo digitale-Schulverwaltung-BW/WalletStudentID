@@ -408,4 +408,36 @@ describe('POST /google-wallet/v1/callbacks', () => {
 
     expect(res.statusCode).toBe(200);
   });
+
+  // -------------------------------------------------------------------------
+  // Branch coverage: unknown eventType returns 200, no DB update
+  // -------------------------------------------------------------------------
+
+  it('returns 200 and skips DB update for unknown eventType', async () => {
+    const { body, rootPublicKeyDer } = buildValidPayload({
+      issuerId: ISSUER_ID,
+      objectId: OBJECT_ID,
+      eventType: 'unknown' as 'save', // cast to bypass type restriction
+    });
+
+    const mockFetch = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        keys: [{ keyValue: rootPublicKeyDer, protocolVersion: 'ECv2SigningOnly' }],
+      }),
+    } as Response);
+
+    const mockDb = buildMockDb();
+    const app = await buildCallbackApp({ mockFetch, mockDb });
+
+    const res = await app.inject({
+      method: 'POST',
+      url: '/google-wallet/v1/callbacks',
+      payload: body,
+    });
+
+    expect(res.statusCode).toBe(200);
+    // No DB update should have been attempted for an unknown eventType
+    expect(mockDb.update).not.toHaveBeenCalled();
+  });
 });

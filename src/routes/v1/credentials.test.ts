@@ -10,7 +10,9 @@ vi.mock('../../services/credential.service.js', () => ({
 }));
 
 import {
+  uploadAppleCredential,
   uploadGoogleCredential,
+  uploadApnsCredential,
   getCredentialStatus,
   activatePendingCredential,
 } from '../../services/credential.service.js';
@@ -38,6 +40,44 @@ async function buildApp() {
   await app.register(errorHandlerPlugin);
   await app.register(credentialRoutesPlugin, { prefix: '/v1' });
   return app;
+}
+
+// ---------------------------------------------------------------------------
+// Multipart helpers -- builds raw multipart/form-data payloads for inject()
+// ---------------------------------------------------------------------------
+const BOUNDARY = '----TestBoundary7MA4YWxkTrZu0gW';
+
+function multipartField(name: string, value: string): string {
+  return `--${BOUNDARY}\r\nContent-Disposition: form-data; name="${name}"\r\n\r\n${value}\r\n`;
+}
+
+function multipartFile(fieldname: string, filename: string, content: Buffer): Buffer {
+  const header =
+    `--${BOUNDARY}\r\n` +
+    `Content-Disposition: form-data; name="${fieldname}"; filename="${filename}"\r\n` +
+    `Content-Type: application/octet-stream\r\n\r\n`;
+  const footer = Buffer.from('\r\n');
+  return Buffer.concat([Buffer.from(header), content, footer]);
+}
+
+function multipartEnd(): string {
+  return `--${BOUNDARY}--\r\n`;
+}
+
+function buildMultipartPayload(parts: Array<{ type: 'field'; name: string; value: string } | { type: 'file'; fieldname: string; filename: string; content: Buffer }>): { payload: Buffer; headers: Record<string, string> } {
+  const buffers: Buffer[] = [];
+  for (const part of parts) {
+    if (part.type === 'field') {
+      buffers.push(Buffer.from(multipartField(part.name, part.value)));
+    } else {
+      buffers.push(multipartFile(part.fieldname, part.filename, part.content));
+    }
+  }
+  buffers.push(Buffer.from(multipartEnd()));
+  return {
+    payload: Buffer.concat(buffers),
+    headers: { 'content-type': `multipart/form-data; boundary=${BOUNDARY}` },
+  };
 }
 
 beforeEach(() => vi.clearAllMocks());
@@ -128,5 +168,221 @@ describe('POST /v1/tenants/:tenantId/credentials/:credentialId/activate', () => 
     });
 
     expect(res.statusCode).toBe(404);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Apple p12 upload (multipart)
+// ---------------------------------------------------------------------------
+describe('POST /v1/tenants/:tenantId/credentials/apple', () => {
+  const url = `/v1/tenants/${TENANT_ID}/credentials/apple`;
+  const fakeP12 = Buffer.from('fake-p12-content');
+  const APPLE_CRED = { ...CRED_RESPONSE, platform: 'apple' };
+
+  it('returns 201 on successful upload', async () => {
+    vi.mocked(uploadAppleCredential).mockResolvedValue(APPLE_CRED as never);
+    const app = await buildApp();
+
+    const { payload, headers } = buildMultipartPayload([
+      { type: 'file', fieldname: 'file', filename: 'cert.p12', content: fakeP12 },
+      { type: 'field', name: 'passphrase', value: 'my-secret' },
+    ]);
+
+    const res = await app.inject({
+      method: 'POST',
+      url,
+      payload,
+      headers,
+    });
+
+    expect(res.statusCode).toBe(201);
+    expect(JSON.parse(res.body)).toMatchObject({ platform: 'apple' });
+    expect(uploadAppleCredential).toHaveBeenCalledOnce();
+    expect(uploadAppleCredential).toHaveBeenCalledWith(
+      expect.anything(), // db
+      TENANT_ID,
+      expect.any(Buffer),
+      'my-secret',
+    );
+  });
+
+  it('returns 400 MISSING_FILE when no file provided', async () => {
+    const app = await buildApp();
+
+    const { payload, headers } = buildMultipartPayload([
+      { type: 'field', name: 'passphrase', value: 'my-secret' },
+    ]);
+
+    const res = await app.inject({
+      method: 'POST',
+      url,
+      payload,
+      headers,
+    });
+
+    expect(res.statusCode).toBe(400);
+    const body = JSON.parse(res.body);
+    expect(body.error.code).toBe('MISSING_FILE');
+  });
+
+  it('returns 400 MISSING_PASSPHRASE when no passphrase provided', async () => {
+    const app = await buildApp();
+
+    const { payload, headers } = buildMultipartPayload([
+      { type: 'file', fieldname: 'file', filename: 'cert.p12', content: fakeP12 },
+    ]);
+
+    const res = await app.inject({
+      method: 'POST',
+      url,
+      payload,
+      headers,
+    });
+
+    expect(res.statusCode).toBe(400);
+    const body = JSON.parse(res.body);
+    expect(body.error.code).toBe('MISSING_PASSPHRASE');
+  });
+});
+
+// ---------------------------------------------------------------------------
+// APNs p8 upload (multipart)
+// ---------------------------------------------------------------------------
+describe('POST /v1/tenants/:tenantId/credentials/apple-apns', () => {
+  const url = `/v1/tenants/${TENANT_ID}/credentials/apple-apns`;
+  const fakeP8 = Buffer.from('-----BEGIN PRIVATE KEY-----\nfake\n-----END PRIVATE KEY-----');
+  const VALID_KEY_ID = 'ABCDE12345'; // exactly 10 chars
+  const VALID_TEAM_ID = 'TEAM123456'; // exactly 10 chars
+  const APNS_CRED = { ...CRED_RESPONSE, platform: 'apple-apns' };
+
+  it('returns 201 on successful upload', async () => {
+    vi.mocked(uploadApnsCredential).mockResolvedValue(APNS_CRED as never);
+    const app = await buildApp();
+
+    const { payload, headers } = buildMultipartPayload([
+      { type: 'file', fieldname: 'file', filename: 'AuthKey.p8', content: fakeP8 },
+      { type: 'field', name: 'keyId', value: VALID_KEY_ID },
+      { type: 'field', name: 'teamId', value: VALID_TEAM_ID },
+    ]);
+
+    const res = await app.inject({
+      method: 'POST',
+      url,
+      payload,
+      headers,
+    });
+
+    expect(res.statusCode).toBe(201);
+    expect(JSON.parse(res.body)).toMatchObject({ platform: 'apple-apns' });
+    expect(uploadApnsCredential).toHaveBeenCalledOnce();
+    expect(uploadApnsCredential).toHaveBeenCalledWith(
+      expect.anything(), // db
+      TENANT_ID,
+      expect.any(Buffer),
+      VALID_KEY_ID,
+      VALID_TEAM_ID,
+    );
+  });
+
+  it('returns 400 MISSING_FILE when no file provided', async () => {
+    const app = await buildApp();
+
+    const { payload, headers } = buildMultipartPayload([
+      { type: 'field', name: 'keyId', value: VALID_KEY_ID },
+      { type: 'field', name: 'teamId', value: VALID_TEAM_ID },
+    ]);
+
+    const res = await app.inject({
+      method: 'POST',
+      url,
+      payload,
+      headers,
+    });
+
+    expect(res.statusCode).toBe(400);
+    const body = JSON.parse(res.body);
+    expect(body.error.code).toBe('MISSING_FILE');
+  });
+
+  it('returns 400 MISSING_KEY_ID when keyId is missing', async () => {
+    const app = await buildApp();
+
+    const { payload, headers } = buildMultipartPayload([
+      { type: 'file', fieldname: 'file', filename: 'AuthKey.p8', content: fakeP8 },
+      { type: 'field', name: 'teamId', value: VALID_TEAM_ID },
+    ]);
+
+    const res = await app.inject({
+      method: 'POST',
+      url,
+      payload,
+      headers,
+    });
+
+    expect(res.statusCode).toBe(400);
+    const body = JSON.parse(res.body);
+    expect(body.error.code).toBe('MISSING_KEY_ID');
+  });
+
+  it('returns 400 MISSING_KEY_ID when keyId is not 10 characters', async () => {
+    const app = await buildApp();
+
+    const { payload, headers } = buildMultipartPayload([
+      { type: 'file', fieldname: 'file', filename: 'AuthKey.p8', content: fakeP8 },
+      { type: 'field', name: 'keyId', value: 'SHORT' },
+      { type: 'field', name: 'teamId', value: VALID_TEAM_ID },
+    ]);
+
+    const res = await app.inject({
+      method: 'POST',
+      url,
+      payload,
+      headers,
+    });
+
+    expect(res.statusCode).toBe(400);
+    const body = JSON.parse(res.body);
+    expect(body.error.code).toBe('MISSING_KEY_ID');
+  });
+
+  it('returns 400 MISSING_TEAM_ID when teamId is missing', async () => {
+    const app = await buildApp();
+
+    const { payload, headers } = buildMultipartPayload([
+      { type: 'file', fieldname: 'file', filename: 'AuthKey.p8', content: fakeP8 },
+      { type: 'field', name: 'keyId', value: VALID_KEY_ID },
+    ]);
+
+    const res = await app.inject({
+      method: 'POST',
+      url,
+      payload,
+      headers,
+    });
+
+    expect(res.statusCode).toBe(400);
+    const body = JSON.parse(res.body);
+    expect(body.error.code).toBe('MISSING_TEAM_ID');
+  });
+
+  it('returns 400 MISSING_TEAM_ID when teamId is not 10 characters', async () => {
+    const app = await buildApp();
+
+    const { payload, headers } = buildMultipartPayload([
+      { type: 'file', fieldname: 'file', filename: 'AuthKey.p8', content: fakeP8 },
+      { type: 'field', name: 'keyId', value: VALID_KEY_ID },
+      { type: 'field', name: 'teamId', value: 'AB' },
+    ]);
+
+    const res = await app.inject({
+      method: 'POST',
+      url,
+      payload,
+      headers,
+    });
+
+    expect(res.statusCode).toBe(400);
+    const body = JSON.parse(res.body);
+    expect(body.error.code).toBe('MISSING_TEAM_ID');
   });
 });
