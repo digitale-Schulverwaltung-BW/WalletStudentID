@@ -29,7 +29,7 @@ export function FieldSlotRow({ control, positionName, index, onRemove }: FieldSl
         onChange={fieldController.onChange}
         onBlur={fieldController.onBlur}
         ref={fieldController.ref}
-        className="flex h-9 rounded-md border px-3 py-1 text-sm shadow-sm focus-visible:outline-none"
+        className="flex h-9 rounded-lg border border-border bg-card px-3 py-1 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/30 focus-visible:border-primary/50"
       >
         {STUDENT_FIELD_OPTIONS.map((opt) => (
           <option key={opt.value} value={opt.value}>

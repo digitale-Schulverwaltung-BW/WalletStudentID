@@ -2,6 +2,7 @@ import { createFileRoute, useNavigate, useBlocker } from '@tanstack/react-router
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useRef, useState, useEffect } from 'react';
 import { toast } from 'sonner';
+import { Save, RotateCcw, AlertTriangle } from 'lucide-react';
 import type { EditorView } from '@codemirror/view';
 import { apiFetch } from '@/lib/api-client';
 import { JsonEditor } from '@/components/theme-editor/JsonEditor';
@@ -160,7 +161,6 @@ function ThemeEditorPage() {
   function handleTabChange(tab: 'form' | 'json') {
     if (tab === 'json' && activeTab === 'form') {
       // Form → JSON: serialize form state and reseed the editor
-      // (editorViewRef.current is null while JSON tab is unmounted, so we remount with fresh content)
       const config = formEditorRef.current?.getConfig() ?? (lastValidConfig ?? DEFAULT_CONFIG);
       const json = JSON.stringify(config, null, 2);
       setJsonEditorSeed((s) => ({ key: s.key + 1, value: json }));
@@ -246,9 +246,9 @@ function ThemeEditorPage() {
   // ── Render ────────────────────────────────────────────────────────────────
 
   return (
-    <div className="flex flex-col h-full">
+    <div className="flex flex-col h-full -m-8">
       {/* Sticky header */}
-      <div className="sticky top-0 z-10 bg-background border-b px-6 py-3 flex items-center justify-between gap-4">
+      <div className="sticky top-0 z-10 bg-card/80 backdrop-blur-xl border-b border-border/60 px-8 py-3 flex items-center justify-between gap-4">
         <input
           type="text"
           value={themeName}
@@ -256,7 +256,7 @@ function ThemeEditorPage() {
             setThemeName(e.target.value);
             setIsDirty(true);
           }}
-          className="text-lg font-semibold bg-transparent border-none outline-none focus:ring-1 focus:ring-ring rounded px-1 -ml-1"
+          className="text-lg font-semibold bg-transparent border-none outline-none focus:ring-2 focus:ring-ring/30 rounded-lg px-2 py-1 -ml-2 transition-all"
         />
         <div className="flex items-center gap-2">
           <Button
@@ -265,6 +265,7 @@ function ThemeEditorPage() {
             onClick={handleDiscard}
             disabled={!isDirty || saveMutation.isPending}
           >
+            <RotateCcw className="h-3.5 w-3.5" />
             Discard
           </Button>
           <Button
@@ -275,8 +276,9 @@ function ThemeEditorPage() {
             className="relative"
           >
             {isDirty && !(activeTab === 'json' && hasJsonError) && (
-              <span className="absolute -top-1 -right-1 w-2 h-2 rounded-full bg-orange-400" />
+              <span className="absolute -top-1 -right-1 w-2 h-2 rounded-full bg-amber-400 ring-2 ring-card" />
             )}
+            <Save className="h-3.5 w-3.5" />
             {saveMutation.isPending ? 'Saving...' : 'Save'}
           </Button>
         </div>
@@ -287,21 +289,24 @@ function ThemeEditorPage() {
         {/* Editor pane: 60% on large screens, full-width on small */}
         <div className="lg:w-3/5 w-full overflow-auto">
           <Tabs value={activeTab} onValueChange={(v) => handleTabChange(v as 'form' | 'json')}>
-            <TabsList className="mx-4 mt-4">
+            <TabsList className="mx-6 mt-6">
               <TabsTrigger value="form">Form</TabsTrigger>
               <TabsTrigger value="json">JSON</TabsTrigger>
             </TabsList>
 
-            <TabsContent value="form" className="p-4">
+            <TabsContent value="form" className="p-6">
               {formTabJsonError && (
-                <div className="mb-3 text-xs text-red-600 bg-red-50 border border-red-200 rounded px-3 py-2">
+                <div className="mb-4 flex items-center gap-2 text-xs text-rose-600 bg-rose-50 border border-rose-200 rounded-lg px-3 py-2.5">
+                  <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
                   JSON has errors — fix them in the JSON tab first before switching to Form
                 </div>
               )}
               {error ? (
-                <div className="text-sm text-red-600">Failed to load theme.</div>
+                <div className="rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">Failed to load theme.</div>
               ) : isLoading || !lastValidConfig ? (
-                <div className="text-sm text-muted-foreground">Loading theme...</div>
+                <div className="space-y-4">
+                  {[...Array(6)].map((_, i) => <div key={i} className="skeleton h-10 w-full" />)}
+                </div>
               ) : (
                 <ThemeFormEditor
                   ref={formEditorRef}
@@ -311,11 +316,11 @@ function ThemeEditorPage() {
               )}
             </TabsContent>
 
-            <TabsContent value="json" className="p-4">
+            <TabsContent value="json" className="p-6">
               {isLoading ? (
-                <div className="text-sm text-muted-foreground">Loading theme...</div>
+                <div className="skeleton h-80 w-full" />
               ) : error ? (
-                <div className="text-sm text-red-600">Failed to load theme.</div>
+                <div className="rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">Failed to load theme.</div>
               ) : (
                 <JsonEditor
                   key={jsonEditorSeed.key}
@@ -329,9 +334,10 @@ function ThemeEditorPage() {
         </div>
 
         {/* Preview pane: 40% on large screens, full-width on small */}
-        <div className="lg:w-2/5 w-full overflow-auto p-4 border-l lg:border-l border-t lg:border-t-0">
+        <div className="lg:w-2/5 w-full overflow-auto p-6 border-l lg:border-l border-t lg:border-t-0 border-border/60 bg-muted/20">
           {hasJsonError && (
-            <div className="mb-3 text-xs text-amber-600 bg-amber-50 border border-amber-200 rounded px-3 py-2">
+            <div className="mb-4 flex items-center gap-2 text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2.5">
+              <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
               Fix JSON errors to update preview
             </div>
           )}
@@ -339,7 +345,7 @@ function ThemeEditorPage() {
             <PassPreviewWidget config={lastValidConfig} />
           ) : (
             <div className="text-sm text-muted-foreground">
-              {hasJsonError ? 'Preview unavailable — fix JSON errors' : 'Type valid JSON to see preview'}
+              {hasJsonError ? 'Preview unavailable \u2014 fix JSON errors' : 'Type valid JSON to see preview'}
             </div>
           )}
         </div>

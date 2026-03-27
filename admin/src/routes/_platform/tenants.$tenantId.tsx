@@ -1,9 +1,13 @@
 import { useState, useRef } from 'react';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { ArrowLeft, ShieldCheck, Key, Eye, Upload, ToggleLeft, ToggleRight, Copy, Check } from 'lucide-react';
 import { apiFetch } from '@/lib/api-client';
 import { getToken } from '@/lib/auth';
 import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import {
   Dialog,
@@ -47,6 +51,12 @@ const PLATFORM_LABELS: Record<Credential['platform'], string> = {
   'apple-apns': 'Apple APNs',
 };
 
+const PLATFORM_DESCRIPTIONS: Record<Credential['platform'], string> = {
+  apple: 'Signing certificate for Apple Wallet passes (.p12)',
+  google: 'Service account for Google Wallet API (.json)',
+  'apple-apns': 'Push notification key for pass updates (.p8)',
+};
+
 interface ApiKey {
   id: string;
   keyPrefix: string;
@@ -59,9 +69,9 @@ interface ApiKey {
 
 function certBadgeProps(days: number | null) {
   if (days === null) return { label: 'No cert', variant: 'neutral' as const };
-  if (days > 60) return { label: `Apple • ${days}d`, variant: 'green' as const };
-  if (days > 30) return { label: `Apple • ${days}d`, variant: 'yellow' as const };
-  return { label: `Apple • ${days}d`, variant: 'red' as const };
+  if (days > 60) return { label: `Apple \u2022 ${days}d`, variant: 'green' as const };
+  if (days > 30) return { label: `Apple \u2022 ${days}d`, variant: 'yellow' as const };
+  return { label: `Apple \u2022 ${days}d`, variant: 'red' as const };
 }
 
 function statusBadgeProps(status: Credential['status']) {
@@ -112,21 +122,25 @@ function OverviewTab({ tenantId }: { tenantId: string }) {
     queryFn: () => apiFetch<{ tenants: Tenant[] }>('/admin/api/tenants'),
   });
 
-  if (isPending) return <div className="text-sm text-muted-foreground">Loading...</div>;
-  if (error) return <div className="text-sm text-red-600">{error.message}</div>;
+  if (isPending) return <div className="space-y-3"><div className="skeleton h-4 w-48" /><div className="skeleton h-4 w-36" /></div>;
+  if (error) return <div className="rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">{error.message}</div>;
 
   const tenant = data?.tenants.find((t) => t.id === tenantId);
-  if (!tenant) return <div className="text-sm text-red-600">Tenant not found.</div>;
+  if (!tenant) return <div className="rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">Tenant not found.</div>;
 
   const badge = certBadgeProps(tenant.appleCertDaysRemaining);
 
   return (
-    <div className="space-y-4">
-      <div className="text-sm text-muted-foreground">
-        Active Passes: <span className="font-medium text-foreground">{tenant.activePassCount}</span>
+    <div className="grid gap-4 sm:grid-cols-2">
+      <div className="rounded-xl border border-border bg-card p-5 shadow-sm">
+        <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-2">Active Passes</p>
+        <p className="text-3xl font-semibold tabular-nums">{tenant.activePassCount}</p>
       </div>
-      <div className="flex items-center gap-2 text-sm text-muted-foreground">
-        Cert Health: <Badge label={badge.label} variant={badge.variant} />
+      <div className="rounded-xl border border-border bg-card p-5 shadow-sm">
+        <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-2">Cert Health</p>
+        <div className="mt-1">
+          <Badge label={badge.label} variant={badge.variant} />
+        </div>
       </div>
     </div>
   );
@@ -206,8 +220,8 @@ function CredentialsTab({ tenantId }: { tenantId: string }) {
     },
   });
 
-  if (isPending) return <div className="text-sm text-muted-foreground">Loading...</div>;
-  if (error) return <div className="text-sm text-red-600">{error.message}</div>;
+  if (isPending) return <div className="space-y-3">{[...Array(3)].map((_, i) => <div key={i} className="skeleton h-20 w-full" />)}</div>;
+  if (error) return <div className="rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">{error.message}</div>;
 
   const credentials = data?.credentials ?? [];
 
@@ -219,158 +233,187 @@ function CredentialsTab({ tenantId }: { tenantId: string }) {
         const days = expiresAt ? daysRemaining(expiresAt) : null;
 
         return (
-          <div key={platform} className="flex items-center justify-between rounded-md border px-4 py-3">
-            <div className="flex items-center gap-3">
-              <span className="text-sm font-medium">{PLATFORM_LABELS[platform]}</span>
-              {cred ? (
-                <>
-                  <Badge {...statusBadgeProps(cred.status)} />
+          <div key={platform} className="rounded-xl border border-border bg-card p-5 shadow-sm">
+            <div className="flex items-start justify-between">
+              <div className="flex items-start gap-3">
+                <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-muted shrink-0">
+                  <ShieldCheck className="h-4 w-4 text-muted-foreground" />
+                </div>
+                <div>
+                  <div className="flex items-center gap-2">
+                    <span className="text-sm font-semibold">{PLATFORM_LABELS[platform]}</span>
+                    {cred ? (
+                      <Badge {...statusBadgeProps(cred.status)} />
+                    ) : (
+                      <Badge label="No credential" variant="neutral" />
+                    )}
+                  </div>
+                  <p className="mt-0.5 text-xs text-muted-foreground">{PLATFORM_DESCRIPTIONS[platform]}</p>
                   {platform === 'apple' && days !== null && (
-                    <span className="text-xs text-muted-foreground">{days}d remaining</span>
+                    <p className="mt-1 text-xs text-muted-foreground">{days} days remaining</p>
                   )}
                   {platform === 'apple-apns' && cred?.metadata?.keyId && (
-                    <span className="text-xs text-muted-foreground">
+                    <p className="mt-1 text-xs text-muted-foreground font-mono">
                       Key: {cred.metadata.keyId} / Team: {cred.metadata.teamId}
-                    </span>
+                    </p>
                   )}
-                </>
-              ) : (
-                <Badge label="No credential" variant="neutral" />
-              )}
-            </div>
-            <div className="flex gap-2">
-              {cred && (
-                <button
-                  onClick={() =>
-                    toggleMutation.mutate({
-                      credId: cred.id,
-                      action: cred.status === 'active' ? 'deactivate' : 'activate',
-                    })
-                  }
-                  disabled={toggleMutation.isPending}
-                  className="text-xs text-muted-foreground hover:text-foreground disabled:opacity-50"
-                >
-                  {cred.status === 'active' ? 'Deactivate' : 'Activate'}
-                </button>
-              )}
-              {platform === 'apple' ? (
-                <Dialog open={appleOpen} onOpenChange={setAppleOpen}>
-                  <DialogTrigger asChild>
-                    <button className="text-xs text-primary hover:underline">Upload New</button>
-                  </DialogTrigger>
-                  <DialogContent>
-                    <DialogHeader>
-                      <DialogTitle>Upload Apple Certificate</DialogTitle>
-                    </DialogHeader>
-                    <div className="grid gap-3 py-2">
-                      <input
-                        ref={appleInputRef}
-                        type="file"
-                        accept=".p12"
-                        onChange={(e) => setAppleFile(e.target.files?.[0] ?? null)}
-                        className="text-sm"
-                      />
-                      <input
-                        type="password"
-                        placeholder="Passphrase"
-                        value={applePassphrase}
-                        onChange={(e) => setApplePassphrase(e.target.value)}
-                        className="rounded-md border px-3 py-2 text-sm"
-                      />
-                    </div>
-                    <DialogFooter>
-                      <DialogClose asChild>
-                        <button className="rounded-md border px-4 py-2 text-sm">Cancel</button>
-                      </DialogClose>
-                      <button
-                        onClick={() => uploadAppleMutation.mutate()}
-                        disabled={uploadAppleMutation.isPending || !appleFile}
-                        className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
-                      >
-                        {uploadAppleMutation.isPending ? 'Uploading...' : 'Upload'}
-                      </button>
-                    </DialogFooter>
-                  </DialogContent>
-                </Dialog>
-              ) : platform === 'google' ? (
-                <Dialog open={googleOpen} onOpenChange={setGoogleOpen}>
-                  <DialogTrigger asChild>
-                    <button className="text-xs text-primary hover:underline">Upload New</button>
-                  </DialogTrigger>
-                  <DialogContent>
-                    <DialogHeader>
-                      <DialogTitle>Upload Google Service Account</DialogTitle>
-                    </DialogHeader>
-                    <div className="py-2">
-                      <input
-                        ref={googleInputRef}
-                        type="file"
-                        accept=".json"
-                        onChange={(e) => setGoogleFile(e.target.files?.[0] ?? null)}
-                        className="text-sm"
-                      />
-                    </div>
-                    <DialogFooter>
-                      <DialogClose asChild>
-                        <button className="rounded-md border px-4 py-2 text-sm">Cancel</button>
-                      </DialogClose>
-                      <button
-                        onClick={() => uploadGoogleMutation.mutate()}
-                        disabled={uploadGoogleMutation.isPending || !googleFile}
-                        className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
-                      >
-                        {uploadGoogleMutation.isPending ? 'Uploading...' : 'Upload'}
-                      </button>
-                    </DialogFooter>
-                  </DialogContent>
-                </Dialog>
-              ) : (
-                <Dialog open={apnsOpen} onOpenChange={setApnsOpen}>
-                  <DialogTrigger asChild>
-                    <button className="text-xs text-primary hover:underline">Upload New</button>
-                  </DialogTrigger>
-                  <DialogContent>
-                    <DialogHeader>
-                      <DialogTitle>Upload APNs Push Key</DialogTitle>
-                    </DialogHeader>
-                    <div className="grid gap-3 py-2">
-                      <input
-                        ref={apnsInputRef}
-                        type="file"
-                        accept=".p8"
-                        onChange={(e) => setApnsFile(e.target.files?.[0] ?? null)}
-                        className="text-sm"
-                      />
-                      <input
-                        type="text"
-                        placeholder="10-character Key ID"
-                        value={apnsKeyId}
-                        onChange={(e) => setApnsKeyId(e.target.value)}
-                        className="rounded-md border px-3 py-2 text-sm"
-                      />
-                      <input
-                        type="text"
-                        placeholder="10-character Team ID"
-                        value={apnsTeamId}
-                        onChange={(e) => setApnsTeamId(e.target.value)}
-                        className="rounded-md border px-3 py-2 text-sm"
-                      />
-                    </div>
-                    <DialogFooter>
-                      <DialogClose asChild>
-                        <button className="rounded-md border px-4 py-2 text-sm">Cancel</button>
-                      </DialogClose>
-                      <button
-                        onClick={() => uploadApnsMutation.mutate()}
-                        disabled={uploadApnsMutation.isPending || !apnsFile || apnsKeyId.length !== 10 || apnsTeamId.length !== 10}
-                        className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
-                      >
-                        {uploadApnsMutation.isPending ? 'Uploading...' : 'Upload'}
-                      </button>
-                    </DialogFooter>
-                  </DialogContent>
-                </Dialog>
-              )}
+                </div>
+              </div>
+              <div className="flex gap-2">
+                {cred && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() =>
+                      toggleMutation.mutate({
+                        credId: cred.id,
+                        action: cred.status === 'active' ? 'deactivate' : 'activate',
+                      })
+                    }
+                    disabled={toggleMutation.isPending}
+                  >
+                    {cred.status === 'active' ? (
+                      <><ToggleRight className="h-3.5 w-3.5" /> Deactivate</>
+                    ) : (
+                      <><ToggleLeft className="h-3.5 w-3.5" /> Activate</>
+                    )}
+                  </Button>
+                )}
+                {platform === 'apple' ? (
+                  <Dialog open={appleOpen} onOpenChange={setAppleOpen}>
+                    <DialogTrigger asChild>
+                      <Button variant="outline" size="sm">
+                        <Upload className="h-3.5 w-3.5" /> Upload
+                      </Button>
+                    </DialogTrigger>
+                    <DialogContent>
+                      <DialogHeader>
+                        <DialogTitle>Upload Apple Certificate</DialogTitle>
+                      </DialogHeader>
+                      <div className="grid gap-4 py-2">
+                        <div className="grid gap-2">
+                          <Label>Certificate File (.p12)</Label>
+                          <input
+                            ref={appleInputRef}
+                            type="file"
+                            accept=".p12"
+                            onChange={(e) => setAppleFile(e.target.files?.[0] ?? null)}
+                            className="text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-primary/10 file:px-3 file:py-1.5 file:text-xs file:font-medium file:text-primary hover:file:bg-primary/20"
+                          />
+                        </div>
+                        <div className="grid gap-2">
+                          <Label>Passphrase</Label>
+                          <Input
+                            type="password"
+                            placeholder="Certificate passphrase"
+                            value={applePassphrase}
+                            onChange={(e) => setApplePassphrase(e.target.value)}
+                          />
+                        </div>
+                      </div>
+                      <DialogFooter>
+                        <DialogClose asChild>
+                          <Button variant="outline">Cancel</Button>
+                        </DialogClose>
+                        <Button
+                          onClick={() => uploadAppleMutation.mutate()}
+                          disabled={uploadAppleMutation.isPending || !appleFile}
+                        >
+                          {uploadAppleMutation.isPending ? 'Uploading...' : 'Upload'}
+                        </Button>
+                      </DialogFooter>
+                    </DialogContent>
+                  </Dialog>
+                ) : platform === 'google' ? (
+                  <Dialog open={googleOpen} onOpenChange={setGoogleOpen}>
+                    <DialogTrigger asChild>
+                      <Button variant="outline" size="sm">
+                        <Upload className="h-3.5 w-3.5" /> Upload
+                      </Button>
+                    </DialogTrigger>
+                    <DialogContent>
+                      <DialogHeader>
+                        <DialogTitle>Upload Google Service Account</DialogTitle>
+                      </DialogHeader>
+                      <div className="grid gap-4 py-2">
+                        <div className="grid gap-2">
+                          <Label>Service Account Key (.json)</Label>
+                          <input
+                            ref={googleInputRef}
+                            type="file"
+                            accept=".json"
+                            onChange={(e) => setGoogleFile(e.target.files?.[0] ?? null)}
+                            className="text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-primary/10 file:px-3 file:py-1.5 file:text-xs file:font-medium file:text-primary hover:file:bg-primary/20"
+                          />
+                        </div>
+                      </div>
+                      <DialogFooter>
+                        <DialogClose asChild>
+                          <Button variant="outline">Cancel</Button>
+                        </DialogClose>
+                        <Button
+                          onClick={() => uploadGoogleMutation.mutate()}
+                          disabled={uploadGoogleMutation.isPending || !googleFile}
+                        >
+                          {uploadGoogleMutation.isPending ? 'Uploading...' : 'Upload'}
+                        </Button>
+                      </DialogFooter>
+                    </DialogContent>
+                  </Dialog>
+                ) : (
+                  <Dialog open={apnsOpen} onOpenChange={setApnsOpen}>
+                    <DialogTrigger asChild>
+                      <Button variant="outline" size="sm">
+                        <Upload className="h-3.5 w-3.5" /> Upload
+                      </Button>
+                    </DialogTrigger>
+                    <DialogContent>
+                      <DialogHeader>
+                        <DialogTitle>Upload APNs Push Key</DialogTitle>
+                      </DialogHeader>
+                      <div className="grid gap-4 py-2">
+                        <div className="grid gap-2">
+                          <Label>Push Key (.p8)</Label>
+                          <input
+                            ref={apnsInputRef}
+                            type="file"
+                            accept=".p8"
+                            onChange={(e) => setApnsFile(e.target.files?.[0] ?? null)}
+                            className="text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-primary/10 file:px-3 file:py-1.5 file:text-xs file:font-medium file:text-primary hover:file:bg-primary/20"
+                          />
+                        </div>
+                        <div className="grid gap-2">
+                          <Label>Key ID (10 characters)</Label>
+                          <Input
+                            placeholder="10-character Key ID"
+                            value={apnsKeyId}
+                            onChange={(e) => setApnsKeyId(e.target.value)}
+                          />
+                        </div>
+                        <div className="grid gap-2">
+                          <Label>Team ID (10 characters)</Label>
+                          <Input
+                            placeholder="10-character Team ID"
+                            value={apnsTeamId}
+                            onChange={(e) => setApnsTeamId(e.target.value)}
+                          />
+                        </div>
+                      </div>
+                      <DialogFooter>
+                        <DialogClose asChild>
+                          <Button variant="outline">Cancel</Button>
+                        </DialogClose>
+                        <Button
+                          onClick={() => uploadApnsMutation.mutate()}
+                          disabled={uploadApnsMutation.isPending || !apnsFile || apnsKeyId.length !== 10 || apnsTeamId.length !== 10}
+                        >
+                          {uploadApnsMutation.isPending ? 'Uploading...' : 'Upload'}
+                        </Button>
+                      </DialogFooter>
+                    </DialogContent>
+                  </Dialog>
+                )}
+              </div>
             </div>
           </div>
         );
@@ -410,21 +453,21 @@ function ApiKeysTab({ tenantId }: { tenantId: string }) {
     onSuccess: () => void queryClient.invalidateQueries({ queryKey: ['admin', 'api-keys', tenantId] }),
   });
 
-  if (isPending) return <div className="text-sm text-muted-foreground">Loading...</div>;
-  if (error) return <div className="text-sm text-red-600">{error.message}</div>;
+  if (isPending) return <div className="space-y-3"><div className="skeleton h-9 w-32 ml-auto" /><div className="skeleton h-16 w-full" /><div className="skeleton h-16 w-full" /></div>;
+  if (error) return <div className="rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">{error.message}</div>;
 
   const keys = data?.keys ?? [];
 
   return (
     <div>
       <div className="mb-4 flex justify-end">
-        <button
+        <Button
           onClick={() => generateMutation.mutate()}
           disabled={generateMutation.isPending}
-          className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
         >
+          <Key className="h-4 w-4" />
           {generateMutation.isPending ? 'Generating...' : 'Generate Key'}
-        </button>
+        </Button>
       </div>
 
       {/* Reveal modal after key generation */}
@@ -433,82 +476,93 @@ function ApiKeysTab({ tenantId }: { tenantId: string }) {
           <DialogHeader>
             <DialogTitle>New API Key Created</DialogTitle>
           </DialogHeader>
-          <p className="text-sm text-muted-foreground">Copy your key now — it won&apos;t be shown again.</p>
-          <input
-            readOnly
-            value={revealedKey ?? ''}
-            className="w-full rounded-md border bg-muted px-3 py-2 font-mono text-sm"
-          />
-          <DialogFooter>
-            <button
+          <p className="text-sm text-muted-foreground">Copy your key now &mdash; it won&apos;t be shown again.</p>
+          <div className="flex items-center gap-2">
+            <input
+              readOnly
+              value={revealedKey ?? ''}
+              className="flex-1 rounded-lg border border-border bg-muted px-3 py-2 font-mono text-sm"
+            />
+            <Button
+              variant="outline"
+              size="icon"
               onClick={() => {
                 if (revealedKey) {
                   void navigator.clipboard.writeText(revealedKey).then(() => setCopied(true));
                 }
               }}
-              className="rounded-md border px-4 py-2 text-sm font-medium hover:bg-accent"
             >
-              {copied ? 'Copied!' : 'Copy'}
-            </button>
+              {copied ? <Check className="h-4 w-4 text-emerald-600" /> : <Copy className="h-4 w-4" />}
+            </Button>
+          </div>
+          <DialogFooter>
             <DialogClose asChild>
-              <button className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90">
-                Done
-              </button>
+              <Button>Done</Button>
             </DialogClose>
           </DialogFooter>
         </DialogContent>
       </Dialog>
 
       {keys.length === 0 ? (
-        <p className="text-sm text-muted-foreground">No API keys yet.</p>
+        <div className="flex flex-col items-center justify-center rounded-xl border-2 border-dashed border-border bg-card py-12 text-center">
+          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-muted mb-3">
+            <Key className="h-5 w-5 text-muted-foreground" />
+          </div>
+          <p className="text-sm font-medium">No API keys yet</p>
+          <p className="mt-1 text-xs text-muted-foreground">Generate a key to enable API access.</p>
+        </div>
       ) : (
-        <table className="w-full text-sm">
-          <thead>
-            <tr className="border-b text-left text-muted-foreground">
-              <th className="pb-2 pr-4 font-medium">Key</th>
-              <th className="pb-2 pr-4 font-medium">Created</th>
-              <th className="pb-2 font-medium">Actions</th>
-            </tr>
-          </thead>
-          <tbody>
-            {keys.map((key) => (
-              <tr key={key.id} className="border-b last:border-0">
-                <td className="py-3 pr-4 font-mono">{maskKey(key.keyPrefix, key.keyLast4)}</td>
-                <td className="py-3 pr-4 text-muted-foreground">
-                  {new Date(key.createdAt).toLocaleDateString()}
-                </td>
-                <td className="py-3">
-                  {key.revokedAt ? (
-                    <Badge label="Revoked" variant="neutral" />
-                  ) : (
-                    <AlertDialog>
-                      <AlertDialogTrigger asChild>
-                        <button className="text-xs text-red-600 hover:text-red-700">Revoke</button>
-                      </AlertDialogTrigger>
-                      <AlertDialogContent>
-                        <AlertDialogHeader>
-                          <AlertDialogTitle>Revoke this key?</AlertDialogTitle>
-                          <AlertDialogDescription>
-                            Revoking <span className="font-mono">{maskKey(key.keyPrefix, key.keyLast4)}</span> will immediately invalidate it. This cannot be undone.
-                          </AlertDialogDescription>
-                        </AlertDialogHeader>
-                        <AlertDialogFooter>
-                          <AlertDialogCancel>Cancel</AlertDialogCancel>
-                          <AlertDialogAction
-                            onClick={() => revokeMutation.mutate(key.id)}
-                            disabled={revokeMutation.isPending}
-                          >
-                            {revokeMutation.isPending ? 'Revoking...' : 'Revoke'}
-                          </AlertDialogAction>
-                        </AlertDialogFooter>
-                      </AlertDialogContent>
-                    </AlertDialog>
-                  )}
-                </td>
+        <div className="rounded-xl border border-border bg-card shadow-sm overflow-hidden">
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="border-b border-border/60 bg-muted/40">
+                <th className="px-5 py-3 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">Key</th>
+                <th className="px-5 py-3 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">Created</th>
+                <th className="px-5 py-3 text-right text-xs font-semibold uppercase tracking-wider text-muted-foreground">Actions</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {keys.map((key) => (
+                <tr key={key.id} className="border-b border-border/40 last:border-0 hover:bg-muted/30 transition-colors">
+                  <td className="px-5 py-3.5 font-mono text-xs">{maskKey(key.keyPrefix, key.keyLast4)}</td>
+                  <td className="px-5 py-3.5 text-muted-foreground">
+                    {new Date(key.createdAt).toLocaleDateString()}
+                  </td>
+                  <td className="px-5 py-3.5 text-right">
+                    {key.revokedAt ? (
+                      <Badge label="Revoked" variant="neutral" />
+                    ) : (
+                      <AlertDialog>
+                        <AlertDialogTrigger asChild>
+                          <Button variant="ghost" size="sm" className="text-destructive hover:text-destructive">
+                            Revoke
+                          </Button>
+                        </AlertDialogTrigger>
+                        <AlertDialogContent>
+                          <AlertDialogHeader>
+                            <AlertDialogTitle>Revoke this key?</AlertDialogTitle>
+                            <AlertDialogDescription>
+                              Revoking <span className="font-mono">{maskKey(key.keyPrefix, key.keyLast4)}</span> will immediately invalidate it. This cannot be undone.
+                            </AlertDialogDescription>
+                          </AlertDialogHeader>
+                          <AlertDialogFooter>
+                            <AlertDialogCancel>Cancel</AlertDialogCancel>
+                            <AlertDialogAction
+                              onClick={() => revokeMutation.mutate(key.id)}
+                              disabled={revokeMutation.isPending}
+                            >
+                              {revokeMutation.isPending ? 'Revoking...' : 'Revoke'}
+                            </AlertDialogAction>
+                          </AlertDialogFooter>
+                        </AlertDialogContent>
+                      </AlertDialog>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
     </div>
   );
@@ -526,18 +580,30 @@ function TenantDetailPage() {
 
   return (
     <div>
-      <div className="mb-6 flex items-center gap-3">
-        <Link to="/tenants" className="text-sm text-muted-foreground hover:text-foreground">
-          ← Tenants
+      {/* Breadcrumb + title */}
+      <div className="mb-6">
+        <Link to="/tenants" className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors mb-2">
+          <ArrowLeft className="h-3.5 w-3.5" />
+          Back to Tenants
         </Link>
-        <h1 className="text-xl font-semibold">{tenant?.name ?? tenantId}</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">{tenant?.name ?? 'Loading...'}</h1>
+        {tenant && <p className="mt-0.5 text-sm text-muted-foreground">{tenant.slug}</p>}
       </div>
 
       <Tabs defaultValue="overview">
         <TabsList>
-          <TabsTrigger value="overview">Overview</TabsTrigger>
-          <TabsTrigger value="credentials">Credentials</TabsTrigger>
-          <TabsTrigger value="api-keys">API Keys</TabsTrigger>
+          <TabsTrigger value="overview">
+            <Eye className="h-3.5 w-3.5 mr-1.5" />
+            Overview
+          </TabsTrigger>
+          <TabsTrigger value="credentials">
+            <ShieldCheck className="h-3.5 w-3.5 mr-1.5" />
+            Credentials
+          </TabsTrigger>
+          <TabsTrigger value="api-keys">
+            <Key className="h-3.5 w-3.5 mr-1.5" />
+            API Keys
+          </TabsTrigger>
         </TabsList>
 
         <TabsContent value="overview" className="pt-4">

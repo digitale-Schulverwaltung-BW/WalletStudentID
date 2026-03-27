@@ -320,7 +320,7 @@ export const ThemeFormEditor = forwardRef<ThemeFormEditorHandle, ThemeFormEditor
             <select
               value={applePassStyle}
               onChange={(e) => handleApplePassStyleChange(e.target.value as ApplePassStyle)}
-              className="flex h-9 rounded-md border px-3 py-1 text-sm shadow-sm focus-visible:outline-none"
+              className="flex h-9 rounded-lg border border-border bg-card px-3 py-1 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/30 focus-visible:border-primary/50"
             >
               <option value="generic">Generic</option>
               <option value="storeCard">Store Card</option>
@@ -337,7 +337,7 @@ export const ThemeFormEditor = forwardRef<ThemeFormEditorHandle, ThemeFormEditor
             <select
               value={appleLogoTextField}
               onChange={(e) => handleAppleLogoTextFieldChange(e.target.value as StudentFieldName | '')}
-              className="flex h-9 rounded-md border px-3 py-1 text-sm shadow-sm focus-visible:outline-none"
+              className="flex h-9 rounded-lg border border-border bg-card px-3 py-1 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/30 focus-visible:border-primary/50"
             >
               <option value="">— not set —</option>
               {STUDENT_FIELD_OPTIONS.map((opt) => (

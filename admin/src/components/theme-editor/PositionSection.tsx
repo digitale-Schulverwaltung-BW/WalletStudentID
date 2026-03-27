@@ -2,6 +2,7 @@ import { type Control, type FieldArrayWithId } from 'react-hook-form';
 
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Plus } from 'lucide-react';
 import { FieldSlotRow } from './FieldSlotRow';
 import { type CombinedSlotEntry, type FormValues, type PositionName } from './theme-form-utils';
 
@@ -31,6 +32,8 @@ export function PositionSection({
   const capLabel = cap === Infinity ? '\u221e' : String(cap);
   const atCap = cap !== Infinity && fields.length >= cap;
 
+  const hasRows = fields.length > 0 || combinedSlots.length > 0;
+
   return (
     <div className="space-y-2">
       <div className="flex items-center gap-2">
@@ -39,30 +42,42 @@ export function PositionSection({
           label={`${fields.length} / ${capLabel}`}
           variant={atCap ? 'yellow' : 'neutral'}
         />
+        {/* Add button inline with header when no rows exist */}
+        {!hasRows && (
+          <Button variant="ghost" size="sm" type="button" onClick={onAppend} disabled={disableAdd} className="ml-auto h-7 text-xs text-muted-foreground">
+            <Plus className="h-3 w-3" />
+            Add field
+          </Button>
+        )}
       </div>
 
       {combinedSlots.map((entry) => (
         <div
           key={entry.originalIndex}
-          className="text-sm text-muted-foreground italic px-2 py-1 rounded border bg-muted"
+          className="text-sm text-muted-foreground italic px-3 py-1.5 rounded-lg border border-border/60 bg-muted/50"
         >
           Combined field — edit via JSON tab: {Array.isArray(entry.slot.fields) ? entry.slot.fields.join(', ') : String(entry.slot.fields)}
         </div>
       ))}
 
       {fields.map((f, i) => (
-        <FieldSlotRow
-          key={f.id}
-          control={control}
-          positionName={positionName}
-          index={i}
-          onRemove={() => onRemove(i)}
-        />
+        <div key={f.id} className="flex items-center gap-1">
+          <div className="flex-1 min-w-0">
+            <FieldSlotRow
+              control={control}
+              positionName={positionName}
+              index={i}
+              onRemove={() => onRemove(i)}
+            />
+          </div>
+          {/* Add button sits after the last row's delete icon */}
+          {i === fields.length - 1 && (
+            <Button variant="ghost" size="icon" type="button" onClick={onAppend} disabled={disableAdd} className="h-8 w-8 shrink-0 text-muted-foreground" title="Add field">
+              <Plus className="h-3.5 w-3.5" />
+            </Button>
+          )}
+        </div>
       ))}
-
-      <Button variant="outline" size="sm" type="button" onClick={onAppend} disabled={disableAdd}>
-        + Add field
-      </Button>
     </div>
   );
 }

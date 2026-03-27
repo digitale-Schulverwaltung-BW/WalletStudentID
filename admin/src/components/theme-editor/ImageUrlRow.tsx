@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { Image, ImageOff } from 'lucide-react';
 
 import { Input } from '@/components/ui/input';
 
@@ -22,31 +23,38 @@ export function ImageUrlRow({ label, value, onChange }: ImageUrlRowProps) {
       return;
     }
     setStatus('idle');
-    const img = new Image();
+    const img = new window.Image();
     img.onload = () => setStatus('ok');
     img.onerror = () => setStatus('error');
     img.src = value;
   }, [value]);
 
   return (
-    <div className="flex flex-col gap-1">
-      <div className="flex items-center gap-3">
-        <span className="w-24 text-sm font-medium">{label}</span>
+    <div className="flex items-start gap-3 rounded-lg border border-border/60 bg-card p-3">
+      {/* Image preview square */}
+      <div className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-border/40 bg-muted/50">
+        {status === 'ok' && value ? (
+          <img src={value} alt={label} className="h-full w-full object-contain" />
+        ) : status === 'error' ? (
+          <ImageOff className="h-5 w-5 text-rose-400" />
+        ) : (
+          <Image className="h-5 w-5 text-muted-foreground/40" />
+        )}
+      </div>
+
+      {/* Label + input */}
+      <div className="flex flex-1 flex-col gap-1.5 min-w-0">
+        <span className="text-xs font-semibold text-muted-foreground">{label}</span>
         <Input
           value={value}
           onChange={(e) => onChange(e.target.value)}
           placeholder="https://..."
-          className="flex-1"
+          className="h-8 text-xs"
         />
+        {status === 'error' && (
+          <p className="text-[11px] text-rose-500">Image could not be loaded</p>
+        )}
       </div>
-
-      {status === 'ok' && value && (
-        <img src={value} alt="" className="mt-1 h-12 w-auto self-start border rounded" />
-      )}
-
-      {status === 'error' && (
-        <p className="text-xs text-red-500 mt-1">Image could not be loaded</p>
-      )}
     </div>
   );
 }

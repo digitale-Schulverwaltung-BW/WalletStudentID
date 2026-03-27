@@ -1,27 +1,112 @@
 @import "tailwindcss";
 
 @theme {
-  --color-background: hsl(0 0% 100%);
-  --color-foreground: hsl(240 10% 3.9%);
+  --font-sans: "DM Sans", ui-sans-serif, system-ui, sans-serif;
+
+  /* Indigo-driven palette — evokes Apple Wallet's premium dark feel */
+  --color-background: hsl(40 20% 98%);
+  --color-foreground: hsl(224 30% 14%);
+
   --color-card: hsl(0 0% 100%);
-  --color-card-foreground: hsl(240 10% 3.9%);
-  --color-primary: hsl(240 5.9% 10%);
-  --color-primary-foreground: hsl(0 0% 98%);
-  --color-secondary: hsl(240 4.8% 95.9%);
-  --color-secondary-foreground: hsl(240 5.9% 10%);
-  --color-muted: hsl(240 4.8% 95.9%);
-  --color-muted-foreground: hsl(240 3.8% 46.1%);
-  --color-accent: hsl(240 4.8% 95.9%);
-  --color-accent-foreground: hsl(240 5.9% 10%);
-  --color-destructive: hsl(0 84.2% 60.2%);
-  --color-destructive-foreground: hsl(0 0% 98%);
-  --color-border: hsl(240 5.9% 90%);
-  --color-input: hsl(240 5.9% 90%);
-  --color-ring: hsl(240 5.9% 10%);
-  --radius: 0.5rem;
+  --color-card-foreground: hsl(224 30% 14%);
+
+  --color-primary: hsl(239 84% 67%);
+  --color-primary-foreground: hsl(0 0% 100%);
+
+  --color-secondary: hsl(226 15% 94%);
+  --color-secondary-foreground: hsl(224 30% 14%);
+
+  --color-muted: hsl(226 15% 94%);
+  --color-muted-foreground: hsl(224 10% 47%);
+
+  --color-accent: hsl(226 15% 94%);
+  --color-accent-foreground: hsl(224 30% 14%);
+
+  --color-destructive: hsl(0 72% 51%);
+  --color-destructive-foreground: hsl(0 0% 100%);
+
+  --color-border: hsl(226 15% 90%);
+  --color-input: hsl(226 15% 90%);
+  --color-ring: hsl(239 84% 67%);
+
+  --radius: 0.625rem;
+
+  /* Sidebar tokens for dark navigation */
+  --color-sidebar: hsl(224 40% 10%);
+  --color-sidebar-foreground: hsl(226 15% 75%);
+  --color-sidebar-active: hsl(239 84% 67%);
+  --color-sidebar-hover: hsl(224 30% 16%);
+
+  /* Extended palette */
+  --color-success: hsl(152 69% 41%);
+  --color-warning: hsl(38 92% 50%);
 }
 
+/* Global resets & defaults */
 body {
   background-color: var(--color-background);
   color: var(--color-foreground);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* Smooth transitions for interactive elements */
+*, *::before, *::after {
+  transition-property: color, background-color, border-color, box-shadow, opacity;
+  transition-duration: 0ms;
+  transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+}
+a, button, input, select, [role="tab"], [role="checkbox"] {
+  transition-duration: 150ms;
+}
+
+/* Scrollbar styling */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: hsl(226 15% 82%);
+  border-radius: 3px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: hsl(226 15% 70%);
+}
+
+/* Loading pulse animation */
+@keyframes shimmer {
+  0% { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+
+.skeleton {
+  background: linear-gradient(
+    90deg,
+    hsl(226 15% 94%) 25%,
+    hsl(226 15% 88%) 50%,
+    hsl(226 15% 94%) 75%
+  );
+  background-size: 200% 100%;
+  animation: shimmer 1.5s ease-in-out infinite;
+  border-radius: var(--radius);
+}
+
+/* Fade-in animation for page content */
+@keyframes fadeInUp {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-in-page {
+  animation: fadeInUp 0.3s ease-out;
 }

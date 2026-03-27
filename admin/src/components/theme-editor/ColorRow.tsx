@@ -33,7 +33,7 @@ export function ColorRow({ label, value, onChange, badge }: ColorRowProps) {
         type="color"
         value={isValidHex(value) ? value : '#000000'}
         onChange={(e) => onChange(e.target.value)}
-        className="h-9 w-12 cursor-pointer rounded border p-0.5"
+        className="h-9 w-12 cursor-pointer rounded-lg border border-border bg-card shadow-sm p-0.5"
       />
 
       <Input

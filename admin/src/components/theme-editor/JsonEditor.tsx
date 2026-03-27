@@ -87,5 +87,5 @@ export function JsonEditor({ initialValue, onChange, viewRef }: JsonEditorProps)
     };
   }, []); // INTENTIONALLY empty — initialValue seeds the editor ONCE at mount only
 
-  return <div ref={containerRef} className="h-full overflow-auto border rounded-md" />;
+  return <div ref={containerRef} className="h-full overflow-auto rounded-lg border border-border bg-card shadow-sm" />;
 }

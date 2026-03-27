@@ -1,7 +1,7 @@
 import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState, useEffect } from 'react';
-import { ChevronUp, ChevronDown } from 'lucide-react';
+import { ChevronUp, ChevronDown, Search, CreditCard, Send, Ban, ChevronLeft, ChevronRight } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiFetch } from '@/lib/api-client';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -15,7 +15,6 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Badge } from '@/components/ui/badge';
-import { Input } from '@/components/ui/input';
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -105,9 +104,17 @@ const SORTABLE_KEYS = new Set(['name', 'status', 'created_at', 'valid_until']);
 
 function platformDotClass(status: 'success' | 'failed' | 'pending'): string {
   switch (status) {
-    case 'success': return 'bg-green-500';
-    case 'failed':  return 'bg-red-500';
-    case 'pending': return 'bg-gray-300';
+    case 'success': return 'bg-emerald-500';
+    case 'failed':  return 'bg-rose-500';
+    case 'pending': return 'bg-slate-300';
+  }
+}
+
+function platformLabel(status: 'success' | 'failed' | 'pending'): string {
+  switch (status) {
+    case 'success': return 'Installed';
+    case 'failed':  return 'Failed';
+    case 'pending': return 'Pending';
   }
 }
 
@@ -120,7 +127,7 @@ function statusBadgeProps(status: PassRow['status']): { label: string; variant: 
 }
 
 function formatDate(iso: string | null | undefined): string {
-  if (!iso) return '—';
+  if (!iso) return '\u2014';
   return new Date(iso).toLocaleDateString();
 }
 
@@ -286,11 +293,14 @@ function PassesPage() {
     <div>
       {/* Page header */}
       <div className="mb-6">
-        <h1 className="text-xl font-semibold">Passes</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">Passes</h1>
+        <p className="mt-1 text-sm text-muted-foreground">
+          {total > 0 ? `${total} total passes` : 'Manage student wallet passes'}
+        </p>
       </div>
 
       {/* Status tabs */}
-      <div className="flex gap-1 mb-4 border-b">
+      <div className="flex gap-1 mb-4 border-b border-border/60">
         {STATUS_TABS.map((tab) => {
           const isActive = status === tab.value;
           return (
@@ -298,7 +308,7 @@ function PassesPage() {
               key={tab.value}
               onClick={() => handleTabClick(tab.value)}
               className={[
-                'px-4 py-2 text-sm font-medium transition-colors',
+                'px-4 py-2 text-sm font-medium transition-all -mb-px',
                 isActive
                   ? 'border-b-2 border-primary text-primary'
                   : 'text-muted-foreground hover:text-foreground',
@@ -310,20 +320,23 @@ function PassesPage() {
         })}
       </div>
 
-      {/* Search box + theme filter */}
+      {/* Search + filter bar */}
       <div className="flex gap-3 mb-4">
-        <Input
-          className="max-w-sm"
-          placeholder="Search by name or shortcode..."
-          value={localQ}
-          onChange={(e) => setLocalQ(e.target.value)}
-          onKeyDown={handleSearchKeyDown}
-          onBlur={handleSearchBlur}
-        />
+        <div className="relative max-w-sm flex-1">
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground/50" />
+          <input
+            className="flex h-9 w-full rounded-lg border border-border bg-card pl-9 pr-3 text-sm shadow-sm transition-all placeholder:text-muted-foreground/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/30 focus-visible:border-primary/50"
+            placeholder="Search by name or shortcode..."
+            value={localQ}
+            onChange={(e) => setLocalQ(e.target.value)}
+            onKeyDown={handleSearchKeyDown}
+            onBlur={handleSearchBlur}
+          />
+        </div>
         <select
           value={themeId}
           onChange={(e) => handleThemeChange(e.target.value)}
-          className="h-9 rounded-md border border-input bg-background px-3 text-sm"
+          className="h-9 rounded-lg border border-border bg-card px-3 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/30"
         >
           <option value="">All themes</option>
           {themeOptions.map((t) => (
@@ -334,145 +347,181 @@ function PassesPage() {
 
       {/* Table */}
       {isLoading ? (
-        <div className="text-sm text-muted-foreground">Loading passes...</div>
+        <div className="rounded-xl border border-border bg-card shadow-sm overflow-hidden">
+          <div className="border-b border-border/60 bg-muted/40 px-5 py-3">
+            <div className="skeleton h-3 w-full max-w-md" />
+          </div>
+          {[...Array(5)].map((_, i) => (
+            <div key={i} className="flex items-center gap-4 border-b border-border/60 px-5 py-4 last:border-0">
+              <div className="skeleton h-4 w-4" />
+              <div className="skeleton h-4 w-40" />
+              <div className="skeleton h-4 w-24" />
+              <div className="skeleton h-5 w-20" />
+            </div>
+          ))}
+        </div>
       ) : error ? (
-        <div className="text-sm text-red-600">Failed to load passes.</div>
+        <div className="rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">Failed to load passes.</div>
       ) : passes.length === 0 ? (
-        <p className="text-sm text-muted-foreground">
-          {hasSearch ? 'No passes match your search.' : 'No passes found.'}
-        </p>
+        <div className="flex flex-col items-center justify-center rounded-xl border-2 border-dashed border-border bg-card py-16 text-center">
+          <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-muted mb-4">
+            <CreditCard className="h-6 w-6 text-muted-foreground" />
+          </div>
+          <p className="text-sm font-medium text-foreground">
+            {hasSearch ? 'No passes match your search' : 'No passes found'}
+          </p>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {hasSearch ? 'Try adjusting your filters.' : 'Passes will appear here once created via API.'}
+          </p>
+        </div>
       ) : (
         <>
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="border-b text-left text-muted-foreground">
-                <th className="pb-2 pl-3 pr-2 w-10">
-                  <Checkbox
-                    checked={
-                      passes.length > 0 && selectedIds.size === passes.length
-                        ? true
-                        : selectedIds.size > 0
-                          ? 'indeterminate'
-                          : false
-                    }
-                    onCheckedChange={toggleAll}
-                  />
-                </th>
-                {SORTABLE_COLUMNS.map((col) => {
-                  const isSorted = sort === col.key;
-                  const canSort  = SORTABLE_KEYS.has(col.key);
+          <div className="rounded-xl border border-border bg-card shadow-sm overflow-hidden">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-b border-border/60 bg-muted/40">
+                  <th className="px-5 py-3 w-10">
+                    <Checkbox
+                      checked={
+                        passes.length > 0 && selectedIds.size === passes.length
+                          ? true
+                          : selectedIds.size > 0
+                            ? 'indeterminate'
+                            : false
+                      }
+                      onCheckedChange={toggleAll}
+                    />
+                  </th>
+                  {SORTABLE_COLUMNS.map((col) => {
+                    const isSorted = sort === col.key;
+                    const canSort  = SORTABLE_KEYS.has(col.key);
+                    return (
+                      <th
+                        key={col.key}
+                        className={[
+                          'px-5 py-3 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground',
+                          canSort ? 'cursor-pointer select-none hover:text-foreground transition-colors' : '',
+                        ].join(' ')}
+                        onClick={() => canSort && handleSort(col.key)}
+                      >
+                        <span className="inline-flex items-center gap-1">
+                          {col.label}
+                          {isSorted && (
+                            dir === 'asc'
+                              ? <ChevronUp className="w-3 h-3" />
+                              : <ChevronDown className="w-3 h-3" />
+                          )}
+                        </span>
+                      </th>
+                    );
+                  })}
+                </tr>
+              </thead>
+              <tbody>
+                {passes.map((pass) => {
+                  const badge = statusBadgeProps(pass.status);
+                  const name  = `${pass.studentData.first_name} ${pass.studentData.last_name}`.trim();
+                  const validUntil = typeof pass.studentData.valid_until === 'string'
+                    ? pass.studentData.valid_until
+                    : null;
                   return (
-                    <th
-                      key={col.key}
+                    <tr
+                      key={pass.id}
+                      onClick={() => handleRowClick(pass.id)}
                       className={[
-                        'pb-2 pr-4 font-medium',
-                        canSort ? 'cursor-pointer select-none hover:text-foreground' : '',
+                        'border-b border-border/40 last:border-0 cursor-pointer hover:bg-muted/30 transition-colors',
+                        selectedIds.has(pass.id) ? 'bg-primary/5' : '',
                       ].join(' ')}
-                      onClick={() => canSort && handleSort(col.key)}
                     >
-                      <span className="inline-flex items-center gap-1">
-                        {col.label}
-                        {isSorted && (
-                          dir === 'asc'
-                            ? <ChevronUp className="w-3 h-3" />
-                            : <ChevronDown className="w-3 h-3" />
-                        )}
-                      </span>
-                    </th>
+                      <td className="px-5 py-3.5" onClick={(e) => e.stopPropagation()}>
+                        <Checkbox
+                          checked={selectedIds.has(pass.id)}
+                          onCheckedChange={() => toggleOne(pass.id)}
+                        />
+                      </td>
+                      <td className="px-5 py-3.5 font-medium">{name}</td>
+                      <td className="px-5 py-3.5 text-muted-foreground">
+                        {pass.themeName ?? '\u2014'}
+                      </td>
+                      <td className="px-5 py-3.5 font-mono text-xs text-muted-foreground">
+                        {pass.studentData.student_shortcode}
+                      </td>
+                      <td className="px-5 py-3.5">
+                        <Badge label={badge.label} variant={badge.variant} />
+                      </td>
+                      <td className="px-5 py-3.5 text-muted-foreground tabular-nums">
+                        {formatDate(pass.createdAt)}
+                      </td>
+                      <td className="px-5 py-3.5 text-muted-foreground tabular-nums">
+                        {formatDate(validUntil)}
+                      </td>
+                      <td className="px-5 py-3.5">
+                        <span className="inline-flex items-center gap-2">
+                          <span className="inline-flex items-center gap-1" title={`Apple: ${platformLabel(pass.appleStatus)}`}>
+                            <span className={`inline-block w-2 h-2 rounded-full ${platformDotClass(pass.appleStatus)}`} />
+                            <span className="text-[10px] text-muted-foreground"></span>
+                          </span>
+                          <span className="inline-flex items-center gap-1" title={`Google: ${platformLabel(pass.googleStatus)}`}>
+                            <span className={`inline-block w-2 h-2 rounded-full ${platformDotClass(pass.googleStatus)}`} />
+                            <span className="text-[10px] text-muted-foreground"></span>
+                          </span>
+                        </span>
+                      </td>
+                    </tr>
                   );
                 })}
-              </tr>
-            </thead>
-            <tbody>
-              {passes.map((pass) => {
-                const badge = statusBadgeProps(pass.status);
-                const name  = `${pass.studentData.first_name} ${pass.studentData.last_name}`.trim();
-                const validUntil = typeof pass.studentData.valid_until === 'string'
-                  ? pass.studentData.valid_until
-                  : null;
-                return (
-                  <tr
-                    key={pass.id}
-                    onClick={() => handleRowClick(pass.id)}
-                    className={[
-                      'border-b last:border-0 cursor-pointer hover:bg-muted/50 transition-colors',
-                      selectedIds.has(pass.id) ? 'bg-blue-50' : '',
-                    ].join(' ')}
-                  >
-                    <td className="py-3 pl-3 pr-2" onClick={(e) => e.stopPropagation()}>
-                      <Checkbox
-                        checked={selectedIds.has(pass.id)}
-                        onCheckedChange={() => toggleOne(pass.id)}
-                      />
-                    </td>
-                    <td className="py-3 pr-4 font-medium">{name}</td>
-                    <td className="py-3 pr-4 text-muted-foreground">
-                      {pass.themeName ?? '—'}
-                    </td>
-                    <td className="py-3 pr-4 font-mono text-xs text-muted-foreground">
-                      {pass.studentData.student_shortcode}
-                    </td>
-                    <td className="py-3 pr-4">
-                      <Badge label={badge.label} variant={badge.variant} />
-                    </td>
-                    <td className="py-3 pr-4 text-muted-foreground">
-                      {formatDate(pass.createdAt)}
-                    </td>
-                    <td className="py-3 text-muted-foreground">
-                      {formatDate(validUntil)}
-                    </td>
-                    <td className="py-3">
-                      <span className="inline-flex items-center gap-1.5">
-                        <span title={`Apple: ${pass.appleStatus}`} className={`inline-block w-2 h-2 rounded-full ${platformDotClass(pass.appleStatus)}`} />
-                        <span title={`Google: ${pass.googleStatus}`} className={`inline-block w-2 h-2 rounded-full ${platformDotClass(pass.googleStatus)}`} />
-                      </span>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+              </tbody>
+            </table>
+          </div>
 
           {/* Pagination */}
-          <div className="flex items-center justify-between mt-4 text-sm text-muted-foreground">
-            <span>Page {page} of {totalPages}</span>
-            <div className="flex gap-2">
-              <button
+          <div className="flex items-center justify-between mt-4 text-sm">
+            <span className="text-muted-foreground">
+              Page <span className="font-medium text-foreground">{page}</span> of <span className="font-medium text-foreground">{totalPages}</span>
+            </span>
+            <div className="flex gap-1">
+              <Button
+                variant="outline"
+                size="sm"
                 onClick={handlePrev}
                 disabled={page <= 1}
-                className="px-3 py-1 rounded border disabled:opacity-50 hover:bg-muted transition-colors"
               >
+                <ChevronLeft className="h-3.5 w-3.5" />
                 Previous
-              </button>
-              <button
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
                 onClick={handleNext}
                 disabled={page * LIMIT >= total}
-                className="px-3 py-1 rounded border disabled:opacity-50 hover:bg-muted transition-colors"
               >
                 Next
-              </button>
+                <ChevronRight className="h-3.5 w-3.5" />
+              </Button>
             </div>
           </div>
 
           {/* Floating bulk action bar */}
           {selectedIds.size > 0 && (
-            <div className="sticky bottom-4 mx-4 mt-4 flex items-center justify-between rounded-lg bg-slate-800 px-4 py-3 text-sm text-white shadow-lg">
+            <div className="sticky bottom-4 mx-4 mt-4 flex items-center justify-between rounded-xl bg-sidebar px-5 py-3.5 text-sm text-white shadow-xl shadow-black/20">
               <span><strong>{selectedIds.size}</strong> passes selected</span>
               <div className="flex gap-2">
                 <Button
                   size="sm"
-                  className="bg-blue-500 hover:bg-blue-600 text-white"
+                  className="bg-primary hover:bg-primary/90 text-white shadow-none"
                   disabled={isBulkPending}
                   onClick={() => setBulkPushOpen(true)}
                 >
+                  <Send className="h-3.5 w-3.5" />
                   Push to Devices
                 </Button>
                 <Button
                   size="sm"
-                  className="bg-red-500 hover:bg-red-600 text-white"
+                  className="bg-rose-600 hover:bg-rose-700 text-white shadow-none"
                   disabled={isBulkPending}
                   onClick={() => setBulkVoidOpen(true)}
                 >
+                  <Ban className="h-3.5 w-3.5" />
                   Void Selected
                 </Button>
               </div>

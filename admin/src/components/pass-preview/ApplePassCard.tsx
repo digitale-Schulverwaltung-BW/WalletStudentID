@@ -87,7 +87,7 @@ export function ApplePassCard({ preview, images, onFlipToBack, hasBackFields }: 
             <ImageSlot
               url={images?.thumbnail ?? preview.thumbnailUrl}
               label="Photo"
-              className="w-[90px] h-[90px] rounded object-cover flex-shrink-0"
+              className="w-[90px] h-[90px] rounded object-contain flex-shrink-0"
               placeholderColor={foregroundColor}
             />
           )}
