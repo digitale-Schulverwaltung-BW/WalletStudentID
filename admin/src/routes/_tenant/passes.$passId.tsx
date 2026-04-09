@@ -101,10 +101,11 @@ function PassDetailPage() {
   const [confirmOpen, setConfirmOpen]     = useState(false);
   const [copiedField, setCopiedField]     = useState<string | null>(null);
 
-  // Dialog state for delete / reissue
+  // Dialog state for delete / reissue / purge
   const [deleteOpen, setDeleteOpen]   = useState(false);
   const [reissueOpen, setReissueOpen] = useState(false);
   const [reissueLinks, setReissueLinks] = useState<ReissueLinksResponse | null>(null);
+  const [purgeOpen, setPurgeOpen] = useState(false);
 
   // ── Data fetching ──────────────────────────────────────────────────────────
 
@@ -181,6 +182,12 @@ function PassDetailPage() {
       setReissueLinks(data);
       setReissueOpen(true);
     },
+  });
+
+  const purgeMutation = useMutation({
+    mutationFn: () => apiFetch(`/admin/api/passes/${passId}/purge`, { method: 'DELETE' }),
+    onSuccess: () => void navigate({ to: '/passes' }),
+    onError: (err: Error) => toast.error(`Purge failed: ${err.message}`),
   });
 
   // ── Navigation guard ──────────────────────────────────────────────────────
@@ -376,6 +383,15 @@ function PassDetailPage() {
               <Trash2 className="h-4 w-4" />
               Delete
             </Button>
+            {(pass.status === 'expired' || pass.status === 'voided') && (
+              <Button
+                variant="destructive"
+                onClick={() => setPurgeOpen(true)}
+              >
+                <Trash2 className="h-4 w-4" />
+                Purge
+              </Button>
+            )}
           </section>
         </div>
 
@@ -509,6 +525,34 @@ function PassDetailPage() {
           <DialogFooter>
             <Button variant="outline" onClick={() => setReissueOpen(false)}>
               Close
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Purge confirmation dialog */}
+      <Dialog open={purgeOpen} onOpenChange={setPurgeOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Purge Pass</DialogTitle>
+            <DialogDescription>
+              Permanently remove this pass record? This cannot be undone.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => setPurgeOpen(false)}
+              disabled={purgeMutation.isPending}
+            >
+              Cancel
+            </Button>
+            <Button
+              variant="destructive"
+              disabled={purgeMutation.isPending}
+              onClick={() => purgeMutation.mutate()}
+            >
+              {purgeMutation.isPending ? 'Purging...' : 'Purge'}
             </Button>
           </DialogFooter>
         </DialogContent>
