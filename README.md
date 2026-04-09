@@ -136,3 +136,15 @@ location /docs     { allow 10.0.0.0/8; deny all; proxy_pass http://localhost:300
 ## API
 
 See [docs/API.md](docs/API.md) for the full endpoint reference, or visit `/docs` on a running instance for interactive API docs (Scalar UI).
+
+## Scheduled Jobs
+
+The server runs several background cron jobs:
+
+| Job | Schedule | Purpose |
+|-----|----------|---------|
+| `pass-expiration` | 01:00 daily | Mark active passes as `expired` when `valid_until` elapses; patch Google Wallet state |
+| `pass-purge` | 02:00 daily | Hard-delete expired/voided passes older than `PASS_PURGE_DAYS` (default 90, `0` = disabled) |
+| `log-cleanup` | 03:00 daily | Delete `device_logs` older than 30 days |
+| `bulk-cleanup` | 04:00 daily | Delete `bulk_jobs` older than 24 hours |
+| `cert-check` | 05:00 daily | Check certificate expiry, send alert emails |
