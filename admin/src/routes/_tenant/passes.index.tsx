@@ -1,7 +1,7 @@
 import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState, useEffect } from 'react';
-import { ChevronUp, ChevronDown, Search, CreditCard, Send, Ban, ChevronLeft, ChevronRight, Check, X } from 'lucide-react';
+import { ChevronUp, ChevronDown, Search, CreditCard, Send, Ban, ChevronLeft, ChevronRight, Check, X, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiFetch } from '@/lib/api-client';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -52,6 +52,11 @@ interface ThemeOption {
 interface BulkActionResponse {
   succeeded: number;
   failed: number;
+}
+
+interface BulkPurgeResponse {
+  purged: number;
+  skipped: number;
 }
 
 type SortDir = 'asc' | 'desc';
@@ -145,6 +150,7 @@ function PassesPage() {
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [bulkPushOpen, setBulkPushOpen] = useState(false);
   const [bulkVoidOpen, setBulkVoidOpen] = useState(false);
+  const [bulkPurgeOpen, setBulkPurgeOpen] = useState(false);
 
   // Clear selection on any filter/page change
   useEffect(() => {
@@ -210,7 +216,28 @@ function PassesPage() {
     },
   });
 
-  const isBulkPending = bulkVoidMutation.isPending || bulkPushMutation.isPending;
+  const bulkPurgeMutation = useMutation({
+    mutationFn: (ids: string[]) =>
+      apiFetch<BulkPurgeResponse>('/admin/api/passes/bulk-purge', {
+        method: 'POST',
+        body: JSON.stringify({ ids }),
+      }),
+    onSuccess: (data) => {
+      setBulkPurgeOpen(false);
+      setSelectedIds(new Set());
+      const msg = data.skipped > 0
+        ? `Purged ${data.purged} passes, ${data.skipped} skipped`
+        : `Purged ${data.purged} passes`;
+      toast.success(msg);
+      void queryClient.invalidateQueries({ queryKey: ['tenant', 'passes'] });
+    },
+    onError: (err: Error) => {
+      setBulkPurgeOpen(false);
+      toast.error(`Bulk purge failed: ${err.message}`);
+    },
+  });
+
+  const isBulkPending = bulkVoidMutation.isPending || bulkPushMutation.isPending || bulkPurgeMutation.isPending;
 
   const { data, isLoading, error } = useQuery({
     queryKey: ['tenant', 'passes', { page, sort, dir, status, q, themeId }],
@@ -286,6 +313,11 @@ function PassesPage() {
   const total  = data?.total  ?? 0;
   const totalPages = Math.max(1, Math.ceil(total / LIMIT));
   const hasSearch  = q.trim() !== '' || status !== '' || themeId !== '';
+
+  const allSelectedPurgeable = selectedIds.size > 0 && [...selectedIds].every((id) => {
+    const p = passes.find((row) => row.id === id);
+    return p && (p.status === 'expired' || p.status === 'voided');
+  });
 
   // ── Render ────────────────────────────────────────────────────────────────
 
@@ -528,6 +560,17 @@ function PassesPage() {
                   <Ban className="h-3.5 w-3.5" />
                   Void Selected
                 </Button>
+                {allSelectedPurgeable && (
+                  <Button
+                    size="sm"
+                    className="bg-rose-800 hover:bg-rose-900 text-white shadow-none"
+                    disabled={isBulkPending}
+                    onClick={() => setBulkPurgeOpen(true)}
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                    Purge Selected
+                  </Button>
+                )}
               </div>
             </div>
           )}
@@ -567,6 +610,26 @@ function PassesPage() {
                 </Button>
                 <Button variant="destructive" onClick={() => bulkVoidMutation.mutate([...selectedIds])} disabled={bulkVoidMutation.isPending}>
                   {bulkVoidMutation.isPending ? 'Voiding...' : 'Void'}
+                </Button>
+              </DialogFooter>
+            </DialogContent>
+          </Dialog>
+
+          {/* Bulk purge confirmation */}
+          <Dialog open={bulkPurgeOpen} onOpenChange={setBulkPurgeOpen}>
+            <DialogContent>
+              <DialogHeader>
+                <DialogTitle>Purge Selected Passes</DialogTitle>
+                <DialogDescription>
+                  Permanently remove {selectedIds.size} pass records? This cannot be undone.
+                </DialogDescription>
+              </DialogHeader>
+              <DialogFooter>
+                <Button variant="outline" onClick={() => setBulkPurgeOpen(false)} disabled={bulkPurgeMutation.isPending}>
+                  Cancel
+                </Button>
+                <Button variant="destructive" onClick={() => bulkPurgeMutation.mutate([...selectedIds])} disabled={bulkPurgeMutation.isPending}>
+                  {bulkPurgeMutation.isPending ? 'Purging...' : 'Purge'}
                 </Button>
               </DialogFooter>
             </DialogContent>
