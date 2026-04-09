@@ -38,9 +38,28 @@ WHERE status = 'active'
 
 **Details:**
 - Runs cross-tenant: clears `app.tenant_id` via `set_config('app.tenant_id', '', TRUE)` inside a transaction (same pattern as `bulk-cleanup.ts`)
+- The UPDATE uses `RETURNING id, google_object_id` to collect newly-expired passes
 - Logs the number of passes expired
 - `student_data->>'valid_until'` is an ISO 8601 string stored in JSONB; casting to `timestamptz` for comparison
 - Passes without a `valid_until` value are left untouched (they never expire)
+
+**Google Wallet state patch:**
+
+Apple passes already have `expirationDate` set at creation time — Apple Wallet handles expiration display automatically. Google passes have `validTimeInterval.end` for display, but the `state` field remains `ACTIVE` unless explicitly patched (same as how void patches to `INACTIVE`).
+
+After the UPDATE, the cron filters the returned rows for those with a non-null `google_object_id` and enqueues a single pg-boss job on the `expire-google-passes` queue:
+
+```ts
+// Payload shape
+{ items: Array<{ passId: string; googleObjectId: string }> }
+```
+
+**Worker** (`src/workers/expire-google.worker.ts`):
+- Registered alongside existing bulk workers in `registerBulkWorkers` (or a new `registerExpireWorker`)
+- Processes items with `pLimit(5)` — same concurrency as existing bulk workers
+- For each item: calls `walletPatch('/genericObject/<id>', token, { state: 'EXPIRED' })`
+- Failures are logged but non-fatal (the pass is already expired in our DB; the Google patch is best-effort)
+- No `bulk_jobs` row needed — this is an internal background task, not user-facing
 
 **Registration:** Add to `src/server.ts` plugin chain alongside existing cleanup plugins.
 
@@ -145,8 +164,9 @@ PASS_PURGE_DAYS=90
 ## 6. Testing
 
 ### Unit tests
-- `pass-expiration.ts`: mock DB, verify UPDATE query filters by `status = 'active'` and `valid_until <= NOW()`
+- `pass-expiration.ts`: mock DB, verify UPDATE query filters by `status = 'active'` and `valid_until <= NOW()`; verify pg-boss job is enqueued with Google object IDs from RETURNING clause
 - `pass-purge.ts`: mock DB, verify DELETE query; verify disabled when `PASS_PURGE_DAYS = 0`
+- `expire-google.worker.ts`: mock `walletPatch`, verify `pLimit(5)` concurrency, verify failures are logged but don't throw
 
 ### Integration tests (admin API)
 - `DELETE /admin/api/passes/:id/purge` — 204 for voided pass, 204 for expired pass, 409 for active pass, 404 for missing
@@ -155,6 +175,6 @@ PASS_PURGE_DAYS=90
 ## 7. Out of Scope
 
 - The tenant API (`DELETE /v1/passes/:id`) remains void-only; hard delete is admin-only
-- No changes to Apple/Google signer logic
+- No changes to Apple signer logic (Apple respects `expirationDate` set at creation time)
 - No changes to the unique index definition (purging removes rows entirely)
 - No per-tenant retention configuration (global only via env var)
