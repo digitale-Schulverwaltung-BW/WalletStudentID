@@ -22,6 +22,8 @@ import { googleCallbackRoutesPlugin } from './routes/google-wallet/v1/callbacks.
 import { logCleanupPlugin } from './plugins/log-cleanup.js';
 import { bulkCleanupPlugin } from './plugins/bulk-cleanup.js';
 import { certCheckPlugin } from './plugins/cert-check.js';
+import { passExpirationPlugin } from './plugins/pass-expiration.js';
+import { passPurgePlugin } from './plugins/pass-purge.js';
 import { queuePlugin } from './plugins/queue.js';
 import { healthPlugin } from './routes/health.js';
 import { bulkRoutesPlugin } from './routes/v1/bulk.js';
@@ -36,6 +38,7 @@ import { adminApiJobsRoutes } from './routes/admin-api/jobs.js';
 import { adminApiPassesRoutes } from './routes/admin-api/passes.js';
 import { adminApiThemesRoutes } from './routes/admin-api/themes.js';
 import { registerBulkWorkers } from './workers/bulk.worker.js';
+import { registerExpireGoogleWorker } from './workers/expire-google.worker.js';
 import { responseSchemasPlugin } from './schemas/index.js';
 
 export async function buildApp() {
@@ -204,6 +207,12 @@ export async function buildApp() {
   // Certificate expiration alerting cron (daily at 05:00)
   await fastify.register(certCheckPlugin);
 
+  // Pass expiration cron (mark overdue active passes as expired, daily at 01:00)
+  await fastify.register(passExpirationPlugin);
+
+  // Pass purge cron (hard-delete old expired/voided passes, daily at 02:00)
+  await fastify.register(passPurgePlugin);
+
   // Register bulk routes (POST/PATCH/DELETE /v1/passes/bulk + GET /v1/jobs/:jobId)
   await fastify.register(bulkRoutesPlugin);
 
@@ -241,6 +250,7 @@ export async function buildApp() {
   // Register bulk workers once the server is ready (pg-boss must be started)
   fastify.addHook('onReady', async () => {
     await registerBulkWorkers(fastify);
+    await registerExpireGoogleWorker(fastify);
   });
 
   return fastify;
