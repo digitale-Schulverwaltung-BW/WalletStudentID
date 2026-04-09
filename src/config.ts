@@ -47,6 +47,10 @@ const schema = {
       type: 'number',
       default: 500,
     },
+    PASS_PURGE_DAYS: {
+      type: 'number',
+      default: 90,
+    },
     PORT: {
       type: 'number',
       default: 3000,
@@ -86,6 +90,7 @@ export interface AppConfig {
   GOOGLE_WALLET_ISSUER_ID: string;
   WALLET_BASE_URL: string;
   BULK_MAX_ITEMS: number;
+  PASS_PURGE_DAYS: number;
   PORT: number;
   NODE_ENV: 'development' | 'production' | 'test';
   LOG_LEVEL: string;
