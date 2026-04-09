@@ -107,6 +107,12 @@ const MOCK_PASS_VOIDED = {
   voidedAt: '2024-02-01T12:00:00.000Z',
 };
 
+const MOCK_PASS_EXPIRED = {
+  ...MOCK_PASS_1,
+  id: 'pass-uuid-expired',
+  status: 'expired',
+};
+
 // ---------------------------------------------------------------------------
 // Helper: build a db mock for passes queries
 // ---------------------------------------------------------------------------
@@ -129,6 +135,17 @@ function makeDbMock(queryResults: unknown[][]) {
         then: resultPromise.then.bind(resultPromise),
         catch: resultPromise.catch.bind(resultPromise),
         finally: resultPromise.finally.bind(resultPromise),
+      };
+      return chain;
+    }),
+    delete: vi.fn(() => {
+      const deletePromise = Promise.resolve();
+      const chain = {
+        where: vi.fn(() => ({
+          then: deletePromise.then.bind(deletePromise),
+          catch: deletePromise.catch.bind(deletePromise),
+          finally: deletePromise.finally.bind(deletePromise),
+        })),
       };
       return chain;
     }),
@@ -676,5 +693,108 @@ describe('POST /admin/api/passes/bulk-push', () => {
     expect(res.statusCode).toBe(200);
     const body = JSON.parse(res.body);
     expect(body).toEqual({ succeeded: 0, failed: 1 });
+  });
+});
+
+// ---------------------------------------------------------------------------
+// PURGE-01: DELETE /admin/api/passes/:id/purge — hard-delete single pass
+// ---------------------------------------------------------------------------
+
+describe('DELETE /admin/api/passes/:id/purge', () => {
+  it('PURGE-01: returns 204 for expired pass', async () => {
+    const db = makeDbMock([[MOCK_PASS_EXPIRED]]);
+    const app = await buildApp('tenant_admin', 'tenant-uuid', db)();
+
+    const res = await app.inject({
+      method: 'DELETE',
+      url: '/admin/api/passes/pass-uuid-expired/purge',
+    });
+
+    expect(res.statusCode).toBe(204);
+    expect(res.body).toBe('');
+    expect(db.delete).toHaveBeenCalledOnce();
+  });
+
+  it('PURGE-01: returns 204 for voided pass', async () => {
+    const db = makeDbMock([[MOCK_PASS_VOIDED]]);
+    const app = await buildApp('tenant_admin', 'tenant-uuid', db)();
+
+    const res = await app.inject({
+      method: 'DELETE',
+      url: '/admin/api/passes/pass-uuid-voided/purge',
+    });
+
+    expect(res.statusCode).toBe(204);
+    expect(res.body).toBe('');
+    expect(db.delete).toHaveBeenCalledOnce();
+  });
+
+  it('PURGE-01: returns 409 for active pass', async () => {
+    const db = makeDbMock([[MOCK_PASS_1]]);
+    const app = await buildApp('tenant_admin', 'tenant-uuid', db)();
+
+    const res = await app.inject({
+      method: 'DELETE',
+      url: '/admin/api/passes/pass-uuid-1/purge',
+    });
+
+    expect(res.statusCode).toBe(409);
+    const body = JSON.parse(res.body) as { error: { code: string; message: string } };
+    expect(body.error.code).toBe('CONFLICT');
+    expect(body.error.message).toBe('Only expired or voided passes can be purged');
+    expect(db.delete).not.toHaveBeenCalled();
+  });
+
+  it('PURGE-01: returns 404 for missing pass', async () => {
+    const db = makeDbMock([[]]);
+    const app = await buildApp('tenant_admin', 'tenant-uuid', db)();
+
+    const res = await app.inject({
+      method: 'DELETE',
+      url: '/admin/api/passes/pass-uuid-missing/purge',
+    });
+
+    expect(res.statusCode).toBe(404);
+    const body = JSON.parse(res.body) as { error: { code: string } };
+    expect(body.error.code).toBe('NOT_FOUND');
+    expect(db.delete).not.toHaveBeenCalled();
+  });
+});
+
+// ---------------------------------------------------------------------------
+// PURGE-02: POST /admin/api/passes/bulk-purge — hard-delete multiple passes
+// ---------------------------------------------------------------------------
+
+describe('POST /admin/api/passes/bulk-purge', () => {
+  it('PURGE-02: purges eligible passes and skips active ones', async () => {
+    // DB returns one expired and one active pass
+    const db = makeDbMock([[MOCK_PASS_EXPIRED, MOCK_PASS_1]]);
+    const app = await buildApp('tenant_admin', 'tenant-uuid', db)();
+
+    const res = await app.inject({
+      method: 'POST',
+      url: '/admin/api/passes/bulk-purge',
+      payload: { ids: ['pass-uuid-expired', 'pass-uuid-1', 'pass-uuid-missing'] },
+    });
+
+    expect(res.statusCode).toBe(200);
+    const body = JSON.parse(res.body) as { purged: number; skipped: number };
+    // expired -> purged (1), active -> skipped (1), missing -> skipped (1)
+    expect(body.purged).toBe(1);
+    expect(body.skipped).toBe(2);
+    expect(db.delete).toHaveBeenCalledTimes(1);
+  });
+
+  it('PURGE-02: rejects empty ids array with 400', async () => {
+    const db = makeDbMock([]);
+    const app = await buildApp('tenant_admin', 'tenant-uuid', db)();
+
+    const res = await app.inject({
+      method: 'POST',
+      url: '/admin/api/passes/bulk-purge',
+      payload: { ids: [] },
+    });
+
+    expect(res.statusCode).toBe(400);
   });
 });

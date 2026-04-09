@@ -152,6 +152,89 @@ export async function adminApiPassesRoutes(fastify: FastifyInstance): Promise<vo
     return reply.code(204).send();
   });
 
+  // DELETE /passes/:id/purge — hard-delete a single expired/voided pass
+  fastify.delete('/passes/:id/purge', {
+    schema: {
+      response: {
+        204: { type: 'null', description: 'No content' },
+        403: { $ref: 'ErrorResponse#' },
+        404: { $ref: 'ErrorResponse#' },
+        409: { $ref: 'ErrorResponse#' },
+      },
+    },
+  }, async (request, reply) => {
+    const tenantId = request.adminSession!.tenant_id!;
+    const { id } = request.params as { id: string };
+
+    const rows = await fastify.db
+      .select()
+      .from(passes)
+      .where(and(eq(passes.id, id), eq(passes.tenantId, tenantId)));
+
+    if (rows.length === 0) {
+      return reply.code(404).send({ error: { code: 'NOT_FOUND', message: 'Pass not found' } });
+    }
+
+    const pass = rows[0];
+
+    if (pass.status === 'active') {
+      return reply.code(409).send({ error: { code: 'CONFLICT', message: 'Only expired or voided passes can be purged' } });
+    }
+
+    await fastify.db.delete(passes).where(eq(passes.id, id));
+
+    return reply.code(204).send();
+  });
+
+  // POST /passes/bulk-purge — hard-delete multiple expired/voided passes
+  fastify.post('/passes/bulk-purge', {
+    schema: {
+      body: {
+        type: 'object',
+        required: ['ids'],
+        properties: {
+          ids: { type: 'array', items: { type: 'string' }, minItems: 1, maxItems: 25 },
+        },
+        additionalProperties: false,
+      },
+      response: {
+        200: {
+          type: 'object',
+          properties: {
+            purged: { type: 'integer' },
+            skipped: { type: 'integer' },
+          },
+          required: ['purged', 'skipped'],
+        },
+      },
+    },
+  }, async (request, reply) => {
+    const tenantId = request.adminSession!.tenant_id!;
+    const { ids } = request.body as { ids: string[] };
+
+    const rows = await fastify.db
+      .select()
+      .from(passes)
+      .where(and(eq(passes.tenantId, tenantId), inArray(passes.id, ids)));
+
+    const passMap = new Map(rows.map((r) => [r.id, r]));
+
+    let purged = 0;
+    let skipped = 0;
+
+    for (const id of ids) {
+      const pass = passMap.get(id);
+      if (!pass || pass.status === 'active') {
+        skipped++;
+        continue;
+      }
+      await fastify.db.delete(passes).where(eq(passes.id, id));
+      purged++;
+    }
+
+    return reply.code(200).send({ purged, skipped });
+  });
+
   // POST /passes/bulk-void — void multiple passes
   fastify.post('/passes/bulk-void', {
     schema: {
