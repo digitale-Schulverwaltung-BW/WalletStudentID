@@ -36,8 +36,9 @@ export interface StudentData {
   thumbnail_2x_url?: string;
   strip_url?: string;       // storeCard strip image
   strip_2x_url?: string;    // storeCard strip image @2x
-  icon_url?: string;
-  hero_url?: string;
+  icon_url?:     string;
+  icon_2x_url?:  string;  // Apple icon @2x Retina
+  hero_url?:     string;
   // Authentication token for Apple Phase 4 callbacks (random UUID, stored at pass creation)
   authToken?: string;
 }

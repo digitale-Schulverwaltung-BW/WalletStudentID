@@ -142,16 +142,17 @@ export interface ThemeConfig {
    *   icon:      same as logo URL — Google renderer maps images.icon → logo field
    *   thumbnail: not used on Google Wallet passes — ignored by renderer
    *
-   * Tip: upload @1x for Apple logo/thumbnail/icon; the passkit-generator build step
-   * will reference the same URL for all resolutions unless separate URLs are supplied
-   * via apple_overrides.
    */
   images?: {
-    logo?:      string;  // URL or asset key
-    hero?:      string;  // URL or asset key — Google heroImage
-    thumbnail?: string;  // URL or asset key — Apple generic thumbnail (90×90 @1x); Google: logo fallback
-    strip?:     string;  // URL or asset key — Apple storeCard strip image (375×144 @1x, 1125×432 @3x)
-    icon?:      string;  // URL or asset key — Apple required; Google: logo
+    logo?:         string;  // URL or asset key — Apple top-left logo (160×50 @1x)
+    logo_2x?:      string;  // URL or asset key — Apple logo @2x Retina (320×100)
+    hero?:         string;  // URL or asset key — Google heroImage
+    thumbnail?:    string;  // URL or asset key — Apple generic thumbnail (90×90 @1x); Google: logo fallback
+    thumbnail_2x?: string;  // URL or asset key — Apple thumbnail @2x Retina (180×180)
+    strip?:        string;  // URL or asset key — Apple storeCard strip image (375×144 @1x)
+    strip_2x?:     string;  // URL or asset key — Apple storeCard strip @2x Retina (750×288)
+    icon?:         string;  // URL or asset key — Apple required; Google: logo (58×58 @1x)
+    icon_2x?:      string;  // URL or asset key — Apple icon @2x Retina (116×116)
   };
 
   /**
