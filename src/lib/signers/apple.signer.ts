@@ -56,6 +56,7 @@ export interface AppleSignerInput {
     strip_url?:        string;    // storeCard strip image
     strip_2x_url?:     string;    // storeCard strip image @2x
     icon_url?:         string;
+    icon_2x_url?:      string;    // icon @2x Retina
     hero_url?:         string;
   };
 }
@@ -203,6 +204,7 @@ export async function generateApplePkpass(input: AppleSignerInput): Promise<Buff
     ['logo.png',             input.images.logo_url],
     ...(input.images.logo_2x_url      ? [['logo@2x.png',       input.images.logo_2x_url]      as [string, string]] : []),
     ['icon.png', input.images.icon_url ?? input.images.logo_url],
+    ...(input.images.icon_2x_url      ? [['icon@2x.png',       input.images.icon_2x_url]      as [string, string]] : []),
   ];
 
   if (appleStyle === 'storeCard') {
