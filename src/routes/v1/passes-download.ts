@@ -40,6 +40,7 @@ function resolveImagesFromSnapshot(studentData: StudentData): {
   strip_url?: string;
   strip_2x_url?: string;
   icon_url?: string;
+  icon_2x_url?: string;
   hero_url?: string;
 } {
   // These fields were resolved at creation time and stored in the student data JSON.
@@ -52,6 +53,7 @@ function resolveImagesFromSnapshot(studentData: StudentData): {
     strip_url:        studentData.strip_url,
     strip_2x_url:     studentData.strip_2x_url,
     icon_url:         studentData.icon_url,
+    icon_2x_url:      studentData.icon_2x_url,
     hero_url:         studentData.hero_url,
   };
 }

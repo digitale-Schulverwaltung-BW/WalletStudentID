@@ -39,6 +39,7 @@ const createPassSchema = {
       thumbnail_url:     { type: 'string', format: 'uri' },
       thumbnail_2x_url:  { type: 'string', format: 'uri' },
       icon_url:          { type: 'string', format: 'uri' },
+      icon_2x_url:       { type: 'string', format: 'uri' },
       hero_url:          { type: 'string', format: 'uri' },
     },
     additionalProperties: false,
@@ -174,6 +175,7 @@ async function passRoutes(fastify: FastifyInstance): Promise<void> {
         thumbnail_url?:   string;
         thumbnail_2x_url?: string;
         icon_url?:        string;
+        icon_2x_url?:     string;
         hero_url?:        string;
       };
 
@@ -188,6 +190,7 @@ async function passRoutes(fastify: FastifyInstance): Promise<void> {
         thumbnail_url:   body.thumbnail_url,
         thumbnail_2x_url: body.thumbnail_2x_url,
         icon_url:        body.icon_url,
+        icon_2x_url:     body.icon_2x_url,
         hero_url:        body.hero_url,
       };
 

@@ -104,6 +104,7 @@ async function latestPassRoutes(fastify: FastifyInstance): Promise<void> {
           thumbnail_url: studentData.thumbnail_url,
           thumbnail_2x_url: studentData.thumbnail_2x_url,
           icon_url: studentData.icon_url,
+          icon_2x_url: studentData.icon_2x_url,
           hero_url: studentData.hero_url,
         },
       });
