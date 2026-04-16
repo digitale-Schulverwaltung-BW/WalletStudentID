@@ -233,6 +233,9 @@ export function formToThemeConfig(
   const positions: ThemeConfig['positions'] = {};
 
   for (const pos of POSITIONS) {
+    // storeCard has no primary section — skip to avoid persisting stale primary fields
+    if (pos === 'primary' && formValues.applePassStyle === 'storeCard') continue;
+
     const editableSlots = formValues[pos];
     const combined = combinedSlots[pos];
 

@@ -217,7 +217,8 @@ export async function generateApplePkpass(input: AppleSignerInput): Promise<Buff
     if (input.images.thumbnail_2x_url) imageEntries.push(['thumbnail@2x.png', input.images.thumbnail_2x_url]);
   }
 
-  if (input.images.hero_url) imageEntries.push(['background.png', input.images.hero_url]);
+  // hero_url maps to Google Wallet heroImage — not used by Apple generic/storeCard.
+  // background.png is only valid for eventTicket passes; omit for other types.
 
   // Validate all URLs (parallel HEAD requests)
   await Promise.all(imageEntries.map(([, url]) => validateImageUrl(url)));
@@ -339,10 +340,43 @@ export async function generateApplePkpass(input: AppleSignerInput): Promise<Buff
     }
 
     applyFields(positions.header,    pass.headerFields);
-    applyFields(positions.primary,   pass.primaryFields);
+    // storeCard has no primary section — strip image occupies that area
+    if (appleStyle !== 'storeCard') {
+      applyFields(positions.primary,   pass.primaryFields);
+    }
     applyFields(positions.secondary, pass.secondaryFields);
     applyFields(positions.auxiliary, pass.auxiliaryFields);
     applyFields(positions.back,      pass.backFields);
+
+    // ------------------------------------------------------------------
+    // Step 4b: Clean up pass internals before export
+    // passkit-generator creates ALL field arrays for every pass type,
+    // including additionalInfoFields (only valid for eventTicket) and
+    // transitType. Empty FieldsArray instances serialize as [] instead
+    // of being omitted. Apple's spec says: "If you do not display any
+    // fields for a given location, do not include its key."
+    // Having spurious empty arrays (especially additionalInfoFields in
+    // a storeCard) can cause Apple Wallet to misrender or drop images.
+    // ------------------------------------------------------------------
+    const propsSymbol = Object.getOwnPropertySymbols(pass)
+      .find(s => s.description === 'pass.props');
+    if (propsSymbol) {
+      const props = (pass as Record<symbol, Record<string, Record<string, unknown>>>)[propsSymbol];
+      const styleObj = props[appleStyle];
+      if (styleObj) {
+        // Remove empty field arrays — Apple expects them omitted, not []
+        for (const key of ['headerFields', 'primaryFields', 'secondaryFields',
+                           'auxiliaryFields', 'backFields'] as const) {
+          const arr = styleObj[key];
+          if (Array.isArray(arr) && arr.length === 0) {
+            delete styleObj[key];
+          }
+        }
+        // Remove keys invalid for this pass type
+        delete styleObj['additionalInfoFields'];
+        delete styleObj['transitType'];
+      }
+    }
   } catch (err) {
     // Re-throw AppError and ValidationError as-is (from our own code above)
     if (err instanceof AppError) throw err;
