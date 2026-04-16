@@ -403,21 +403,21 @@ export const ThemeFormEditor = forwardRef<ThemeFormEditorHandle, ThemeFormEditor
           </div>
 
           {/* Apple images: Logo, Thumbnail/Strip, Icon */}
-          <ImageUrlRow label="Logo" value={logoUrl} onChange={handleLogoUrlChange} />
-          <ImageUrlRow label="Logo @2x" value={logo2xUrl} onChange={handleLogo2xUrlChange} />
+          <ImageUrlRow label="Logo"         hint="160×50 px"  value={logoUrl}    onChange={handleLogoUrlChange} />
+          <ImageUrlRow label="Logo @2x"     hint="320×100 px" value={logo2xUrl}  onChange={handleLogo2xUrlChange} />
           {applePassStyle === 'generic' ? (
             <>
-              <ImageUrlRow label="Thumbnail" value={thumbUrl} onChange={handleThumbUrlChange} />
-              <ImageUrlRow label="Thumbnail @2x" value={thumb2xUrl} onChange={handleThumb2xUrlChange} />
+              <ImageUrlRow label="Thumbnail"     hint="90×90 px"   value={thumbUrl}   onChange={handleThumbUrlChange} />
+              <ImageUrlRow label="Thumbnail @2x" hint="180×180 px" value={thumb2xUrl} onChange={handleThumb2xUrlChange} />
             </>
           ) : (
             <>
-              <ImageUrlRow label="Strip" value={stripUrl} onChange={handleStripUrlChange} />
-              <ImageUrlRow label="Strip @2x" value={strip2xUrl} onChange={handleStrip2xUrlChange} />
+              <ImageUrlRow label="Strip"     hint="375×144 px" value={stripUrl}   onChange={handleStripUrlChange} />
+              <ImageUrlRow label="Strip @2x" hint="750×288 px" value={strip2xUrl} onChange={handleStrip2xUrlChange} />
             </>
           )}
-          <ImageUrlRow label="Icon" value={iconUrl} onChange={handleIconUrlChange} />
-          <ImageUrlRow label="Icon @2x" value={icon2xUrl} onChange={handleIcon2xUrlChange} />
+          <ImageUrlRow label="Icon"     hint="58×58 px"   value={iconUrl}   onChange={handleIconUrlChange} />
+          <ImageUrlRow label="Icon @2x" hint="116×116 px" value={icon2xUrl} onChange={handleIcon2xUrlChange} />
         </section>
 
         {/* Google Wallet */}
@@ -432,7 +432,7 @@ export const ThemeFormEditor = forwardRef<ThemeFormEditorHandle, ThemeFormEditor
               className="flex-1"
             />
           </div>
-          <ImageUrlRow label="Hero" value={heroUrl} onChange={handleHeroUrlChange} />
+          <ImageUrlRow label="Hero" hint="1032×336 px" value={heroUrl} onChange={handleHeroUrlChange} />
         </section>
       </div>
     );

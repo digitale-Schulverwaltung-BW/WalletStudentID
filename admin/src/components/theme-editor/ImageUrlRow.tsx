@@ -5,13 +5,14 @@ import { Input } from '@/components/ui/input';
 
 interface ImageUrlRowProps {
   label: string;
+  hint?: string;
   value: string;
   onChange: (url: string) => void;
 }
 
 type ImageStatus = 'idle' | 'ok' | 'error';
 
-export function ImageUrlRow({ label, value, onChange }: ImageUrlRowProps) {
+export function ImageUrlRow({ label, hint, value, onChange }: ImageUrlRowProps) {
   const [status, setStatus] = useState<ImageStatus>('idle');
 
   // Use a fresh Image() per URL value so that correcting a broken URL always
@@ -44,7 +45,10 @@ export function ImageUrlRow({ label, value, onChange }: ImageUrlRowProps) {
 
       {/* Label + input */}
       <div className="flex flex-1 flex-col gap-1.5 min-w-0">
-        <span className="text-xs font-semibold text-muted-foreground">{label}</span>
+        <div className="flex items-baseline gap-1.5">
+          <span className="text-xs font-semibold text-muted-foreground">{label}</span>
+          {hint && <span className="text-[10px] text-muted-foreground/50 tabular-nums">{hint}</span>}
+        </div>
         <Input
           value={value}
           onChange={(e) => onChange(e.target.value)}
