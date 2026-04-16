@@ -360,7 +360,7 @@ export async function generateApplePkpass(input: AppleSignerInput): Promise<Buff
     // a storeCard) can cause Apple Wallet to misrender or drop images.
     // ------------------------------------------------------------------
     const propsSymbol = Object.getOwnPropertySymbols(pass)
-      .find(s => s.description === 'pass.props');
+      .find(s => s.description === 'props');
     if (propsSymbol) {
       const props = (pass as Record<symbol, Record<string, Record<string, unknown>>>)[propsSymbol];
       const styleObj = props[appleStyle];

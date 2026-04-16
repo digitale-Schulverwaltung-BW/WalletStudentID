@@ -23,7 +23,8 @@ vi.mock('../config.js', () => ({
 }));
 
 vi.mock('../lib/date-utils.js', () => ({
-  formatDateMmYyyy: vi.fn().mockReturnValue('01/2024'),
+  formatDateMmYyyy:   vi.fn().mockReturnValue('01/2024'),
+  formatDateDdMmYyyy: vi.fn().mockReturnValue('01.01.2024'),
 }));
 
 vi.mock('../services/apns.service.js', () => ({
