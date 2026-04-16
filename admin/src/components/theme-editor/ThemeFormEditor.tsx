@@ -267,17 +267,19 @@ export const ThemeFormEditor = forwardRef<ThemeFormEditorHandle, ThemeFormEditor
               disableAdd={headerFields.length >= caps.header}
             />
 
-            <PositionSection
-              title="Primary"
-              positionName="primary"
-              cap={caps.primary}
-              fields={primaryFields}
-              combinedSlots={combinedSlots.primary}
-              control={control}
-              onAppend={() => { appendPrimary({ ...DEFAULT_SLOT }); handleFormChange(); }}
-              onRemove={(i) => { removePrimary(i); handleFormChange(); }}
-              disableAdd={primaryFields.length >= caps.primary}
-            />
+            {applePassStyle !== 'storeCard' && (
+              <PositionSection
+                title="Primary"
+                positionName="primary"
+                cap={caps.primary}
+                fields={primaryFields}
+                combinedSlots={combinedSlots.primary}
+                control={control}
+                onAppend={() => { appendPrimary({ ...DEFAULT_SLOT }); handleFormChange(); }}
+                onRemove={(i) => { removePrimary(i); handleFormChange(); }}
+                disableAdd={primaryFields.length >= caps.primary}
+              />
+            )}
 
             <PositionSection
               title="Secondary"

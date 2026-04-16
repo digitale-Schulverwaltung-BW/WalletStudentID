@@ -87,6 +87,8 @@ const configSchema = {
         icon_2x:      { type: 'string', format: 'uri' },
       },
     },
+    card_title:       { type: 'string', maxLength: 200 },
+    barcode_alt_text: { type: 'string', maxLength: 500 },
     apple_logo_text: {
       type: 'object',
       additionalProperties: false,

@@ -18,8 +18,6 @@ export function ApplePassCard({ preview, images, onFlipToBack, hasBackFields }: 
     : (preview.generic ?? {});
 
   const isStoreCard = passStyle === 'storeCard';
-  // Store card: max 4 sec/aux fields. Generic: max 2.
-  const secAuxSlice = isStoreCard ? 4 : 2;
 
   return (
     <div
@@ -68,8 +66,8 @@ export function ApplePassCard({ preview, images, onFlipToBack, hasBackFields }: 
         />
       )}
 
-      {/* Primary zone (~80px) */}
-      {fields.primaryFields && fields.primaryFields.length > 0 && (
+      {/* Primary zone (~80px) — generic only; storeCard uses strip image instead */}
+      {!isStoreCard && fields.primaryFields && fields.primaryFields.length > 0 && (
         <div className="flex items-start justify-between px-3 py-2 gap-2" style={{ minHeight: '80px' }}>
           <div className="flex-1 min-w-0">
             <p className="text-[10px] uppercase tracking-wide" style={{ color: labelColor }}>
@@ -79,8 +77,7 @@ export function ApplePassCard({ preview, images, onFlipToBack, hasBackFields }: 
               {fields.primaryFields[0].value}
             </p>
           </div>
-          {/* Thumbnail — generic only */}
-          {!isStoreCard && (images?.thumbnail || preview.thumbnailUrl) && (
+          {(images?.thumbnail || preview.thumbnailUrl) && (
             <ImageSlot
               url={images?.thumbnail ?? preview.thumbnailUrl}
               label="Photo"
@@ -91,36 +88,56 @@ export function ApplePassCard({ preview, images, onFlipToBack, hasBackFields }: 
         </div>
       )}
 
-      {/* Secondary row (~44px) */}
-      {fields.secondaryFields && fields.secondaryFields.length > 0 && (
-        <div className="flex px-3 py-2 gap-4" style={{ minHeight: '44px' }}>
-          {fields.secondaryFields.slice(0, secAuxSlice).map((field) => (
-            <div key={field.key} className="flex-1 min-w-0">
-              <p className="text-[9px] uppercase tracking-wide" style={{ color: labelColor }}>
-                {field.label}
-              </p>
-              <p className="text-sm truncate" style={{ color: foregroundColor }}>
-                {field.value}
-              </p>
+      {isStoreCard ? (
+        // storeCard: secondary + auxiliary share one horizontal row (max 4 total)
+        ((fields.secondaryFields?.length ?? 0) + (fields.auxiliaryFields?.length ?? 0)) > 0 && (
+          <div className="flex px-3 py-2 gap-4" style={{ minHeight: '44px' }}>
+            {[...(fields.secondaryFields ?? []), ...(fields.auxiliaryFields ?? [])].slice(0, 4).map((field) => (
+              <div key={field.key} className="flex-1 min-w-0">
+                <p className="text-[9px] uppercase tracking-wide" style={{ color: labelColor }}>
+                  {field.label}
+                </p>
+                <p className="text-sm truncate" style={{ color: foregroundColor }}>
+                  {field.value}
+                </p>
+              </div>
+            ))}
+          </div>
+        )
+      ) : (
+        <>
+          {/* Secondary row (~44px) */}
+          {fields.secondaryFields && fields.secondaryFields.length > 0 && (
+            <div className="flex px-3 py-2 gap-4" style={{ minHeight: '44px' }}>
+              {fields.secondaryFields.slice(0, 2).map((field) => (
+                <div key={field.key} className="flex-1 min-w-0">
+                  <p className="text-[9px] uppercase tracking-wide" style={{ color: labelColor }}>
+                    {field.label}
+                  </p>
+                  <p className="text-sm truncate" style={{ color: foregroundColor }}>
+                    {field.value}
+                  </p>
+                </div>
+              ))}
             </div>
-          ))}
-        </div>
-      )}
+          )}
 
-      {/* Auxiliary row (~44px) */}
-      {fields.auxiliaryFields && fields.auxiliaryFields.length > 0 && (
-        <div className="flex px-3 py-2 gap-4" style={{ minHeight: '44px' }}>
-          {fields.auxiliaryFields.slice(0, secAuxSlice).map((field) => (
-            <div key={field.key} className="flex-1 min-w-0">
-              <p className="text-[9px] uppercase tracking-wide" style={{ color: labelColor }}>
-                {field.label}
-              </p>
-              <p className="text-sm truncate" style={{ color: foregroundColor }}>
-                {field.value}
-              </p>
+          {/* Auxiliary row (~44px) */}
+          {fields.auxiliaryFields && fields.auxiliaryFields.length > 0 && (
+            <div className="flex px-3 py-2 gap-4" style={{ minHeight: '44px' }}>
+              {fields.auxiliaryFields.slice(0, 2).map((field) => (
+                <div key={field.key} className="flex-1 min-w-0">
+                  <p className="text-[9px] uppercase tracking-wide" style={{ color: labelColor }}>
+                    {field.label}
+                  </p>
+                  <p className="text-sm truncate" style={{ color: foregroundColor }}>
+                    {field.value}
+                  </p>
+                </div>
+              ))}
             </div>
-          ))}
-        </div>
+          )}
+        </>
       )}
 
       {/* QR placeholder zone (~120px) */}

@@ -317,6 +317,12 @@ function ThemeEditorPage() {
             </TabsContent>
 
             <TabsContent value="json" className="p-6">
+              {lastValidConfig?.apple_pass_style === 'storeCard' && (lastValidConfig.positions?.primary?.length ?? 0) > 0 && (
+                <div className="mb-4 flex items-center gap-2 text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2.5">
+                  <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+                  Store Card does not display primary fields — <code className="font-mono">positions.primary</code> will be ignored by Apple Wallet.
+                </div>
+              )}
               {isLoading ? (
                 <div className="skeleton h-80 w-full" />
               ) : error ? (
