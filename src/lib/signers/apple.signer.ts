@@ -346,10 +346,7 @@ export async function generateApplePkpass(input: AppleSignerInput): Promise<Buff
     }
 
     applyFields(positions.header,    pass.headerFields);
-    // storeCard has no primary section — strip image occupies that area
-    if (appleStyle !== 'storeCard') {
-      applyFields(positions.primary,   pass.primaryFields);
-    }
+    applyFields(positions.primary,   pass.primaryFields);
     applyFields(positions.secondary, pass.secondaryFields);
     applyFields(positions.auxiliary, pass.auxiliaryFields);
     applyFields(positions.back,      pass.backFields);
@@ -371,8 +368,13 @@ export async function generateApplePkpass(input: AppleSignerInput): Promise<Buff
       const styleObj = props[appleStyle];
       if (styleObj) {
         // Remove empty field arrays — Apple expects them omitted, not []
+        // Exception: keep primaryFields for storeCard — Apple renders the
+        // strip image inside the primary fields section, so the key must
+        // exist (even as []) for the strip area to be allocated.
+        const hasStrip = imageEntries.some(([name]) => name.startsWith('strip'));
         for (const key of ['headerFields', 'primaryFields', 'secondaryFields',
                            'auxiliaryFields', 'backFields'] as const) {
+          if (key === 'primaryFields' && appleStyle === 'storeCard' && hasStrip) continue;
           const arr = styleObj[key];
           if (Array.isArray(arr) && arr.length === 0) {
             delete styleObj[key];
