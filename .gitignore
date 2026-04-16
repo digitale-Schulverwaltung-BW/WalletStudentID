@@ -13,3 +13,5 @@ admin/tsconfig.tsbuildinfo
 .superpowers/
 .env_testing
 .worktrees/
+*.pkpass
+*.pkg
