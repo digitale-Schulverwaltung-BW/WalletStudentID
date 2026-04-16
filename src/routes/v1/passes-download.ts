@@ -7,6 +7,7 @@ import { verifyDownloadToken } from '../../lib/link-tokens.js';
 import { decryptFromDb } from '../../lib/encryption.js';
 import { generateApplePkpass } from '../../lib/signers/apple.signer.js';
 import { getTheme } from '../../services/theme.service.js';
+import type { ThemeConfig } from '../../lib/renderers/types.js';
 import { AppError } from '../../lib/errors.js';
 import { appleWebServiceURL } from '../../config.js';
 import { loadWwdrPem } from '../../lib/wwdr.js';
@@ -32,7 +33,10 @@ const downloadSchema = {
 // Helper: resolve image URLs from stored student snapshot
 // ---------------------------------------------------------------------------
 
-function resolveImagesFromSnapshot(studentData: StudentData): {
+function resolveImagesFromSnapshot(
+  studentData: StudentData,
+  themeImages?: ThemeConfig['images'],
+): {
   logo_url: string;
   logo_2x_url?: string;
   thumbnail_url?: string;
@@ -43,18 +47,18 @@ function resolveImagesFromSnapshot(studentData: StudentData): {
   icon_2x_url?: string;
   hero_url?: string;
 } {
-  // These fields were resolved at creation time and stored in the student data JSON.
-  // logo_url is mandatory for Apple pass generation (validated in generateApplePkpass).
+  // Snapshot URLs were resolved at creation time. Fall back to current theme images
+  // for any fields absent from the snapshot (e.g. thumbnail added to theme after pass creation).
   return {
-    logo_url:         studentData.logo_url ?? '',
-    logo_2x_url:      studentData.logo_2x_url,
-    thumbnail_url:    studentData.thumbnail_url,
-    thumbnail_2x_url: studentData.thumbnail_2x_url,
-    strip_url:        studentData.strip_url,
-    strip_2x_url:     studentData.strip_2x_url,
-    icon_url:         studentData.icon_url,
-    icon_2x_url:      studentData.icon_2x_url,
-    hero_url:         studentData.hero_url,
+    logo_url:         studentData.logo_url         ?? themeImages?.logo         ?? '',
+    logo_2x_url:      studentData.logo_2x_url      ?? themeImages?.logo_2x,
+    thumbnail_url:    studentData.thumbnail_url    ?? themeImages?.thumbnail,
+    thumbnail_2x_url: studentData.thumbnail_2x_url ?? themeImages?.thumbnail_2x,
+    strip_url:        studentData.strip_url        ?? themeImages?.strip,
+    strip_2x_url:     studentData.strip_2x_url     ?? themeImages?.strip_2x,
+    icon_url:         studentData.icon_url         ?? themeImages?.icon,
+    icon_2x_url:      studentData.icon_2x_url      ?? themeImages?.icon_2x,
+    hero_url:         studentData.hero_url         ?? themeImages?.hero,
   };
 }
 
@@ -168,7 +172,7 @@ async function passDownloadRoutes(fastify: FastifyInstance): Promise<void> {
         verificationId,
         student:             studentData,
         themeConfig:         theme.config,
-        images:              resolveImagesFromSnapshot(studentData),
+        images:              resolveImagesFromSnapshot(studentData, theme.config.images),
       });
 
       // ------------------------------------------------------------------
