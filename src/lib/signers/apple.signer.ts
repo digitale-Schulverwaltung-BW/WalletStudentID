@@ -209,9 +209,14 @@ export async function generateApplePkpass(input: AppleSignerInput): Promise<Buff
   ];
 
   if (appleStyle === 'storeCard') {
-    // Strip image for store card
-    if (input.images.strip_url)    imageEntries.push(['strip.png',    input.images.strip_url]);
-    if (input.images.strip_2x_url) imageEntries.push(['strip@2x.png', input.images.strip_2x_url]);
+    // Strip image for store card — Apple Wallet on modern @3x iPhones silently
+    // drops strips that lack a @2x asset, so fall back to @1x URL when @2x/@3x
+    // are not explicitly provided.
+    const stripBase = input.images.strip_url;
+    if (stripBase) {
+      imageEntries.push(['strip.png',    stripBase]);
+      imageEntries.push(['strip@2x.png', input.images.strip_2x_url ?? stripBase]);
+    }
   } else {
     // Thumbnail image for generic
     if (input.images.thumbnail_url)    imageEntries.push(['thumbnail.png',    input.images.thumbnail_url]);
