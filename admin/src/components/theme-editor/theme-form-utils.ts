@@ -292,13 +292,19 @@ export function formToThemeConfig(
     label: formValues.labelColor,
   };
 
-  // Build images — include only non-empty URL strings
+  // Build images — include only non-empty URL strings.
+  // @2x fields are managed as separate state in ThemeFormEditor (not in FormValues),
+  // so they are passed through existingConfig.images rather than via formValues.
   const imagesObj: NonNullable<ThemeConfig['images']> = {
-    ...(formValues.logoUrl && { logo: formValues.logoUrl }),
-    ...(formValues.heroUrl && { hero: formValues.heroUrl }),
-    ...(formValues.thumbUrl && { thumbnail: formValues.thumbUrl }),
-    ...(formValues.stripUrl && { strip: formValues.stripUrl }),
-    ...(formValues.iconUrl && { icon: formValues.iconUrl }),
+    ...(formValues.logoUrl  && { logo:         formValues.logoUrl  }),
+    ...(existingConfig?.images?.logo_2x      && { logo_2x:      existingConfig.images.logo_2x }),
+    ...(formValues.heroUrl  && { hero:         formValues.heroUrl  }),
+    ...(formValues.thumbUrl && { thumbnail:    formValues.thumbUrl }),
+    ...(existingConfig?.images?.thumbnail_2x && { thumbnail_2x: existingConfig.images.thumbnail_2x }),
+    ...(formValues.stripUrl && { strip:        formValues.stripUrl }),
+    ...(existingConfig?.images?.strip_2x     && { strip_2x:     existingConfig.images.strip_2x }),
+    ...(formValues.iconUrl  && { icon:         formValues.iconUrl  }),
+    ...(existingConfig?.images?.icon_2x      && { icon_2x:      existingConfig.images.icon_2x }),
   };
   const images = Object.keys(imagesObj).length > 0 ? imagesObj : undefined;
 
