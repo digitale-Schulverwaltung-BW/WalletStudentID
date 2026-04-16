@@ -23,6 +23,7 @@ const FIELD_NAMES = [
   'student_shortcode',
   'short_id',
   'birthdate',
+  'birthdate_de',
   'valid_from',
   'valid_until',
   'valid_from_short',

@@ -3,7 +3,7 @@ import jwt from 'jsonwebtoken';
 import { AppError } from '../errors.js';
 import type { ThemeConfig, StudentFieldName } from '../renderers/types.js';
 import { resolveFieldKey, resolveFieldLabel, resolveFieldValue, interpolateTemplate } from '../renderers/types.js';
-import { formatDateMmYyyy } from '../date-utils.js';
+import { formatDateMmYyyy, formatDateDdMmYyyy } from '../date-utils.js';
 
 // ---------------------------------------------------------------------------
 // Types
@@ -70,6 +70,7 @@ function buildTextModules(
     student_shortcode: student.student_shortcode,
     short_id:          student.short_id,
     birthdate:         student.birthdate,
+    birthdate_de:   formatDateDdMmYyyy(student.birthdate),
     valid_from:        student.valid_from,
     valid_until:       student.valid_until,
     valid_from_short:  formatDateMmYyyy(student.valid_from),
@@ -253,6 +254,7 @@ export async function createGooglePass(input: GoogleSignerInput): Promise<Google
         student_shortcode: input.student.student_shortcode,
         short_id:          input.student.short_id,
         birthdate:         input.student.birthdate,
+        birthdate_de:   formatDateDdMmYyyy(input.student.birthdate),
         valid_from:        input.student.valid_from,
         valid_until:       input.student.valid_until,
         valid_from_short:  formatDateMmYyyy(input.student.valid_from),

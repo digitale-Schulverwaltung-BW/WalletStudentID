@@ -3,7 +3,7 @@ import forge from 'node-forge';
 import { AppError, ValidationError } from '../errors.js';
 import type { ThemeConfig, StudentFieldName, CanonicalField } from '../renderers/types.js';
 import { resolveFieldKey, resolveFieldLabel, resolveFieldValue, interpolateTemplate } from '../renderers/types.js';
-import { formatDateMmYyyy } from '../date-utils.js';
+import { formatDateMmYyyy, formatDateDdMmYyyy } from '../date-utils.js';
 
 // ---------------------------------------------------------------------------
 // Input type
@@ -84,6 +84,7 @@ function buildStudentData(student: AppleSignerInput['student']): Record<StudentF
     student_shortcode: student.student_shortcode,
     short_id:          student.short_id,
     birthdate:         student.birthdate,
+    birthdate_de:   formatDateDdMmYyyy(student.birthdate),
     valid_from:        student.valid_from,
     valid_until:       student.valid_until,
     valid_from_short:  formatDateMmYyyy(student.valid_from),

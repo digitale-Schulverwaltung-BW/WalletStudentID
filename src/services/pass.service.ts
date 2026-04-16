@@ -17,7 +17,7 @@ import { apnsService } from './apns.service.js';
 import type { ThemeConfig, StudentFieldName } from '../lib/renderers/types.js';
 import { resolveFieldKey, resolveFieldLabel, resolveFieldValue } from '../lib/renderers/types.js';
 import { JWT } from 'google-auth-library';
-import { formatDateMmYyyy } from '../lib/date-utils.js';
+import { formatDateMmYyyy, formatDateDdMmYyyy } from '../lib/date-utils.js';
 import { loadWwdrPem } from '../lib/wwdr.js';
 
 // ---------------------------------------------------------------------------
@@ -531,6 +531,7 @@ function buildTextModulesForPatch(
     student_shortcode: student.student_shortcode,
     short_id:          student.short_id,
     birthdate:         student.birthdate,
+    birthdate_de:   formatDateDdMmYyyy(student.birthdate),
     valid_from:        student.valid_from,
     valid_until:       student.valid_until,
     valid_from_short:  formatDateMmYyyy(student.valid_from),

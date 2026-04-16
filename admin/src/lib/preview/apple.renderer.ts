@@ -1,6 +1,6 @@
 import type { ThemeConfig, ApplePassPreview, ApplePassField, AppleFieldArrays, CanonicalField, StudentFieldName, ApplePassStyle } from './types';
 import { resolveFieldKey, resolveFieldLabel, resolveFieldValue, interpolateTemplate } from './types';
-import { formatDateMmYyyy } from './date-utils';
+import { formatDateMmYyyy, formatDateDdMmYyyy } from './date-utils';
 
 // ---------------------------------------------------------------------------
 // Internal helpers
@@ -21,6 +21,7 @@ const PLACEHOLDER: Record<StudentFieldName, string> = {
   student_shortcode: 'JS2024',
   short_id:          'js24',
   birthdate:         '2000-01-15',
+  birthdate_de:   '15.01.2000',
   valid_from:        '2024-09-01',
   valid_until:       '2025-08-31',
   valid_from_short:  '09/2024',
@@ -54,6 +55,7 @@ export function renderApplePreview(
 
   // Merge studentData over PLACEHOLDER — fields not in studentData keep PLACEHOLDER value
   const data: Record<StudentFieldName, string> = { ...PLACEHOLDER, ...studentData };
+  data.birthdate_de = formatDateDdMmYyyy(data.birthdate);
   data.valid_from_short = formatDateMmYyyy(data.valid_from);
   data.valid_until_short = formatDateMmYyyy(data.valid_until);
 
