@@ -43,10 +43,14 @@ export const ThemeFormEditor = forwardRef<ThemeFormEditorHandle, ThemeFormEditor
         fgColor: '',
         labelColor: '',
         logoUrl: '',
+        logo2xUrl: '',
         heroUrl: '',
         thumbUrl: '',
+        thumb2xUrl: '',
         stripUrl: '',
+        strip2xUrl: '',
         iconUrl: '',
+        icon2xUrl: '',
         applePassStyle: 'generic',
       },
     });
@@ -114,22 +118,8 @@ export const ThemeFormEditor = forwardRef<ThemeFormEditorHandle, ThemeFormEditor
     const disableAddAuxiliary =
       auxiliaryFields.length >= caps.auxiliary || (secAuxMax !== null && secAuxTotal >= secAuxMax);
 
-    // Helper: build the current images object from state
-    function buildImages(): NonNullable<ThemeConfig['images']> {
-      return {
-        ...(logoUrl    ? { logo:         logoUrl    } : {}),
-        ...(logo2xUrl  ? { logo_2x:      logo2xUrl  } : {}),
-        ...(heroUrl    ? { hero:         heroUrl    } : {}),
-        ...(thumbUrl   ? { thumbnail:    thumbUrl   } : {}),
-        ...(thumb2xUrl ? { thumbnail_2x: thumb2xUrl } : {}),
-        ...(stripUrl   ? { strip:        stripUrl   } : {}),
-        ...(strip2xUrl ? { strip_2x:     strip2xUrl } : {}),
-        ...(iconUrl    ? { icon:         iconUrl    } : {}),
-        ...(icon2xUrl  ? { icon_2x:      icon2xUrl  } : {}),
-      };
-    }
-
-    // Helper: build a current ThemeConfig from form state + color/image/text state
+    // Helper: build a current ThemeConfig from form state + color/text state
+    // Images are read from FormValues (RHF) inside formToThemeConfig — no need to pass them explicitly.
     function buildCurrentConfig(): ThemeConfig {
       return formToThemeConfig(getValues(), combinedSlots, {
         ...config,
@@ -137,7 +127,6 @@ export const ThemeFormEditor = forwardRef<ThemeFormEditorHandle, ThemeFormEditor
         card_title: cardTitle || undefined,
         barcode_alt_text: barcodeAltText || undefined,
         colors: { background: bgColor, foreground: fgColor, label: labelColor },
-        images: buildImages(),
         apple_logo_text: appleLogoTextField ? { field: appleLogoTextField, ...(appleLogoTextLabel ? { label: appleLogoTextLabel } : {}) } : undefined,
       });
     }
@@ -183,7 +172,6 @@ export const ThemeFormEditor = forwardRef<ThemeFormEditorHandle, ThemeFormEditor
           card_title: cardTitle || undefined,
           barcode_alt_text: barcodeAltText || undefined,
           colors: { background: bgColor, foreground: fgColor, label: labelColor },
-          images: buildImages(),
           apple_logo_text: appleLogoTextField ? { field: appleLogoTextField, ...(appleLogoTextLabel ? { label: appleLogoTextLabel } : {}) } : undefined,
           ...overrides,
         }),
@@ -224,7 +212,7 @@ export const ThemeFormEditor = forwardRef<ThemeFormEditorHandle, ThemeFormEditor
     // Image change handlers
     function makeImageChangeHandler(
       setter: (v: string) => void,
-      field: 'logoUrl' | 'heroUrl' | 'thumbUrl' | 'stripUrl' | 'iconUrl',
+      field: 'logoUrl' | 'logo2xUrl' | 'heroUrl' | 'thumbUrl' | 'thumb2xUrl' | 'stripUrl' | 'strip2xUrl' | 'iconUrl' | 'icon2xUrl',
     ) {
       return (v: string) => {
         setter(v);
@@ -239,10 +227,10 @@ export const ThemeFormEditor = forwardRef<ThemeFormEditorHandle, ThemeFormEditor
     const handleStripUrlChange = makeImageChangeHandler(setStripUrl, 'stripUrl');
     const handleIconUrlChange = makeImageChangeHandler(setIconUrl, 'iconUrl');
 
-    const handleLogo2xUrlChange  = (v: string) => { setLogo2xUrl(v);  handleFormChange(); };
-    const handleThumb2xUrlChange = (v: string) => { setThumb2xUrl(v); handleFormChange(); };
-    const handleStrip2xUrlChange = (v: string) => { setStrip2xUrl(v); handleFormChange(); };
-    const handleIcon2xUrlChange  = (v: string) => { setIcon2xUrl(v);  handleFormChange(); };
+    const handleLogo2xUrlChange  = makeImageChangeHandler(setLogo2xUrl,  'logo2xUrl');
+    const handleThumb2xUrlChange = makeImageChangeHandler(setThumb2xUrl, 'thumb2xUrl');
+    const handleStrip2xUrlChange = makeImageChangeHandler(setStrip2xUrl, 'strip2xUrl');
+    const handleIcon2xUrlChange  = makeImageChangeHandler(setIcon2xUrl,  'icon2xUrl');
 
     // Apple pass style handler
     function handleApplePassStyleChange(style: ApplePassStyle) {

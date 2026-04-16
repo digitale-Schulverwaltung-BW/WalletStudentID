@@ -27,10 +27,14 @@ const emptyFormValues: FormValues = {
   fgColor: '#ffffff',
   labelColor: '#bbdefb',
   logoUrl: '',
+  logo2xUrl: '',
   heroUrl: '',
   thumbUrl: '',
+  thumb2xUrl: '',
   iconUrl: '',
+  icon2xUrl: '',
   stripUrl: '',
+  strip2xUrl: '',
   applePassStyle: 'generic' as const,
 };
 

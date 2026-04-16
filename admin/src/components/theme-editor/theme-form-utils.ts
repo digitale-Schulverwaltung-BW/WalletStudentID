@@ -47,10 +47,14 @@ export interface FormValues {
   fgColor: string;
   labelColor: string;
   logoUrl: string;
+  logo2xUrl: string;
   heroUrl: string;
   thumbUrl: string;
+  thumb2xUrl: string;
   stripUrl: string;
+  strip2xUrl: string;
   iconUrl: string;
+  icon2xUrl: string;
   applePassStyle: ApplePassStyle;
 }
 
@@ -169,11 +173,15 @@ export function themeConfigToForm(config: ThemeConfig): {
     bgColor: config.colors.background,
     fgColor: config.colors.foreground,
     labelColor: config.colors.label,
-    logoUrl: config.images?.logo ?? '',
-    heroUrl: config.images?.hero ?? '',
-    thumbUrl: config.images?.thumbnail ?? '',
-    stripUrl: config.images?.strip ?? '',
-    iconUrl: config.images?.icon ?? '',
+    logoUrl:    config.images?.logo          ?? '',
+    logo2xUrl:  config.images?.logo_2x       ?? '',
+    heroUrl:    config.images?.hero          ?? '',
+    thumbUrl:   config.images?.thumbnail     ?? '',
+    thumb2xUrl: config.images?.thumbnail_2x  ?? '',
+    stripUrl:   config.images?.strip         ?? '',
+    strip2xUrl: config.images?.strip_2x      ?? '',
+    iconUrl:    config.images?.icon          ?? '',
+    icon2xUrl:  config.images?.icon_2x       ?? '',
     applePassStyle: config.apple_pass_style ?? 'generic',
   };
 
@@ -293,18 +301,16 @@ export function formToThemeConfig(
   };
 
   // Build images — include only non-empty URL strings.
-  // @2x fields are managed as separate state in ThemeFormEditor (not in FormValues),
-  // so they are passed through existingConfig.images rather than via formValues.
   const imagesObj: NonNullable<ThemeConfig['images']> = {
-    ...(formValues.logoUrl  && { logo:         formValues.logoUrl  }),
-    ...(existingConfig?.images?.logo_2x      && { logo_2x:      existingConfig.images.logo_2x }),
-    ...(formValues.heroUrl  && { hero:         formValues.heroUrl  }),
-    ...(formValues.thumbUrl && { thumbnail:    formValues.thumbUrl }),
-    ...(existingConfig?.images?.thumbnail_2x && { thumbnail_2x: existingConfig.images.thumbnail_2x }),
-    ...(formValues.stripUrl && { strip:        formValues.stripUrl }),
-    ...(existingConfig?.images?.strip_2x     && { strip_2x:     existingConfig.images.strip_2x }),
-    ...(formValues.iconUrl  && { icon:         formValues.iconUrl  }),
-    ...(existingConfig?.images?.icon_2x      && { icon_2x:      existingConfig.images.icon_2x }),
+    ...(formValues.logoUrl    && { logo:          formValues.logoUrl    }),
+    ...(formValues.logo2xUrl  && { logo_2x:       formValues.logo2xUrl  }),
+    ...(formValues.heroUrl    && { hero:           formValues.heroUrl    }),
+    ...(formValues.thumbUrl   && { thumbnail:      formValues.thumbUrl   }),
+    ...(formValues.thumb2xUrl && { thumbnail_2x:   formValues.thumb2xUrl }),
+    ...(formValues.stripUrl   && { strip:          formValues.stripUrl   }),
+    ...(formValues.strip2xUrl && { strip_2x:       formValues.strip2xUrl }),
+    ...(formValues.iconUrl    && { icon:           formValues.iconUrl    }),
+    ...(formValues.icon2xUrl  && { icon_2x:        formValues.icon2xUrl  }),
   };
   const images = Object.keys(imagesObj).length > 0 ? imagesObj : undefined;
 
