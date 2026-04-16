@@ -201,12 +201,11 @@ export interface AppleFieldArrays {
 
 /**
  * Frontend-extended version of ApplePassPreview.
- * Adds two preview-only fields absent from the backend copy (src/lib/renderers/types.ts):
- *   - `logoText`  — the resolved value rendered in the pass logo-text area
- *   - `logoLabel` — a display-only label shown above logoText in the preview widget
- *                   (Apple pass.json has no label concept for logoText)
+ * Adds a preview-only field absent from the backend copy (src/lib/renderers/types.ts):
+ *   - `logoText` — the resolved value rendered in the pass logo-text area
+ *                  (Apple pass.json has no label concept for logoText — use headerFields instead)
  * The backend renderer outputs pass data structures, not rendered preview values,
- * so it has no need for these fields. Keep all other fields in sync with the backend copy.
+ * so it has no need for this field. Keep all other fields in sync with the backend copy.
  *
  * The field arrays live under a style-keyed property (`generic` or `storeCard`)
  * to mirror Apple's actual pass.json structure.
@@ -216,8 +215,7 @@ interface ApplePassPreviewBase {
   backgroundColor:    string;  // "rgb(r, g, b)"
   foregroundColor:    string;  // "rgb(r, g, b)"
   labelColor:         string;  // "rgb(r, g, b)"
-  logoText?:          string;  // resolved field value — frontend preview only
-  logoLabel?:         string;  // display label above logoText — frontend preview only
+  logoText?:          string;  // resolved field value — Apple Wallet logoText (no label support in actual pass)
   passTypeIdentifier: string;  // system constant from tenant credentials
   serialNumber:       string;  // placeholder
   barcode: {

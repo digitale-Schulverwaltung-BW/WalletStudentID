@@ -382,13 +382,11 @@ export const ThemeFormEditor = forwardRef<ThemeFormEditorHandle, ThemeFormEditor
                 <option key={opt.value} value={opt.value}>{opt.label}</option>
               ))}
             </select>
-            <Input
-              value={appleLogoTextLabel}
-              onChange={(e) => handleAppleLogoTextLabelChange(e.target.value)}
-              placeholder="Label (auto)"
-              className="flex-1"
-            />
           </div>
+          <p className="text-xs text-muted-foreground ml-[calc(6rem+0.75rem)]">
+            Shown next to the logo as plain text — Apple Wallet does not support a label here.
+            To show a labelled field next to the logo, use a Header field instead.
+          </p>
 
           {/* Apple images: Logo, Thumbnail/Strip, Icon */}
           <ImageUrlRow label="Logo"         hint="160×50 px"  value={logoUrl}    onChange={handleLogoUrlChange} />

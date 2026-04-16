@@ -10,7 +10,7 @@ interface ApplePassCardProps {
 }
 
 export function ApplePassCard({ preview, images, onFlipToBack, hasBackFields }: ApplePassCardProps) {
-  const { passStyle, backgroundColor, foregroundColor, labelColor, logoText, logoLabel, barcodeAltText } = preview;
+  const { passStyle, backgroundColor, foregroundColor, labelColor, logoText, barcodeAltText } = preview;
 
   // Extract field arrays from the style-keyed property
   const fields: AppleFieldArrays = passStyle === 'storeCard'
@@ -35,14 +35,11 @@ export function ApplePassCard({ preview, images, onFlipToBack, hasBackFields }: 
           className="h-[36px] w-[120px] object-contain"
           placeholderColor={foregroundColor}
         />
-        {/* Logo text — sits to the right of the logo, left-aligned, grows to push header field right */}
+        {/* Logo text — sits to the right of the logo, left-aligned, grows to push header field right.
+            Note: Apple Wallet renders logoText as a plain string with no label support.
+            logoLabel is intentionally not rendered here to match actual pass behaviour. */}
         {logoText && (
           <div className="flex-1 min-w-0">
-            {logoLabel && (
-              <p className="text-[10px] uppercase tracking-wide" style={{ color: labelColor }}>
-                {logoLabel}
-              </p>
-            )}
             <p className="text-sm font-semibold truncate" style={{ color: foregroundColor }}>
               {logoText}
             </p>

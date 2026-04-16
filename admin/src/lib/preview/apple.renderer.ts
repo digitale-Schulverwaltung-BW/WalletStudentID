@@ -89,7 +89,6 @@ export function renderApplePreview(
     labelColor:         hexToRgb(config.colors.label),
     ...(config.apple_logo_text ? {
       logoText: data[config.apple_logo_text.field],
-      ...(config.apple_logo_text.label ? { logoLabel: config.apple_logo_text.label } : {}),
     } : {}),
     passTypeIdentifier: '{{TENANT_PASS_TYPE_IDENTIFIER}}',
     serialNumber:       '00000000-0000-0000-0000-000000000000',
