@@ -78,8 +78,7 @@ export function renderApplePreview(
   const backFields      = toFields(config.positions.back);
 
   if (headerFields)    fieldArrays.headerFields    = headerFields;
-  // storeCard has no primary section — strip image occupies that area
-  if (primaryFields && style !== 'storeCard') fieldArrays.primaryFields = primaryFields;
+  if (primaryFields)   fieldArrays.primaryFields   = primaryFields;
   if (secondaryFields) fieldArrays.secondaryFields = secondaryFields;
   if (auxiliaryFields) fieldArrays.auxiliaryFields  = auxiliaryFields;
   if (backFields)      fieldArrays.backFields       = backFields;
