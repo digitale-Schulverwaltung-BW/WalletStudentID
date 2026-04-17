@@ -1,6 +1,5 @@
 import { PKPass } from 'passkit-generator';
 import forge from 'node-forge';
-import { inflateSync, deflateSync } from 'node:zlib';
 import { AppError, ValidationError } from '../errors.js';
 import type { ThemeConfig, StudentFieldName, CanonicalField } from '../renderers/types.js';
 import { resolveFieldKey, resolveFieldLabel, resolveFieldValue, interpolateTemplate } from '../renderers/types.js';
@@ -166,124 +165,6 @@ async function downloadImage(url: string): Promise<Buffer> {
 }
 
 // ---------------------------------------------------------------------------
-// PNG alpha flattening
-// ---------------------------------------------------------------------------
-
-/**
- * If `buf` is an RGBA PNG (color type 6), composite onto a white background
- * and return a new RGB PNG (color type 2).  Apple Wallet silently refuses to
- * render strip images whose pixels are mostly transparent.
- *
- * Returns the buffer unchanged for non-RGBA PNGs or non-PNG buffers.
- */
-function flattenPngAlpha(buf: Buffer): Buffer {
-  // Verify PNG signature
-  if (buf.length < 29 || buf.subarray(0, 8).toString('hex') !== '89504e470d0a1a0a') return buf;
-
-  // Read IHDR
-  const width  = buf.readUInt32BE(16);
-  const height = buf.readUInt32BE(20);
-  const colorType = buf[25];
-  if (colorType !== 6) return buf; // not RGBA — nothing to flatten
-
-  // Collect IDAT chunks
-  const idatParts: Buffer[] = [];
-  let pos = 8;
-  while (pos + 12 <= buf.length) {
-    const len  = buf.readUInt32BE(pos);
-    const type = buf.subarray(pos + 4, pos + 8).toString('ascii');
-    if (type === 'IDAT') idatParts.push(buf.subarray(pos + 8, pos + 8 + len));
-    if (type === 'IEND') break;
-    pos += 12 + len;
-  }
-
-  const raw = inflateSync(Buffer.concat(idatParts));
-  const srcStride = 1 + width * 4;
-
-  // Decode + flatten onto white in one pass, output RGB rows with filter 0
-  const dstStride = 1 + width * 3;
-  const out = Buffer.alloc(height * dstStride);
-  const prevRow = Buffer.alloc(width * 4);
-
-  for (let y = 0; y < height; y++) {
-    const filterType = raw[y * srcStride];
-    const rowOff     = y * srcStride + 1;
-    const rowBuf     = Buffer.from(raw.subarray(rowOff, rowOff + width * 4));
-
-    // Reverse PNG filter to get raw RGBA
-    for (let i = 0; i < rowBuf.length; i++) {
-      const a = i >= 4 ? rowBuf[i - 4] : 0;
-      const b = prevRow[i];
-      const c = i >= 4 ? prevRow[i - 4] : 0;
-      switch (filterType) {
-        case 1: rowBuf[i] = (rowBuf[i] + a) & 0xFF; break;
-        case 2: rowBuf[i] = (rowBuf[i] + b) & 0xFF; break;
-        case 3: rowBuf[i] = (rowBuf[i] + ((a + b) >> 1)) & 0xFF; break;
-        case 4: {
-          const p = a + b - c;
-          const pa = Math.abs(p - a), pb = Math.abs(p - b), pc = Math.abs(p - c);
-          rowBuf[i] = (rowBuf[i] + (pa <= pb && pa <= pc ? a : pb <= pc ? b : c)) & 0xFF;
-          break;
-        }
-        // case 0: no-op
-      }
-    }
-    rowBuf.copy(prevRow);
-
-    // Composite RGBA onto white → RGB
-    const dstOff = y * dstStride;
-    out[dstOff] = 0; // filter type None
-    for (let x = 0; x < width; x++) {
-      const si = x * 4;
-      const di = dstOff + 1 + x * 3;
-      const af = rowBuf[si + 3] / 255;
-      out[di]     = Math.round(rowBuf[si]     * af + 255 * (1 - af));
-      out[di + 1] = Math.round(rowBuf[si + 1] * af + 255 * (1 - af));
-      out[di + 2] = Math.round(rowBuf[si + 2] * af + 255 * (1 - af));
-    }
-  }
-
-  // Build minimal PNG: signature + IHDR + sRGB + IDAT + IEND
-  function chunk(type: string, data: Buffer): Buffer {
-    const typeBuf = Buffer.from(type, 'ascii');
-    const body    = Buffer.concat([typeBuf, data]);
-    const crc     = crc32(body);
-    const lenBuf  = Buffer.alloc(4);
-    lenBuf.writeUInt32BE(data.length);
-    return Buffer.concat([lenBuf, body, crc]);
-  }
-
-  const ihdr = Buffer.alloc(13);
-  ihdr.writeUInt32BE(width, 0);
-  ihdr.writeUInt32BE(height, 4);
-  ihdr[8] = 8;  // bit depth
-  ihdr[9] = 2;  // color type RGB
-  // compression, filter, interlace all 0
-
-  const compressed = deflateSync(out, { level: 9 });
-
-  return Buffer.concat([
-    Buffer.from('89504e470d0a1a0a', 'hex'),
-    chunk('IHDR', ihdr),
-    chunk('sRGB', Buffer.from([0])),
-    chunk('IDAT', compressed),
-    chunk('IEND', Buffer.alloc(0)),
-  ]);
-}
-
-/** CRC-32 used by PNG chunks. */
-function crc32(buf: Buffer): Buffer {
-  let crc = 0xFFFFFFFF;
-  for (let i = 0; i < buf.length; i++) {
-    crc ^= buf[i];
-    for (let j = 0; j < 8; j++) crc = (crc >>> 1) ^ (crc & 1 ? 0xEDB88320 : 0);
-  }
-  const out = Buffer.alloc(4);
-  out.writeUInt32BE((crc ^ 0xFFFFFFFF) >>> 0);
-  return out;
-}
-
-// ---------------------------------------------------------------------------
 // Main export
 // ---------------------------------------------------------------------------
 
@@ -328,14 +209,9 @@ export async function generateApplePkpass(input: AppleSignerInput): Promise<Buff
   ];
 
   if (appleStyle === 'storeCard') {
-    // Strip image for store card — Apple Wallet on modern @3x iPhones silently
-    // drops strips that lack a @2x asset, so fall back to @1x URL when @2x/@3x
-    // are not explicitly provided.
-    const stripBase = input.images.strip_url;
-    if (stripBase) {
-      imageEntries.push(['strip.png',    stripBase]);
-      imageEntries.push(['strip@2x.png', input.images.strip_2x_url ?? stripBase]);
-    }
+    // Strip image for store card
+    if (input.images.strip_url)    imageEntries.push(['strip.png',    input.images.strip_url]);
+    if (input.images.strip_2x_url) imageEntries.push(['strip@2x.png', input.images.strip_2x_url]);
   } else {
     // Thumbnail image for generic
     if (input.images.thumbnail_url)    imageEntries.push(['thumbnail.png',    input.images.thumbnail_url]);
@@ -465,7 +341,10 @@ export async function generateApplePkpass(input: AppleSignerInput): Promise<Buff
     }
 
     applyFields(positions.header,    pass.headerFields);
-    applyFields(positions.primary,   pass.primaryFields);
+    // storeCard has no primary section — strip image occupies that area
+    if (appleStyle !== 'storeCard') {
+      applyFields(positions.primary,   pass.primaryFields);
+    }
     applyFields(positions.secondary, pass.secondaryFields);
     applyFields(positions.auxiliary, pass.auxiliaryFields);
     applyFields(positions.back,      pass.backFields);
@@ -487,13 +366,8 @@ export async function generateApplePkpass(input: AppleSignerInput): Promise<Buff
       const styleObj = props[appleStyle];
       if (styleObj) {
         // Remove empty field arrays — Apple expects them omitted, not []
-        // Exception: keep primaryFields for storeCard — Apple renders the
-        // strip image inside the primary fields section, so the key must
-        // exist (even as []) for the strip area to be allocated.
-        const hasStrip = imageEntries.some(([name]) => name.startsWith('strip'));
         for (const key of ['headerFields', 'primaryFields', 'secondaryFields',
                            'auxiliaryFields', 'backFields'] as const) {
-          if (key === 'primaryFields' && appleStyle === 'storeCard' && hasStrip) continue;
           const arr = styleObj[key];
           if (Array.isArray(arr) && arr.length === 0) {
             delete styleObj[key];
@@ -528,10 +402,7 @@ export async function generateApplePkpass(input: AppleSignerInput): Promise<Buff
 
   try {
     for (const [filename, buf] of imageBuffers) {
-      // Apple Wallet silently drops strip images with transparent backgrounds —
-      // flatten RGBA to RGB (composited onto white) for strip assets.
-      const finalBuf = filename.startsWith('strip') ? flattenPngAlpha(buf) : buf;
-      pass.addBuffer(filename, finalBuf);
+      pass.addBuffer(filename, buf);
     }
 
     // ------------------------------------------------------------------
