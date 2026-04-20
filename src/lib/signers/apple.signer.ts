@@ -1,5 +1,6 @@
 import { PKPass } from 'passkit-generator';
 import forge from 'node-forge';
+import { inflateSync, deflateSync } from 'node:zlib';
 import { AppError, ValidationError } from '../errors.js';
 import type { ThemeConfig, StudentFieldName, CanonicalField } from '../renderers/types.js';
 import { resolveFieldKey, resolveFieldLabel, resolveFieldValue, interpolateTemplate } from '../renderers/types.js';
@@ -162,6 +163,117 @@ async function downloadImage(url: string): Promise<Buffer> {
 
   const arrayBuffer = await response.arrayBuffer();
   return Buffer.from(arrayBuffer);
+}
+
+// ---------------------------------------------------------------------------
+// PNG alpha flattening
+// ---------------------------------------------------------------------------
+
+/**
+ * If `buf` is an RGBA PNG (color type 6), composite it onto the given RGB
+ * background and return a new RGB PNG (color type 2).  Apple Wallet on real
+ * devices does not render RGBA strip images — only RGB is reliably supported.
+ *
+ * Pass the pass background color so transparent areas blend seamlessly with
+ * the card rather than showing an arbitrary white rectangle.
+ *
+ * Returns the buffer unchanged for non-RGBA PNGs.
+ */
+function flattenPngAlpha(buf: Buffer, bgR: number, bgG: number, bgB: number): Buffer {
+  // Verify PNG signature
+  if (buf.length < 29 || buf.subarray(0, 8).toString('hex') !== '89504e470d0a1a0a') return buf;
+
+  const width     = buf.readUInt32BE(16);
+  const height    = buf.readUInt32BE(20);
+  const colorType = buf[25];
+  if (colorType !== 6) return buf; // not RGBA — nothing to flatten
+
+  // Collect IDAT chunks
+  const idatParts: Buffer[] = [];
+  let pos = 8;
+  while (pos + 12 <= buf.length) {
+    const len  = buf.readUInt32BE(pos);
+    const type = buf.subarray(pos + 4, pos + 8).toString('ascii');
+    if (type === 'IDAT') idatParts.push(buf.subarray(pos + 8, pos + 8 + len));
+    if (type === 'IEND') break;
+    pos += 12 + len;
+  }
+
+  const raw       = inflateSync(Buffer.concat(idatParts));
+  const srcStride = 1 + width * 4;
+  const dstStride = 1 + width * 3;
+  const out       = Buffer.alloc(height * dstStride);
+  const prevRow   = Buffer.alloc(width * 4);
+
+  for (let y = 0; y < height; y++) {
+    const filterType = raw[y * srcStride];
+    const rowOff     = y * srcStride + 1;
+    const rowBuf     = Buffer.from(raw.subarray(rowOff, rowOff + width * 4));
+
+    // Reverse PNG filter to recover raw RGBA bytes
+    for (let i = 0; i < rowBuf.length; i++) {
+      const a = i >= 4 ? rowBuf[i - 4] : 0;
+      const b = prevRow[i];
+      const c = i >= 4 ? prevRow[i - 4] : 0;
+      switch (filterType) {
+        case 1: rowBuf[i] = (rowBuf[i] + a) & 0xFF; break;
+        case 2: rowBuf[i] = (rowBuf[i] + b) & 0xFF; break;
+        case 3: rowBuf[i] = (rowBuf[i] + ((a + b) >> 1)) & 0xFF; break;
+        case 4: {
+          const p = a + b - c;
+          const pa = Math.abs(p - a), pb = Math.abs(p - b), pc = Math.abs(p - c);
+          rowBuf[i] = (rowBuf[i] + (pa <= pb && pa <= pc ? a : pb <= pc ? b : c)) & 0xFF;
+          break;
+        }
+      }
+    }
+    rowBuf.copy(prevRow);
+
+    // Composite RGBA onto background → RGB (filter type None)
+    const dstOff = y * dstStride;
+    out[dstOff] = 0;
+    for (let x = 0; x < width; x++) {
+      const si = x * 4;
+      const di = dstOff + 1 + x * 3;
+      const af = rowBuf[si + 3] / 255;
+      out[di]     = Math.round(rowBuf[si]     * af + bgR * (1 - af));
+      out[di + 1] = Math.round(rowBuf[si + 1] * af + bgG * (1 - af));
+      out[di + 2] = Math.round(rowBuf[si + 2] * af + bgB * (1 - af));
+    }
+  }
+
+  // CRC-32 for PNG chunks
+  function crc32(data: Buffer): Buffer {
+    let crc = 0xFFFFFFFF;
+    for (let i = 0; i < data.length; i++) {
+      crc ^= data[i];
+      for (let j = 0; j < 8; j++) crc = (crc >>> 1) ^ (crc & 1 ? 0xEDB88320 : 0);
+    }
+    const out = Buffer.alloc(4);
+    out.writeUInt32BE((crc ^ 0xFFFFFFFF) >>> 0);
+    return out;
+  }
+
+  function chunk(type: string, data: Buffer): Buffer {
+    const typeBuf = Buffer.from(type, 'ascii');
+    const body    = Buffer.concat([typeBuf, data]);
+    const lenBuf  = Buffer.alloc(4);
+    lenBuf.writeUInt32BE(data.length);
+    return Buffer.concat([lenBuf, body, crc32(body)]);
+  }
+
+  const ihdr = Buffer.alloc(13);
+  ihdr.writeUInt32BE(width,  0);
+  ihdr.writeUInt32BE(height, 4);
+  ihdr[8] = 8; // bit depth
+  ihdr[9] = 2; // color type: RGB
+
+  return Buffer.concat([
+    Buffer.from('89504e470d0a1a0a', 'hex'),
+    chunk('IHDR', ihdr),
+    chunk('IDAT', deflateSync(out, { level: 6 })),
+    chunk('IEND', Buffer.alloc(0)),
+  ]);
 }
 
 // ---------------------------------------------------------------------------
@@ -400,9 +512,18 @@ export async function generateApplePkpass(input: AppleSignerInput): Promise<Buff
     }),
   );
 
+  // Parse background color once for strip flattening
+  const bgHex = input.themeConfig.colors.background;
+  const bgR = parseInt(bgHex.slice(1, 3), 16);
+  const bgG = parseInt(bgHex.slice(3, 5), 16);
+  const bgB = parseInt(bgHex.slice(5, 7), 16);
+
   try {
     for (const [filename, buf] of imageBuffers) {
-      pass.addBuffer(filename, buf);
+      // Apple Wallet on real devices silently drops RGBA strip images.
+      // Composite onto the pass background so transparent areas blend seamlessly.
+      const finalBuf = filename.startsWith('strip') ? flattenPngAlpha(buf, bgR, bgG, bgB) : buf;
+      pass.addBuffer(filename, finalBuf);
     }
 
     // ------------------------------------------------------------------
