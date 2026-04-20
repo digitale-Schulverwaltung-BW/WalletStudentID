@@ -152,6 +152,7 @@ export interface ThemeConfig {
     thumbnail_2x?: string;  // URL or asset key — Apple thumbnail @2x Retina (180×180)
     strip?:        string;  // URL or asset key — Apple storeCard strip image (375×144 @1x)
     strip_2x?:     string;  // URL or asset key — Apple storeCard strip @2x Retina (750×288)
+    strip_3x?:     string;  // URL or asset key — Apple storeCard strip @3x (1125×432) — required on real devices
     icon?:         string;  // URL or asset key — Apple required; Google: logo (58×58 @1x)
     icon_2x?:      string;  // URL or asset key — Apple icon @2x Retina (116×116)
   };

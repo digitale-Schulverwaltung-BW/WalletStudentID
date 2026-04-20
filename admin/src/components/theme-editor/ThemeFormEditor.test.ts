@@ -35,6 +35,7 @@ const emptyFormValues: FormValues = {
   icon2xUrl: '',
   stripUrl: '',
   strip2xUrl: '',
+  strip3xUrl: '',
   applePassStyle: 'generic' as const,
 };
 
