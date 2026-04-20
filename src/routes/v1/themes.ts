@@ -84,6 +84,7 @@ const configSchema = {
         thumbnail_2x: { type: 'string', format: 'uri' },
         strip:        { type: 'string', format: 'uri' },
         strip_2x:     { type: 'string', format: 'uri' },
+        strip_3x:     { type: 'string', format: 'uri' },
         icon:         { type: 'string', format: 'uri' },
         icon_2x:      { type: 'string', format: 'uri' },
       },
