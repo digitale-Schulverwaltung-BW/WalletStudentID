@@ -56,6 +56,7 @@ export interface AppleSignerInput {
     thumbnail_2x_url?: string;
     strip_url?:        string;    // storeCard strip image
     strip_2x_url?:     string;    // storeCard strip image @2x
+    strip_3x_url?:     string;    // storeCard strip image @3x
     icon_url?:         string;
     icon_2x_url?:      string;    // icon @2x Retina
     hero_url?:         string;
@@ -321,9 +322,13 @@ export async function generateApplePkpass(input: AppleSignerInput): Promise<Buff
   ];
 
   if (appleStyle === 'storeCard') {
-    // Strip image for store card
-    if (input.images.strip_url)    imageEntries.push(['strip.png',    input.images.strip_url]);
-    if (input.images.strip_2x_url) imageEntries.push(['strip@2x.png', input.images.strip_2x_url]);
+    // All three strip scales are required on real devices — fall back up the chain when not provided.
+    const strip1x = input.images.strip_url;
+    const strip2x = input.images.strip_2x_url ?? strip1x;
+    const strip3x = input.images.strip_3x_url ?? strip2x;
+    if (strip1x) imageEntries.push(['strip.png',    strip1x]);
+    if (strip2x) imageEntries.push(['strip@2x.png', strip2x]);
+    if (strip3x) imageEntries.push(['strip@3x.png', strip3x]);
   } else {
     // Thumbnail image for generic
     if (input.images.thumbnail_url)    imageEntries.push(['thumbnail.png',    input.images.thumbnail_url]);

@@ -49,6 +49,7 @@ export const ThemeFormEditor = forwardRef<ThemeFormEditorHandle, ThemeFormEditor
         thumb2xUrl: '',
         stripUrl: '',
         strip2xUrl: '',
+        strip3xUrl: '',
         iconUrl: '',
         icon2xUrl: '',
         applePassStyle: 'generic',
@@ -79,6 +80,7 @@ export const ThemeFormEditor = forwardRef<ThemeFormEditorHandle, ThemeFormEditor
     const [logo2xUrl,  setLogo2xUrl]  = useState(config.images?.logo_2x       ?? '');
     const [thumb2xUrl, setThumb2xUrl] = useState(config.images?.thumbnail_2x   ?? '');
     const [strip2xUrl, setStrip2xUrl] = useState(config.images?.strip_2x       ?? '');
+    const [strip3xUrl, setStrip3xUrl] = useState(config.images?.strip_3x       ?? '');
     const [icon2xUrl,  setIcon2xUrl]  = useState(config.images?.icon_2x        ?? '');
 
     // Apple pass style state
@@ -153,6 +155,7 @@ export const ThemeFormEditor = forwardRef<ThemeFormEditorHandle, ThemeFormEditor
         setThumb2xUrl(newConfig.images?.thumbnail_2x ?? '');
         setStripUrl(newConfig.images?.strip ?? '');
         setStrip2xUrl(newConfig.images?.strip_2x ?? '');
+        setStrip3xUrl(newConfig.images?.strip_3x ?? '');
         setIconUrl(newConfig.images?.icon ?? '');
         setIcon2xUrl(newConfig.images?.icon_2x ?? '');
         setApplePassStyle(newConfig.apple_pass_style ?? 'generic');
@@ -212,7 +215,7 @@ export const ThemeFormEditor = forwardRef<ThemeFormEditorHandle, ThemeFormEditor
     // Image change handlers
     function makeImageChangeHandler(
       setter: (v: string) => void,
-      field: 'logoUrl' | 'logo2xUrl' | 'heroUrl' | 'thumbUrl' | 'thumb2xUrl' | 'stripUrl' | 'strip2xUrl' | 'iconUrl' | 'icon2xUrl',
+      field: 'logoUrl' | 'logo2xUrl' | 'heroUrl' | 'thumbUrl' | 'thumb2xUrl' | 'stripUrl' | 'strip2xUrl' | 'strip3xUrl' | 'iconUrl' | 'icon2xUrl',
     ) {
       return (v: string) => {
         setter(v);
@@ -230,6 +233,7 @@ export const ThemeFormEditor = forwardRef<ThemeFormEditorHandle, ThemeFormEditor
     const handleLogo2xUrlChange  = makeImageChangeHandler(setLogo2xUrl,  'logo2xUrl');
     const handleThumb2xUrlChange = makeImageChangeHandler(setThumb2xUrl, 'thumb2xUrl');
     const handleStrip2xUrlChange = makeImageChangeHandler(setStrip2xUrl, 'strip2xUrl');
+    const handleStrip3xUrlChange = makeImageChangeHandler(setStrip3xUrl, 'strip3xUrl');
     const handleIcon2xUrlChange  = makeImageChangeHandler(setIcon2xUrl,  'icon2xUrl');
 
     // Apple pass style handler
@@ -400,8 +404,9 @@ export const ThemeFormEditor = forwardRef<ThemeFormEditorHandle, ThemeFormEditor
             </>
           ) : (
             <>
-              <ImageUrlRow label="Strip"     hint="375×144 px" value={stripUrl}   onChange={handleStripUrlChange} />
-              <ImageUrlRow label="Strip @2x" hint="750×288 px" value={strip2xUrl} onChange={handleStrip2xUrlChange} />
+              <ImageUrlRow label="Strip"     hint="375×144 px"  value={stripUrl}   onChange={handleStripUrlChange} />
+              <ImageUrlRow label="Strip @2x" hint="750×288 px"  value={strip2xUrl} onChange={handleStrip2xUrlChange} />
+              <ImageUrlRow label="Strip @3x" hint="1125×432 px" value={strip3xUrl} onChange={handleStrip3xUrlChange} />
             </>
           )}
           <ImageUrlRow label="Icon"     hint="58×58 px"   value={iconUrl}   onChange={handleIconUrlChange} />

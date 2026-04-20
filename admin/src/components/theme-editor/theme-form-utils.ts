@@ -53,6 +53,7 @@ export interface FormValues {
   thumb2xUrl: string;
   stripUrl: string;
   strip2xUrl: string;
+  strip3xUrl: string;
   iconUrl: string;
   icon2xUrl: string;
   applePassStyle: ApplePassStyle;
@@ -181,6 +182,7 @@ export function themeConfigToForm(config: ThemeConfig): {
     thumb2xUrl: config.images?.thumbnail_2x  ?? '',
     stripUrl:   config.images?.strip         ?? '',
     strip2xUrl: config.images?.strip_2x      ?? '',
+    strip3xUrl: config.images?.strip_3x      ?? '',
     iconUrl:    config.images?.icon          ?? '',
     icon2xUrl:  config.images?.icon_2x       ?? '',
     applePassStyle: config.apple_pass_style ?? 'generic',
@@ -313,6 +315,7 @@ export function formToThemeConfig(
     ...(formValues.thumb2xUrl && { thumbnail_2x:   formValues.thumb2xUrl }),
     ...(formValues.stripUrl   && { strip:          formValues.stripUrl   }),
     ...(formValues.strip2xUrl && { strip_2x:       formValues.strip2xUrl }),
+    ...(formValues.strip3xUrl && { strip_3x:       formValues.strip3xUrl }),
     ...(formValues.iconUrl    && { icon:           formValues.iconUrl    }),
     ...(formValues.icon2xUrl  && { icon_2x:        formValues.icon2xUrl  }),
   };

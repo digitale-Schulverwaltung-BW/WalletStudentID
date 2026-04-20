@@ -46,6 +46,7 @@ export interface CreatePassInput {
   thumbnail_2x_url?: string;
   strip_url?:        string;    // storeCard strip image override
   strip_2x_url?:     string;    // storeCard strip image @2x override
+  strip_3x_url?:     string;    // storeCard strip image @3x override
   icon_url?:         string;
   icon_2x_url?:      string;
   hero_url?:         string;
@@ -246,6 +247,7 @@ export async function createPass(
     thumbnail_2x_url?: string;
     strip_url?: string;
     strip_2x_url?: string;
+    strip_3x_url?: string;
     icon_url?: string;
     icon_2x_url?: string;
     hero_url?: string;
@@ -256,6 +258,7 @@ export async function createPass(
     thumbnail_2x_url: input.thumbnail_2x_url ?? theme.config.images?.thumbnail_2x   ?? undefined,
     strip_url:        input.strip_url        ?? theme.config.images?.strip         ?? undefined,
     strip_2x_url:     input.strip_2x_url     ?? theme.config.images?.strip_2x       ?? undefined,
+    strip_3x_url:     input.strip_3x_url     ?? theme.config.images?.strip_3x       ?? undefined,
     icon_url:         input.icon_url         ?? theme.config.images?.icon           ?? undefined,
     icon_2x_url:      input.icon_2x_url      ?? theme.config.images?.icon_2x         ?? undefined,
     hero_url:         input.hero_url         ?? theme.config.images?.hero            ?? undefined,
@@ -297,7 +300,7 @@ export async function createPass(
       verificationId,
       student: input.student,
       themeConfig: theme.config,
-      images: resolvedImageUrls as { logo_url: string; logo_2x_url?: string; thumbnail_url?: string; thumbnail_2x_url?: string; strip_url?: string; strip_2x_url?: string; icon_url?: string; icon_2x_url?: string; hero_url?: string },
+      images: resolvedImageUrls as { logo_url: string; logo_2x_url?: string; thumbnail_url?: string; thumbnail_2x_url?: string; strip_url?: string; strip_2x_url?: string; strip_3x_url?: string; icon_url?: string; icon_2x_url?: string; hero_url?: string },
     }),
     createGooglePass({
       serviceAccountEmail,
