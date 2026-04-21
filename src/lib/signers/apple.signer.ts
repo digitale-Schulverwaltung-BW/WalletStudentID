@@ -413,6 +413,7 @@ export async function generateApplePkpass(input: AppleSignerInput): Promise<Buff
         foregroundColor:     hexToRgb(colors.foreground),
         labelColor:          hexToRgb(colors.label),
         ...(input.themeConfig.apple_logo_text ? { logoText: buildStudentData(input.student)[input.themeConfig.apple_logo_text.field] } : {}),
+        ...(appleStyle === 'storeCard' ? { suppressStripShine: false } : {}),
         ...safeOverrides,
         ...(input.voided ? { voided: true } : {}),
       },
