@@ -43,6 +43,7 @@ function resolveImagesFromSnapshot(
   thumbnail_2x_url?: string;
   strip_url?: string;
   strip_2x_url?: string;
+  strip_3x_url?: string;
   icon_url?: string;
   icon_2x_url?: string;
   hero_url?: string;
@@ -56,6 +57,7 @@ function resolveImagesFromSnapshot(
     thumbnail_2x_url: studentData.thumbnail_2x_url ?? themeImages?.thumbnail_2x,
     strip_url:        studentData.strip_url        ?? themeImages?.strip,
     strip_2x_url:     studentData.strip_2x_url     ?? themeImages?.strip_2x,
+    strip_3x_url:     studentData.strip_3x_url     ?? themeImages?.strip_3x,
     icon_url:         studentData.icon_url         ?? themeImages?.icon,
     icon_2x_url:      studentData.icon_2x_url      ?? themeImages?.icon_2x,
     hero_url:         studentData.hero_url         ?? themeImages?.hero,

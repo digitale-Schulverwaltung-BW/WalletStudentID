@@ -36,6 +36,7 @@ export interface StudentData {
   thumbnail_2x_url?: string;
   strip_url?: string;       // storeCard strip image
   strip_2x_url?: string;    // storeCard strip image @2x
+  strip_3x_url?: string;    // storeCard strip image @3x
   icon_url?:     string;
   icon_2x_url?:  string;  // Apple icon @2x Retina
   hero_url?:     string;
