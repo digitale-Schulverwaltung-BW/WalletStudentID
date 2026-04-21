@@ -1,6 +1,7 @@
 import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Palette, Plus, Pencil, Star, Trash2 } from 'lucide-react';
+import { useState } from 'react';
+import { Palette, Plus, Pencil, Star, Trash2, Copy, Check } from 'lucide-react';
 import { apiFetch } from '@/lib/api-client';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -75,6 +76,15 @@ function ThemesPage() {
     void navigate({ to: '/themes/$themeId/edit', params: { themeId } });
   }
 
+  const [copiedId, setCopiedId] = useState<string | null>(null);
+  function handleCopyId(e: React.MouseEvent, id: string) {
+    e.stopPropagation();
+    void navigator.clipboard.writeText(id).then(() => {
+      setCopiedId(id);
+      setTimeout(() => setCopiedId(null), 1500);
+    });
+  }
+
   function handleSetDefault(id: string) {
     setDefaultMutation.mutate(id);
   }
@@ -129,6 +139,7 @@ function ThemesPage() {
               <tr className="border-b border-border/60 bg-muted/40">
                 <th className="px-5 py-3 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">Name</th>
                 <th className="px-5 py-3 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">Default</th>
+                <th className="px-5 py-3 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">Theme ID</th>
                 <th className="px-5 py-3 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">Created</th>
                 <th className="px-5 py-3 text-right text-xs font-semibold uppercase tracking-wider text-muted-foreground">Actions</th>
               </tr>
@@ -146,6 +157,20 @@ function ThemesPage() {
                     {theme.isDefault ? (
                       <Badge label="Default" variant="green" />
                     ) : null}
+                  </td>
+                  <td className="px-5 py-3.5">
+                    <div className="flex items-center gap-1.5">
+                      <span className="font-mono text-xs text-muted-foreground">{theme.id}</span>
+                      <button
+                        onClick={(e) => handleCopyId(e, theme.id)}
+                        className="shrink-0 rounded p-0.5 text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
+                        title="Copy theme ID"
+                      >
+                        {copiedId === theme.id
+                          ? <Check className="h-3 w-3 text-emerald-600" />
+                          : <Copy className="h-3 w-3" />}
+                      </button>
+                    </div>
                   </td>
                   <td className="px-5 py-3.5 text-muted-foreground tabular-nums">
                     {formatDate(theme.createdAt)}
