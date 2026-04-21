@@ -76,6 +76,8 @@ function ThemesPage() {
     void navigate({ to: '/themes/$themeId/edit', params: { themeId } });
   }
 
+  const [deleteOpenFor, setDeleteOpenFor] = useState<string | null>(null);
+
   const [copiedId, setCopiedId] = useState<string | null>(null);
   function handleCopyId(e: React.MouseEvent, id: string) {
     e.stopPropagation();
@@ -146,7 +148,7 @@ function ThemesPage() {
             </thead>
             <tbody>
               {themes.map((theme) => (
-                <tr key={theme.id} onClick={() => handleEdit(theme.id)} className="border-b border-border/40 last:border-0 hover:bg-muted/30 transition-colors cursor-pointer">
+                <tr key={theme.id} onClick={() => { if (deleteOpenFor === null) handleEdit(theme.id); }} className="border-b border-border/40 last:border-0 hover:bg-muted/30 transition-colors cursor-pointer">
                   <td className="px-5 py-3.5">
                     <span className="font-medium">{theme.name}</span>
                     {theme.description && (
@@ -194,7 +196,10 @@ function ThemesPage() {
                         <Star className="h-3.5 w-3.5" />
                         Set Default
                       </Button>
-                      <AlertDialog>
+                      <AlertDialog
+                        open={deleteOpenFor === theme.id}
+                        onOpenChange={(open) => setDeleteOpenFor(open ? theme.id : null)}
+                      >
                         <AlertDialogTrigger asChild>
                           <Button
                             variant="ghost"
