@@ -518,17 +518,9 @@ export async function generateApplePkpass(input: AppleSignerInput): Promise<Buff
     }),
   );
 
-  // Parse background color once for strip flattening
-  const bgHex = input.themeConfig.colors.background;
-  const bgR = parseInt(bgHex.slice(1, 3), 16);
-  const bgG = parseInt(bgHex.slice(3, 5), 16);
-  const bgB = parseInt(bgHex.slice(5, 7), 16);
-
   try {
     for (const [filename, buf] of imageBuffers) {
-      // Apple Wallet on real devices silently drops RGBA strip images.
-      // Composite onto the pass background so transparent areas blend seamlessly.
-      const finalBuf = filename.startsWith('strip') ? flattenPngAlpha(buf, bgR, bgG, bgB) : buf;
+      const finalBuf = buf;
       pass.addBuffer(filename, finalBuf);
     }
 
