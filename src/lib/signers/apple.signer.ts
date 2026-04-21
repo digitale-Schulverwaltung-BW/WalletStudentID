@@ -1,6 +1,6 @@
 import { PKPass } from 'passkit-generator';
 import forge from 'node-forge';
-import { inflateSync, deflateSync } from 'node:zlib';
+import sharp from 'sharp';
 import { AppError, ValidationError } from '../errors.js';
 import type { ThemeConfig, StudentFieldName, CanonicalField } from '../renderers/types.js';
 import { resolveFieldKey, resolveFieldLabel, resolveFieldValue, interpolateTemplate } from '../renderers/types.js';
@@ -48,18 +48,13 @@ export interface AppleSignerInput {
   // Pass lifecycle — marks pass as voided (greyed out in Apple Wallet)
   voided?: boolean;
 
-  // Image URL overrides (theme defaults as fallback — caller resolves which to use)
+  // Image URLs — supply @3x source; @1x and @2x are auto-generated via sharp
   images: {
-    logo_url:          string;
-    logo_2x_url?:      string;
-    thumbnail_url?:    string;
-    thumbnail_2x_url?: string;
-    strip_url?:        string;    // storeCard strip image
-    strip_2x_url?:     string;    // storeCard strip image @2x
-    strip_3x_url?:     string;    // storeCard strip image @3x
-    icon_url?:         string;
-    icon_2x_url?:      string;    // icon @2x Retina
-    hero_url?:         string;
+    logo_url:       string;   // @3x source → logo.png (160px) and logo@2x.png (320px)
+    thumbnail_url?: string;   // @3x source → thumbnail.png (90px) and thumbnail@2x.png (180px) [generic only]
+    strip_url?:     string;   // @3x source → strip.png (375px), strip@2x.png (750px), strip@3x.png [storeCard only]
+    icon_url?:      string;   // @3x source → icon.png (58px) and icon@2x.png (116px); falls back to logo_url
+    hero_url?:      string;   // Google Wallet only — not added to Apple bundle
   };
 }
 
@@ -97,43 +92,8 @@ function buildStudentData(student: AppleSignerInput['student']): Record<StudentF
 }
 
 // ---------------------------------------------------------------------------
-// Step 1: Image validation and download helpers
+// Image helpers
 // ---------------------------------------------------------------------------
-
-/**
- * Validate a single image URL via HEAD request (Content-Type must be image/png or image/jpeg).
- * Throws ValidationError if status is not 200 or Content-Type is not an image.
- */
-async function validateImageUrl(url: string): Promise<void> {
-  let response: Response;
-  try {
-    response = await fetch(url, {
-      method: 'HEAD',
-      signal: AbortSignal.timeout(5000),
-    });
-  } catch (err) {
-    const message = err instanceof Error ? err.message : String(err);
-    throw new ValidationError(
-      'INVALID_IMAGE_URL',
-      `Image URL returned non-image content: ${url} (fetch error: ${message})`,
-    );
-  }
-
-  if (!response.ok) {
-    throw new ValidationError(
-      'INVALID_IMAGE_URL',
-      `Image URL returned non-image content: ${url} (HTTP ${response.status})`,
-    );
-  }
-
-  const contentType = response.headers.get('content-type') ?? '';
-  if (!contentType.startsWith('image/png') && !contentType.startsWith('image/jpeg')) {
-    throw new ValidationError(
-      'INVALID_IMAGE_URL',
-      `Image URL returned non-image content: ${url} (Content-Type: ${contentType})`,
-    );
-  }
-}
 
 /**
  * Download a single image URL and return it as a Buffer.
@@ -166,115 +126,8 @@ async function downloadImage(url: string): Promise<Buffer> {
   return Buffer.from(arrayBuffer);
 }
 
-// ---------------------------------------------------------------------------
-// PNG alpha flattening
-// ---------------------------------------------------------------------------
-
-/**
- * If `buf` is an RGBA PNG (color type 6), composite it onto the given RGB
- * background and return a new RGB PNG (color type 2).  Apple Wallet on real
- * devices does not render RGBA strip images — only RGB is reliably supported.
- *
- * Pass the pass background color so transparent areas blend seamlessly with
- * the card rather than showing an arbitrary white rectangle.
- *
- * Returns the buffer unchanged for non-RGBA PNGs.
- */
-function flattenPngAlpha(buf: Buffer, bgR: number, bgG: number, bgB: number): Buffer {
-  // Verify PNG signature
-  if (buf.length < 29 || buf.subarray(0, 8).toString('hex') !== '89504e470d0a1a0a') return buf;
-
-  const width     = buf.readUInt32BE(16);
-  const height    = buf.readUInt32BE(20);
-  const colorType = buf[25];
-  if (colorType !== 6) return buf; // not RGBA — nothing to flatten
-
-  // Collect IDAT chunks
-  const idatParts: Buffer[] = [];
-  let pos = 8;
-  while (pos + 12 <= buf.length) {
-    const len  = buf.readUInt32BE(pos);
-    const type = buf.subarray(pos + 4, pos + 8).toString('ascii');
-    if (type === 'IDAT') idatParts.push(buf.subarray(pos + 8, pos + 8 + len));
-    if (type === 'IEND') break;
-    pos += 12 + len;
-  }
-
-  const raw       = inflateSync(Buffer.concat(idatParts));
-  const srcStride = 1 + width * 4;
-  const dstStride = 1 + width * 3;
-  const out       = Buffer.alloc(height * dstStride);
-  const prevRow   = Buffer.alloc(width * 4);
-
-  for (let y = 0; y < height; y++) {
-    const filterType = raw[y * srcStride];
-    const rowOff     = y * srcStride + 1;
-    const rowBuf     = Buffer.from(raw.subarray(rowOff, rowOff + width * 4));
-
-    // Reverse PNG filter to recover raw RGBA bytes
-    for (let i = 0; i < rowBuf.length; i++) {
-      const a = i >= 4 ? rowBuf[i - 4] : 0;
-      const b = prevRow[i];
-      const c = i >= 4 ? prevRow[i - 4] : 0;
-      switch (filterType) {
-        case 1: rowBuf[i] = (rowBuf[i] + a) & 0xFF; break;
-        case 2: rowBuf[i] = (rowBuf[i] + b) & 0xFF; break;
-        case 3: rowBuf[i] = (rowBuf[i] + ((a + b) >> 1)) & 0xFF; break;
-        case 4: {
-          const p = a + b - c;
-          const pa = Math.abs(p - a), pb = Math.abs(p - b), pc = Math.abs(p - c);
-          rowBuf[i] = (rowBuf[i] + (pa <= pb && pa <= pc ? a : pb <= pc ? b : c)) & 0xFF;
-          break;
-        }
-      }
-    }
-    rowBuf.copy(prevRow);
-
-    // Composite RGBA onto background → RGB (filter type None)
-    const dstOff = y * dstStride;
-    out[dstOff] = 0;
-    for (let x = 0; x < width; x++) {
-      const si = x * 4;
-      const di = dstOff + 1 + x * 3;
-      const af = rowBuf[si + 3] / 255;
-      out[di]     = Math.round(rowBuf[si]     * af + bgR * (1 - af));
-      out[di + 1] = Math.round(rowBuf[si + 1] * af + bgG * (1 - af));
-      out[di + 2] = Math.round(rowBuf[si + 2] * af + bgB * (1 - af));
-    }
-  }
-
-  // CRC-32 for PNG chunks
-  function crc32(data: Buffer): Buffer {
-    let crc = 0xFFFFFFFF;
-    for (let i = 0; i < data.length; i++) {
-      crc ^= data[i];
-      for (let j = 0; j < 8; j++) crc = (crc >>> 1) ^ (crc & 1 ? 0xEDB88320 : 0);
-    }
-    const out = Buffer.alloc(4);
-    out.writeUInt32BE((crc ^ 0xFFFFFFFF) >>> 0);
-    return out;
-  }
-
-  function chunk(type: string, data: Buffer): Buffer {
-    const typeBuf = Buffer.from(type, 'ascii');
-    const body    = Buffer.concat([typeBuf, data]);
-    const lenBuf  = Buffer.alloc(4);
-    lenBuf.writeUInt32BE(data.length);
-    return Buffer.concat([lenBuf, body, crc32(body)]);
-  }
-
-  const ihdr = Buffer.alloc(13);
-  ihdr.writeUInt32BE(width,  0);
-  ihdr.writeUInt32BE(height, 4);
-  ihdr[8] = 8; // bit depth
-  ihdr[9] = 2; // color type: RGB
-
-  return Buffer.concat([
-    Buffer.from('89504e470d0a1a0a', 'hex'),
-    chunk('IHDR', ihdr),
-    chunk('IDAT', deflateSync(out, { level: 6 })),
-    chunk('IEND', Buffer.alloc(0)),
-  ]);
+function resizeImage(buf: Buffer, width: number): Promise<Buffer> {
+  return sharp(buf).resize(width).png().toBuffer();
 }
 
 // ---------------------------------------------------------------------------
@@ -286,15 +139,13 @@ function flattenPngAlpha(buf: Buffer, bgR: number, bgG: number, bgB: number): Bu
  * theme config, and image URLs.
  *
  * Pipeline:
- *   1. Validate all image URLs via HEAD request (Content-Type check)
+ *   1. Download source images and generate all resolutions via sharp
  *   2. Extract PEM cert and key from PKCS#12 using node-forge
  *   3. Build PKPass with passkit-generator
  *   4. Map student fields to correct Apple field arrays (from themeConfig.positions)
- *   5. Download and attach images
- *   6. Return .pkpass as Buffer via getAsBuffer()
+ *   5. Attach image buffers and return .pkpass via getAsBuffer()
  *
  * @throws ValidationError with MISSING_REQUIRED_IMAGE if logo_url is absent
- * @throws ValidationError with INVALID_IMAGE_URL if any image fails Content-Type check
  * @throws AppError with P12_EXTRACTION_FAILED if node-forge cannot extract PEM data
  * @throws AppError with APPLE_PKPASS_FAILED if passkit-generator signing fails
  */
@@ -310,36 +161,48 @@ export async function generateApplePkpass(input: AppleSignerInput): Promise<Buff
   }
 
   // ------------------------------------------------------------------
-  // Step 1 (cont): Validate all provided image URLs via HEAD request
+  // Step 1 (cont): Download source images and generate all resolutions via sharp
   // ------------------------------------------------------------------
   const appleStyle = input.themeConfig.apple_pass_style ?? 'generic';
+  const iconUrl = input.images.icon_url ?? input.images.logo_url;
 
-  const imageEntries: Array<[string, string]> = [
-    ['logo.png',             input.images.logo_url],
-    ...(input.images.logo_2x_url      ? [['logo@2x.png',       input.images.logo_2x_url]      as [string, string]] : []),
-    ['icon.png', input.images.icon_url ?? input.images.logo_url],
-    ...(input.images.icon_2x_url      ? [['icon@2x.png',       input.images.icon_2x_url]      as [string, string]] : []),
+  // Download each unique source URL once
+  const uniqueUrls = [...new Set([
+    input.images.logo_url,
+    iconUrl,
+    ...(appleStyle !== 'storeCard' && input.images.thumbnail_url ? [input.images.thumbnail_url] : []),
+    ...(appleStyle === 'storeCard' && input.images.strip_url      ? [input.images.strip_url]      : []),
+  ])];
+  const downloaded = new Map(
+    await Promise.all(uniqueUrls.map(async url => [url, await downloadImage(url)] as const)),
+  );
+
+  const logoSrc = downloaded.get(input.images.logo_url)!;
+  const iconSrc = downloaded.get(iconUrl)!;
+
+  const resizeTasks: Promise<[string, Buffer]>[] = [
+    resizeImage(logoSrc, 160).then(b => ['logo.png',    b] as const),
+    resizeImage(logoSrc, 320).then(b => ['logo@2x.png', b] as const),
+    resizeImage(iconSrc,  58).then(b => ['icon.png',    b] as const),
+    resizeImage(iconSrc, 116).then(b => ['icon@2x.png', b] as const),
   ];
 
-  if (appleStyle === 'storeCard') {
-    // All three strip scales are required on real devices — fall back up the chain when not provided.
-    const strip1x = input.images.strip_url;
-    const strip2x = input.images.strip_2x_url ?? strip1x;
-    const strip3x = input.images.strip_3x_url ?? strip2x;
-    if (strip1x) imageEntries.push(['strip.png',    strip1x]);
-    if (strip2x) imageEntries.push(['strip@2x.png', strip2x]);
-    if (strip3x) imageEntries.push(['strip@3x.png', strip3x]);
-  } else {
-    // Thumbnail image for generic
-    if (input.images.thumbnail_url)    imageEntries.push(['thumbnail.png',    input.images.thumbnail_url]);
-    if (input.images.thumbnail_2x_url) imageEntries.push(['thumbnail@2x.png', input.images.thumbnail_2x_url]);
+  if (appleStyle === 'storeCard' && input.images.strip_url) {
+    const stripSrc = downloaded.get(input.images.strip_url)!;
+    resizeTasks.push(
+      resizeImage(stripSrc, 375).then(b => ['strip.png',    b] as const),
+      resizeImage(stripSrc, 750).then(b => ['strip@2x.png', b] as const),
+      Promise.resolve(['strip@3x.png', stripSrc] as const),
+    );
+  } else if (appleStyle !== 'storeCard' && input.images.thumbnail_url) {
+    const thumbSrc = downloaded.get(input.images.thumbnail_url)!;
+    resizeTasks.push(
+      resizeImage(thumbSrc,  90).then(b => ['thumbnail.png',    b] as const),
+      resizeImage(thumbSrc, 180).then(b => ['thumbnail@2x.png', b] as const),
+    );
   }
 
-  // hero_url maps to Google Wallet heroImage — not used by Apple generic/storeCard.
-  // background.png is only valid for eventTicket passes; omit for other types.
-
-  // Validate all URLs (parallel HEAD requests)
-  await Promise.all(imageEntries.map(([, url]) => validateImageUrl(url)));
+  const imageEntries = await Promise.all(resizeTasks);
 
   // ------------------------------------------------------------------
   // Step 2: Extract PEM cert and key from p12 using node-forge
@@ -509,19 +372,11 @@ export async function generateApplePkpass(input: AppleSignerInput): Promise<Buff
   }
 
   // ------------------------------------------------------------------
-  // Step 5: Download images and add to pass
+  // Step 5: Add pre-generated image buffers to pass
   // ------------------------------------------------------------------
-  const imageBuffers = await Promise.all(
-    imageEntries.map(async ([filename, url]) => {
-      const buf = await downloadImage(url);
-      return [filename, buf] as [string, Buffer];
-    }),
-  );
-
   try {
-    for (const [filename, buf] of imageBuffers) {
-      const finalBuf = buf;
-      pass.addBuffer(filename, finalBuf);
+    for (const [filename, buf] of imageEntries) {
+      pass.addBuffer(filename, buf);
     }
 
     // ------------------------------------------------------------------

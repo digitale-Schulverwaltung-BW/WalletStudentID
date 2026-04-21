@@ -4,15 +4,19 @@ import { describe, it, expect, vi } from 'vitest';
 // Module mocks
 // ---------------------------------------------------------------------------
 
-// Mock fetch for image URL validation in generateApplePkpass
+// Mock fetch for image downloads
 const mockFetch = vi.fn().mockResolvedValue({
   ok: true,
-  headers: {
-    get: vi.fn().mockReturnValue('image/png'),
-  },
+  headers: { get: vi.fn().mockReturnValue('image/png') },
   arrayBuffer: vi.fn().mockResolvedValue(new ArrayBuffer(100)),
 });
 vi.stubGlobal('fetch', mockFetch);
+
+// Mock sharp — returns a fixed 1-byte PNG-like buffer regardless of resize params
+vi.mock('sharp', () => {
+  const chain = { resize: () => chain, png: () => chain, toBuffer: () => Promise.resolve(Buffer.from([0])) };
+  return { default: () => chain };
+});
 
 const mockSetExpirationDate = vi.fn();
 const mockSetBarcodes = vi.fn();

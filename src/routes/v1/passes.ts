@@ -34,13 +34,11 @@ const createPassSchema = {
         },
         additionalProperties: false,
       },
-      logo_url:          { type: 'string', format: 'uri' },
-      logo_2x_url:       { type: 'string', format: 'uri' },
-      thumbnail_url:     { type: 'string', format: 'uri' },
-      thumbnail_2x_url:  { type: 'string', format: 'uri' },
-      icon_url:          { type: 'string', format: 'uri' },
-      icon_2x_url:       { type: 'string', format: 'uri' },
-      hero_url:          { type: 'string', format: 'uri' },
+      logo_url:      { type: 'string', format: 'uri' },
+      thumbnail_url: { type: 'string', format: 'uri' },
+      strip_url:     { type: 'string', format: 'uri' },
+      icon_url:      { type: 'string', format: 'uri' },
+      hero_url:      { type: 'string', format: 'uri' },
     },
     additionalProperties: false,
   },
@@ -167,31 +165,27 @@ async function passRoutes(fastify: FastifyInstance): Promise<void> {
     { schema: { ...createPassSchema, tags: ['Passes'], security: [{ tenantApiKey: [] }] } },
     async (request, reply) => {
       const body = request.body as {
-        theme_id:         string;
-        external_id:      string;
-        student:          CreatePassInput['student'];
-        logo_url?:        string;
-        logo_2x_url?:     string;
-        thumbnail_url?:   string;
-        thumbnail_2x_url?: string;
-        icon_url?:        string;
-        icon_2x_url?:     string;
-        hero_url?:        string;
+        theme_id:     string;
+        external_id:  string;
+        student:      CreatePassInput['student'];
+        logo_url?:    string;
+        thumbnail_url?: string;
+        strip_url?:   string;
+        icon_url?:    string;
+        hero_url?:    string;
       };
 
       const tenantId = request.tenantId!;
 
       const input: CreatePassInput = {
-        themeId:         body.theme_id,
-        externalId:      body.external_id,
-        student:         body.student,
-        logo_url:        body.logo_url,
-        logo_2x_url:     body.logo_2x_url,
-        thumbnail_url:   body.thumbnail_url,
-        thumbnail_2x_url: body.thumbnail_2x_url,
-        icon_url:        body.icon_url,
-        icon_2x_url:     body.icon_2x_url,
-        hero_url:        body.hero_url,
+        themeId:      body.theme_id,
+        externalId:   body.external_id,
+        student:      body.student,
+        logo_url:     body.logo_url,
+        thumbnail_url: body.thumbnail_url,
+        strip_url:    body.strip_url,
+        icon_url:     body.icon_url,
+        hero_url:     body.hero_url,
       };
 
       const result = await createPass(fastify.db, fastify.config, input, tenantId);

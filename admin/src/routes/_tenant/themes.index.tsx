@@ -135,7 +135,7 @@ function ThemesPage() {
             </thead>
             <tbody>
               {themes.map((theme) => (
-                <tr key={theme.id} className="border-b border-border/40 last:border-0 hover:bg-muted/30 transition-colors">
+                <tr key={theme.id} onClick={() => handleEdit(theme.id)} className="border-b border-border/40 last:border-0 hover:bg-muted/30 transition-colors cursor-pointer">
                   <td className="px-5 py-3.5">
                     <span className="font-medium">{theme.name}</span>
                     {theme.description && (
@@ -155,7 +155,7 @@ function ThemesPage() {
                       <Button
                         variant="ghost"
                         size="sm"
-                        onClick={() => handleEdit(theme.id)}
+                        onClick={(e) => { e.stopPropagation(); handleEdit(theme.id); }}
                       >
                         <Pencil className="h-3.5 w-3.5" />
                         Edit
@@ -163,7 +163,7 @@ function ThemesPage() {
                       <Button
                         variant="ghost"
                         size="sm"
-                        onClick={() => handleSetDefault(theme.id)}
+                        onClick={(e) => { e.stopPropagation(); handleSetDefault(theme.id); }}
                         disabled={theme.isDefault || setDefaultMutation.isPending}
                       >
                         <Star className="h-3.5 w-3.5" />
@@ -176,6 +176,7 @@ function ThemesPage() {
                             size="sm"
                             className="text-muted-foreground hover:text-destructive"
                             disabled={deleteMutation.isPending}
+                            onClick={(e) => e.stopPropagation()}
                           >
                             <Trash2 className="h-3.5 w-3.5" />
                           </Button>

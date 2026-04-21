@@ -30,16 +30,11 @@ export interface StudentData {
   school_url: string;
   verification_url: string;
   // Optional per-pass image overrides (fall back to theme defaults if absent)
-  logo_url?: string;
-  logo_2x_url?: string;
-  thumbnail_url?: string;
-  thumbnail_2x_url?: string;
-  strip_url?: string;       // storeCard strip image
-  strip_2x_url?: string;    // storeCard strip image @2x
-  strip_3x_url?: string;    // storeCard strip image @3x
-  icon_url?:     string;
-  icon_2x_url?:  string;  // Apple icon @2x Retina
-  hero_url?:     string;
+  logo_url?:      string;  // @3x source — auto-downscaled by signer
+  thumbnail_url?: string;  // @3x source — generic style only
+  strip_url?:     string;  // @3x source — storeCard style only
+  icon_url?:      string;  // @3x source — falls back to logo_url
+  hero_url?:      string;  // Google Wallet only
   // Authentication token for Apple Phase 4 callbacks (random UUID, stored at pass creation)
   authToken?: string;
 }

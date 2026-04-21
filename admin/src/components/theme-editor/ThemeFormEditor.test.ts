@@ -27,15 +27,10 @@ const emptyFormValues: FormValues = {
   fgColor: '#ffffff',
   labelColor: '#bbdefb',
   logoUrl: '',
-  logo2xUrl: '',
   heroUrl: '',
   thumbUrl: '',
-  thumb2xUrl: '',
   iconUrl: '',
-  icon2xUrl: '',
   stripUrl: '',
-  strip2xUrl: '',
-  strip3xUrl: '',
   applePassStyle: 'generic' as const,
 };
 
@@ -137,10 +132,10 @@ describe('formToThemeConfig', () => {
   it('writes images from formValues URL fields; empty string omits the key', () => {
     const formValues: FormValues = {
       ...emptyFormValues,
-      logoUrl: 'https://example.com/logo.png',
-      heroUrl: '',
+      logoUrl:  'https://example.com/logo.png',
+      heroUrl:  '',
       thumbUrl: 'https://example.com/thumb.png',
-      iconUrl: '',
+      iconUrl:  '',
     };
 
     const result = formToThemeConfig(formValues, emptyCombinedSlots, minimalConfig);
@@ -260,6 +255,7 @@ describe('themeConfigToForm', () => {
     expect(formValues.heroUrl).toBe('https://example.com/hero.jpg');
     expect(formValues.thumbUrl).toBe('');
     expect(formValues.iconUrl).toBe('');
+    expect(formValues.stripUrl).toBe('');
   });
 });
 

@@ -39,17 +39,12 @@ export interface CreatePassInput {
     school_url: string;
     verification_url: string;
   };
-  // Optional image URL overrides (theme defaults used as fallback)
-  logo_url?:         string;
-  logo_2x_url?:      string;
-  thumbnail_url?:    string;
-  thumbnail_2x_url?: string;
-  strip_url?:        string;    // storeCard strip image override
-  strip_2x_url?:     string;    // storeCard strip image @2x override
-  strip_3x_url?:     string;    // storeCard strip image @3x override
-  icon_url?:         string;
-  icon_2x_url?:      string;
-  hero_url?:         string;
+  // Optional image URL overrides — supply @3x source; lower resolutions auto-generated
+  logo_url?:      string;
+  thumbnail_url?: string;
+  strip_url?:     string;
+  icon_url?:      string;
+  hero_url?:      string;
 }
 
 export interface PassResponse {
@@ -242,26 +237,16 @@ export async function createPass(
   // ------------------------------------------------------------------
   const resolvedImageUrls: {
     logo_url?: string;
-    logo_2x_url?: string;
     thumbnail_url?: string;
-    thumbnail_2x_url?: string;
     strip_url?: string;
-    strip_2x_url?: string;
-    strip_3x_url?: string;
     icon_url?: string;
-    icon_2x_url?: string;
     hero_url?: string;
   } = {
-    logo_url:         input.logo_url         ?? theme.config.images?.logo         ?? undefined,
-    logo_2x_url:      input.logo_2x_url      ?? theme.config.images?.logo_2x       ?? undefined,
-    thumbnail_url:    input.thumbnail_url    ?? theme.config.images?.thumbnail     ?? undefined,
-    thumbnail_2x_url: input.thumbnail_2x_url ?? theme.config.images?.thumbnail_2x   ?? undefined,
-    strip_url:        input.strip_url        ?? theme.config.images?.strip         ?? undefined,
-    strip_2x_url:     input.strip_2x_url     ?? theme.config.images?.strip_2x       ?? undefined,
-    strip_3x_url:     input.strip_3x_url     ?? theme.config.images?.strip_3x       ?? undefined,
-    icon_url:         input.icon_url         ?? theme.config.images?.icon           ?? undefined,
-    icon_2x_url:      input.icon_2x_url      ?? theme.config.images?.icon_2x         ?? undefined,
-    hero_url:         input.hero_url         ?? theme.config.images?.hero            ?? undefined,
+    logo_url:      input.logo_url      ?? theme.config.images?.logo      ?? undefined,
+    thumbnail_url: input.thumbnail_url ?? theme.config.images?.thumbnail ?? undefined,
+    strip_url:     input.strip_url     ?? theme.config.images?.strip     ?? undefined,
+    icon_url:      input.icon_url      ?? theme.config.images?.icon      ?? undefined,
+    hero_url:      input.hero_url      ?? theme.config.images?.hero      ?? undefined,
   };
 
   // Strip undefined keys so JSONB stays clean
@@ -300,7 +285,7 @@ export async function createPass(
       verificationId,
       student: input.student,
       themeConfig: theme.config,
-      images: resolvedImageUrls as { logo_url: string; logo_2x_url?: string; thumbnail_url?: string; thumbnail_2x_url?: string; strip_url?: string; strip_2x_url?: string; strip_3x_url?: string; icon_url?: string; icon_2x_url?: string; hero_url?: string },
+      images: resolvedImageUrls as { logo_url: string; thumbnail_url?: string; strip_url?: string; icon_url?: string; hero_url?: string },
     }),
     createGooglePass({
       serviceAccountEmail,

@@ -75,8 +75,7 @@ const EDITABLE_STUDENT_KEYS = new Set([
 
 /** Image URL keys stored in studentData at creation time (read-only snapshot). */
 const IMAGE_URL_KEYS = new Set([
-  'logo_url', 'logo_2x_url', 'thumbnail_url', 'thumbnail_2x_url',
-  'strip_url', 'strip_2x_url', 'strip_3x_url', 'icon_url', 'hero_url',
+  'logo_url', 'thumbnail_url', 'strip_url', 'icon_url', 'hero_url',
 ]);
 
 function toLabel(key: string): string {

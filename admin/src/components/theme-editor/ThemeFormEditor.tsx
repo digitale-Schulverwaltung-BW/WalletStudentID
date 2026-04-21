@@ -43,15 +43,10 @@ export const ThemeFormEditor = forwardRef<ThemeFormEditorHandle, ThemeFormEditor
         fgColor: '',
         labelColor: '',
         logoUrl: '',
-        logo2xUrl: '',
         heroUrl: '',
         thumbUrl: '',
-        thumb2xUrl: '',
         stripUrl: '',
-        strip2xUrl: '',
-        strip3xUrl: '',
         iconUrl: '',
-        icon2xUrl: '',
         applePassStyle: 'generic',
       },
     });
@@ -76,12 +71,6 @@ export const ThemeFormEditor = forwardRef<ThemeFormEditorHandle, ThemeFormEditor
     const [stripUrl, setStripUrl] = useState(config.images?.strip ?? '');
     const [iconUrl, setIconUrl] = useState(config.images?.icon ?? '');
 
-    // @2x image state — initialized from config.images; managed independently of RHF
-    const [logo2xUrl,  setLogo2xUrl]  = useState(config.images?.logo_2x       ?? '');
-    const [thumb2xUrl, setThumb2xUrl] = useState(config.images?.thumbnail_2x   ?? '');
-    const [strip2xUrl, setStrip2xUrl] = useState(config.images?.strip_2x       ?? '');
-    const [strip3xUrl, setStrip3xUrl] = useState(config.images?.strip_3x       ?? '');
-    const [icon2xUrl,  setIcon2xUrl]  = useState(config.images?.icon_2x        ?? '');
 
     // Apple pass style state
     const [applePassStyle, setApplePassStyle] = useState<ApplePassStyle>(config.apple_pass_style ?? 'generic');
@@ -149,15 +138,10 @@ export const ThemeFormEditor = forwardRef<ThemeFormEditorHandle, ThemeFormEditor
         setFgColor(newConfig.colors.foreground);
         setLabelColor(newConfig.colors.label);
         setLogoUrl(newConfig.images?.logo ?? '');
-        setLogo2xUrl(newConfig.images?.logo_2x ?? '');
         setHeroUrl(newConfig.images?.hero ?? '');
         setThumbUrl(newConfig.images?.thumbnail ?? '');
-        setThumb2xUrl(newConfig.images?.thumbnail_2x ?? '');
         setStripUrl(newConfig.images?.strip ?? '');
-        setStrip2xUrl(newConfig.images?.strip_2x ?? '');
-        setStrip3xUrl(newConfig.images?.strip_3x ?? '');
         setIconUrl(newConfig.images?.icon ?? '');
-        setIcon2xUrl(newConfig.images?.icon_2x ?? '');
         setApplePassStyle(newConfig.apple_pass_style ?? 'generic');
         setCardTitle(newConfig.card_title ?? '');
         setBarcodeAltText(newConfig.barcode_alt_text ?? '');
@@ -215,7 +199,7 @@ export const ThemeFormEditor = forwardRef<ThemeFormEditorHandle, ThemeFormEditor
     // Image change handlers
     function makeImageChangeHandler(
       setter: (v: string) => void,
-      field: 'logoUrl' | 'logo2xUrl' | 'heroUrl' | 'thumbUrl' | 'thumb2xUrl' | 'stripUrl' | 'strip2xUrl' | 'strip3xUrl' | 'iconUrl' | 'icon2xUrl',
+      field: 'logoUrl' | 'heroUrl' | 'thumbUrl' | 'stripUrl' | 'iconUrl',
     ) {
       return (v: string) => {
         setter(v);
@@ -229,12 +213,6 @@ export const ThemeFormEditor = forwardRef<ThemeFormEditorHandle, ThemeFormEditor
     const handleThumbUrlChange = makeImageChangeHandler(setThumbUrl, 'thumbUrl');
     const handleStripUrlChange = makeImageChangeHandler(setStripUrl, 'stripUrl');
     const handleIconUrlChange = makeImageChangeHandler(setIconUrl, 'iconUrl');
-
-    const handleLogo2xUrlChange  = makeImageChangeHandler(setLogo2xUrl,  'logo2xUrl');
-    const handleThumb2xUrlChange = makeImageChangeHandler(setThumb2xUrl, 'thumb2xUrl');
-    const handleStrip2xUrlChange = makeImageChangeHandler(setStrip2xUrl, 'strip2xUrl');
-    const handleStrip3xUrlChange = makeImageChangeHandler(setStrip3xUrl, 'strip3xUrl');
-    const handleIcon2xUrlChange  = makeImageChangeHandler(setIcon2xUrl,  'icon2xUrl');
 
     // Apple pass style handler
     function handleApplePassStyleChange(style: ApplePassStyle) {
@@ -394,23 +372,14 @@ export const ThemeFormEditor = forwardRef<ThemeFormEditorHandle, ThemeFormEditor
             To show a labelled field next to the logo, use a Header field instead.
           </p>
 
-          {/* Apple images: Logo, Thumbnail/Strip, Icon */}
-          <ImageUrlRow label="Logo"         hint="160×50 px"  value={logoUrl}    onChange={handleLogoUrlChange} />
-          <ImageUrlRow label="Logo @2x"     hint="320×100 px" value={logo2xUrl}  onChange={handleLogo2xUrlChange} />
+          {/* Apple images — supply @3x source; @1x and @2x auto-generated */}
+          <ImageUrlRow label="Logo"  hint="480×150 px (@3x source)"  value={logoUrl}  onChange={handleLogoUrlChange} />
           {applePassStyle === 'generic' ? (
-            <>
-              <ImageUrlRow label="Thumbnail"     hint="90×90 px"   value={thumbUrl}   onChange={handleThumbUrlChange} />
-              <ImageUrlRow label="Thumbnail @2x" hint="180×180 px" value={thumb2xUrl} onChange={handleThumb2xUrlChange} />
-            </>
+            <ImageUrlRow label="Thumbnail" hint="270×270 px (@3x source)" value={thumbUrl} onChange={handleThumbUrlChange} />
           ) : (
-            <>
-              <ImageUrlRow label="Strip"     hint="375×144 px"  value={stripUrl}   onChange={handleStripUrlChange} />
-              <ImageUrlRow label="Strip @2x" hint="750×288 px"  value={strip2xUrl} onChange={handleStrip2xUrlChange} />
-              <ImageUrlRow label="Strip @3x" hint="1125×432 px" value={strip3xUrl} onChange={handleStrip3xUrlChange} />
-            </>
+            <ImageUrlRow label="Strip" hint="1125×432 px (@3x source)" value={stripUrl} onChange={handleStripUrlChange} />
           )}
-          <ImageUrlRow label="Icon"     hint="58×58 px"   value={iconUrl}   onChange={handleIconUrlChange} />
-          <ImageUrlRow label="Icon @2x" hint="116×116 px" value={icon2xUrl} onChange={handleIcon2xUrlChange} />
+          <ImageUrlRow label="Icon" hint="174×174 px (@3x source)" value={iconUrl} onChange={handleIconUrlChange} />
         </section>
 
         {/* Google Wallet */}

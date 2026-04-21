@@ -143,35 +143,28 @@ export interface ThemeConfig {
   };
 
   /**
-   * Images referenced as URLs or asset keys.
-   * No server-side image processing — callers must provide correctly dimensioned assets.
+   * Images referenced as URLs. Supply the highest-resolution source; @1x and @2x
+   * are generated automatically by the Apple signer using sharp.
    *
-   * Required dimensions per platform:
-   *
-   * Apple Wallet (supply all three resolutions: @1x, @2x, @3x):
-   *   logo:      160×50 px @1x  (320×100 @2x, 480×150 @3x)  — top-left logo strip
-   *   icon:       58×58 px @1x  (116×116 @2x, 174×174 @3x)  — app icon / notification icon (required)
-   *   thumbnail:  90×90 px @1x  (180×180 @2x, 270×270 @3x)  — square thumbnail on the pass
-   *   hero:       not used on Apple generic passes — omit or will be stripped by renderer
+   * Apple Wallet source dimensions (supply @3x, lower resolutions auto-generated):
+   *   logo:      480×150 px  — top-left logo strip (@1x: 160×50, @2x: 320×100)
+   *   icon:      174×174 px  — app icon / notification icon; falls back to logo (@1x: 58×58, @2x: 116×116)
+   *   thumbnail: 270×270 px  — generic-style thumbnail (@1x: 90×90, @2x: 180×180)
+   *   strip:    1125×432 px  — storeCard strip image (@1x: 375×144, @2x: 750×288, @3x: original)
    *
    * Google Wallet:
-   *   logo:      max 660×660 px  — displayed in the upper-left of the pass (square)
-   *   hero:      1032×336 px     — wide banner image displayed below the card header
+   *   logo:      max 660×660 px  — upper-left of the pass (square)
+   *   hero:      1032×336 px     — wide banner below the card header
    *   icon:      same as logo URL — Google renderer maps images.icon → logo field
-   *   thumbnail: not used on Google Wallet passes — ignored by renderer
+   *   thumbnail: not used on Google Wallet passes
    *
    */
   images?: {
-    logo?:         string;  // URL or asset key — Apple top-left logo (160×50 @1x)
-    logo_2x?:      string;  // URL or asset key — Apple logo @2x Retina (320×100)
-    hero?:         string;  // URL or asset key — Google heroImage
-    thumbnail?:    string;  // URL or asset key — Apple generic thumbnail (90×90 @1x); Google: logo fallback
-    thumbnail_2x?: string;  // URL or asset key — Apple thumbnail @2x Retina (180×180)
-    strip?:        string;  // URL or asset key — Apple storeCard strip image (375×144 @1x)
-    strip_2x?:     string;  // URL or asset key — Apple storeCard strip @2x Retina (750×288)
-    strip_3x?:     string;  // URL or asset key — Apple storeCard strip @3x (1125×432) — required on real devices
-    icon?:         string;  // URL or asset key — Apple required; Google: logo (58×58 @1x)
-    icon_2x?:      string;  // URL or asset key — Apple icon @2x Retina (116×116)
+    logo?:      string;  // @3x source URL — Apple logo + Google logo
+    hero?:      string;  // Google heroImage (1032×336); not used by Apple
+    thumbnail?: string;  // @3x source URL — Apple generic thumbnail; not used by Google
+    strip?:     string;  // @3x source URL — Apple storeCard strip (1125×432); not used by Google
+    icon?:      string;  // @3x source URL — Apple icon; falls back to logo; Google: logo
   };
 
   /**

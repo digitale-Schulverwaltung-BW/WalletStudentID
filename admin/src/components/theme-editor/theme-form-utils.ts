@@ -47,15 +47,10 @@ export interface FormValues {
   fgColor: string;
   labelColor: string;
   logoUrl: string;
-  logo2xUrl: string;
   heroUrl: string;
   thumbUrl: string;
-  thumb2xUrl: string;
   stripUrl: string;
-  strip2xUrl: string;
-  strip3xUrl: string;
   iconUrl: string;
-  icon2xUrl: string;
   applePassStyle: ApplePassStyle;
 }
 
@@ -175,16 +170,11 @@ export function themeConfigToForm(config: ThemeConfig): {
     bgColor: config.colors.background,
     fgColor: config.colors.foreground,
     labelColor: config.colors.label,
-    logoUrl:    config.images?.logo          ?? '',
-    logo2xUrl:  config.images?.logo_2x       ?? '',
-    heroUrl:    config.images?.hero          ?? '',
-    thumbUrl:   config.images?.thumbnail     ?? '',
-    thumb2xUrl: config.images?.thumbnail_2x  ?? '',
-    stripUrl:   config.images?.strip         ?? '',
-    strip2xUrl: config.images?.strip_2x      ?? '',
-    strip3xUrl: config.images?.strip_3x      ?? '',
-    iconUrl:    config.images?.icon          ?? '',
-    icon2xUrl:  config.images?.icon_2x       ?? '',
+    logoUrl:  config.images?.logo      ?? '',
+    heroUrl:  config.images?.hero      ?? '',
+    thumbUrl: config.images?.thumbnail ?? '',
+    stripUrl: config.images?.strip     ?? '',
+    iconUrl:  config.images?.icon      ?? '',
     applePassStyle: config.apple_pass_style ?? 'generic',
   };
 
@@ -308,16 +298,11 @@ export function formToThemeConfig(
 
   // Build images — include only non-empty URL strings.
   const imagesObj: NonNullable<ThemeConfig['images']> = {
-    ...(formValues.logoUrl    && { logo:          formValues.logoUrl    }),
-    ...(formValues.logo2xUrl  && { logo_2x:       formValues.logo2xUrl  }),
-    ...(formValues.heroUrl    && { hero:           formValues.heroUrl    }),
-    ...(formValues.thumbUrl   && { thumbnail:      formValues.thumbUrl   }),
-    ...(formValues.thumb2xUrl && { thumbnail_2x:   formValues.thumb2xUrl }),
-    ...(formValues.stripUrl   && { strip:          formValues.stripUrl   }),
-    ...(formValues.strip2xUrl && { strip_2x:       formValues.strip2xUrl }),
-    ...(formValues.strip3xUrl && { strip_3x:       formValues.strip3xUrl }),
-    ...(formValues.iconUrl    && { icon:           formValues.iconUrl    }),
-    ...(formValues.icon2xUrl  && { icon_2x:        formValues.icon2xUrl  }),
+    ...(formValues.logoUrl  && { logo:      formValues.logoUrl  }),
+    ...(formValues.heroUrl  && { hero:      formValues.heroUrl  }),
+    ...(formValues.thumbUrl && { thumbnail: formValues.thumbUrl }),
+    ...(formValues.stripUrl && { strip:     formValues.stripUrl }),
+    ...(formValues.iconUrl  && { icon:      formValues.iconUrl  }),
   };
   const images = Object.keys(imagesObj).length > 0 ? imagesObj : undefined;
 

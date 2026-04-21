@@ -99,16 +99,11 @@ async function latestPassRoutes(fastify: FastifyInstance): Promise<void> {
         themeConfig: theme.config,
         voided: isVoided,
         images: {
-          logo_url:         studentData.logo_url         ?? theme.config.images?.logo         ?? '',
-          logo_2x_url:      studentData.logo_2x_url      ?? theme.config.images?.logo_2x,
-          thumbnail_url:    studentData.thumbnail_url    ?? theme.config.images?.thumbnail,
-          thumbnail_2x_url: studentData.thumbnail_2x_url ?? theme.config.images?.thumbnail_2x,
-          strip_url:        studentData.strip_url        ?? theme.config.images?.strip,
-          strip_2x_url:     studentData.strip_2x_url     ?? theme.config.images?.strip_2x,
-          strip_3x_url:     studentData.strip_3x_url     ?? theme.config.images?.strip_3x,
-          icon_url:         studentData.icon_url         ?? theme.config.images?.icon,
-          icon_2x_url:      studentData.icon_2x_url      ?? theme.config.images?.icon_2x,
-          hero_url:         studentData.hero_url         ?? theme.config.images?.hero,
+          logo_url:      studentData.logo_url      ?? theme.config.images?.logo      ?? '',
+          thumbnail_url: studentData.thumbnail_url ?? theme.config.images?.thumbnail,
+          strip_url:     studentData.strip_url     ?? theme.config.images?.strip,
+          icon_url:      studentData.icon_url      ?? theme.config.images?.icon,
+          hero_url:      studentData.hero_url      ?? theme.config.images?.hero,
         },
       });
 
