@@ -316,9 +316,9 @@ export async function createGooglePass(input: GoogleSignerInput): Promise<Google
       id:      objectId,
       classId: classId,
       state:   'ACTIVE',
-      cardTitle:  { defaultValue: { language: 'en', value: input.themeConfig.card_title ?? 'Student ID' } },
-      header:     { defaultValue: { language: 'en', value: headerValue } },
-      ...(subheaderValue !== undefined ? { subheader: { defaultValue: { language: 'en', value: subheaderValue } } } : {}),
+      cardTitle:  { defaultValue: { language: 'en', value: input.themeConfig.card_title || 'Student ID' } },
+      ...(headerValue    ? { header:    { defaultValue: { language: 'en', value: headerValue    } } } : {}),
+      ...(subheaderValue ? { subheader: { defaultValue: { language: 'en', value: subheaderValue } } } : {}),
       textModulesData: textModulesData.length > 0 ? textModulesData : undefined,
       barcode: {
         type:  'QR_CODE',
