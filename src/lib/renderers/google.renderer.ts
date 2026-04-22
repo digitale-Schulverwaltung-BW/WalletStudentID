@@ -94,8 +94,8 @@ export function renderGooglePreview(config: ThemeConfig): GooglePassPreview {
     header: config.positions.header?.[0]
       ? lv(resolveFieldValue(config.positions.header[0], PLACEHOLDER))
       : undefined,
-    subheader: config.positions.primary?.[0]
-      ? lv(resolveFieldValue(config.positions.primary[0], PLACEHOLDER))
+    subheader: config.positions.header?.[1]
+      ? lv(resolveFieldValue(config.positions.header[1], PLACEHOLDER))
       : undefined,
     textModulesData: textModules.length > 0 ? textModules : undefined,
     barcode:         { type: 'QR_CODE', value: 'https://example.edu/verify/{{SERIAL}}' },

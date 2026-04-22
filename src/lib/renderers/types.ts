@@ -120,7 +120,7 @@ export interface ThemeConfig {
    *   storeCard: header 3, primary 1, secondary 4, auxiliary 4
    *
    * Google Wallet GenericObject mapping:
-   *   header → .header (LocalizedString), primary → .subheader (LocalizedString),
+   *   header[0] → .header (LocalizedString), header[1] → .subheader (LocalizedString),
    *   secondary/auxiliary/back → .textModulesData[] (in canonical order)
    */
   positions: {
@@ -293,7 +293,7 @@ export interface GooglePassPreview {
   cardTitle:  LocalizedString;
   /** Maps to positions.header[0] */
   header?:    LocalizedString;
-  /** Maps to positions.primary[0] */
+  /** Maps to positions.header[1] */
   subheader?: LocalizedString;
 
   /**

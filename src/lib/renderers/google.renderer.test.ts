@@ -74,17 +74,24 @@ describe('renderGooglePreview — header from positions.header[0]', () => {
   });
 });
 
-describe('renderGooglePreview — subheader from positions.primary[0]', () => {
-  it('sets subheader from positions.primary[0] placeholder value', () => {
+describe('renderGooglePreview — subheader from positions.header[1]', () => {
+  it('sets subheader from positions.header[1] placeholder value', () => {
     const result = renderGooglePreview(
-      makeConfig({ positions: { primary: [{ field: 'last_name' }] } }),
+      makeConfig({ positions: { header: [{ field: 'first_name' }, { field: 'last_name' }] } }),
     );
     expect(result.subheader).toEqual({
       defaultValue: { language: 'en', value: 'Smith' },
     });
   });
 
-  it('omits subheader when positions.primary is absent', () => {
+  it('omits subheader when positions.header has only one entry', () => {
+    const result = renderGooglePreview(
+      makeConfig({ positions: { header: [{ field: 'first_name' }] } }),
+    );
+    expect(result.subheader).toBeUndefined();
+  });
+
+  it('omits subheader when positions.header is absent', () => {
     const result = renderGooglePreview(makeConfig({ positions: {} }));
     expect(result.subheader).toBeUndefined();
   });
@@ -301,9 +308,9 @@ describe('renderGooglePreview — composite fields', () => {
     expect(result.header!.defaultValue.value).toBe('Jane Smith');
   });
 
-  it('sets subheader from composite positions.primary[0]', () => {
+  it('sets subheader from composite positions.header[1]', () => {
     const result = renderGooglePreview(
-      makeConfig({ positions: { primary: [{ fields: ['school_name', 'student_shortcode'], separator: ' — ' }] } }),
+      makeConfig({ positions: { header: [{ field: 'first_name' }, { fields: ['school_name', 'student_shortcode'], separator: ' — ' }] } }),
     );
     expect(result.subheader!.defaultValue.value).toBe('Example University — JS2024');
   });

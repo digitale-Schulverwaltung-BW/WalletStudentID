@@ -54,23 +54,15 @@ export interface GoogleSignerOutput {
 // Internal helpers
 // ---------------------------------------------------------------------------
 
-/**
- * Build textModulesData in explicit canonical order: secondary → auxiliary → back.
- * IMPORTANT: Do NOT use Object.entries(themeConfig.positions) — key order is not guaranteed.
- * Back fields use "back_" prefix on id to keep IDs unique when same field appears in multiple positions.
- */
-function buildTextModules(
-  student: GoogleSignerInput['student'],
-  themeConfig: ThemeConfig,
-): Array<{ id: string; header: string; body: string }> {
-  const modules: Array<{ id: string; header: string; body: string }> = [];
-  const data: Record<StudentFieldName, string> = {
+/** Build student data record for field resolution. */
+function buildStudentData(student: GoogleSignerInput['student']): Record<StudentFieldName, string> {
+  return {
     first_name:        student.first_name,
     last_name:         student.last_name,
     student_shortcode: student.student_shortcode,
     short_id:          student.short_id,
     birthdate:         student.birthdate,
-    birthdate_de:   formatDateDdMmYyyy(student.birthdate),
+    birthdate_de:      formatDateDdMmYyyy(student.birthdate),
     valid_from:        student.valid_from,
     valid_until:       student.valid_until,
     valid_from_short:  formatDateMmYyyy(student.valid_from),
@@ -78,6 +70,18 @@ function buildTextModules(
     school_name:       student.school_name,
     school_url:        student.school_url,
   };
+}
+
+/**
+ * Build textModulesData in explicit canonical order: secondary → auxiliary → back.
+ * IMPORTANT: Do NOT use Object.entries(themeConfig.positions) — key order is not guaranteed.
+ * Back fields use "back_" prefix on id to keep IDs unique when same field appears in multiple positions.
+ */
+function buildTextModules(
+  data: Record<StudentFieldName, string>,
+  themeConfig: ThemeConfig,
+): Array<{ id: string; header: string; body: string }> {
+  const modules: Array<{ id: string; header: string; body: string }> = [];
 
   // secondary → textModulesData (first)
   (themeConfig.positions.secondary ?? []).forEach((f, i) => {
@@ -243,25 +247,12 @@ export async function createGooglePass(input: GoogleSignerInput): Promise<Google
     await ensureGoogleClass(classId, accessToken, input.callbackUrl ?? '', hasBarcodeAltText);
 
     // Step 4 — Build GenericObject body
-    const textModulesData = buildTextModules(input.student, input.themeConfig);
+    const data = buildStudentData(input.student);
+    const textModulesData = buildTextModules(data, input.themeConfig);
 
     // Add barcode_label text module when barcode_alt_text is configured.
     // Referenced by classTemplateInfo.cardBarcodeSectionDetails.firstBottomDetail.
     if (input.themeConfig.barcode_alt_text) {
-      const data: Record<StudentFieldName, string> = {
-        first_name:        input.student.first_name,
-        last_name:         input.student.last_name,
-        student_shortcode: input.student.student_shortcode,
-        short_id:          input.student.short_id,
-        birthdate:         input.student.birthdate,
-        birthdate_de:   formatDateDdMmYyyy(input.student.birthdate),
-        valid_from:        input.student.valid_from,
-        valid_until:       input.student.valid_until,
-        valid_from_short:  formatDateMmYyyy(input.student.valid_from),
-        valid_until_short: formatDateMmYyyy(input.student.valid_until),
-        school_name:       input.student.school_name,
-        school_url:        input.student.school_url,
-      };
       const resolvedText = interpolateTemplate(input.themeConfig.barcode_alt_text, data);
       textModulesData.push({
         id:     'barcode_label',
@@ -270,13 +261,23 @@ export async function createGooglePass(input: GoogleSignerInput): Promise<Google
       });
     }
 
+    // Map positions.header[0] → Google header, positions.header[1] → Google subheader.
+    // Mirrors google.renderer.ts — back-filled with school_name when header[0] is absent.
+    const headerFields = input.themeConfig.positions.header ?? [];
+    const headerValue = headerFields[0]
+      ? resolveFieldValue(headerFields[0], data)
+      : input.student.school_name;
+    const subheaderValue = headerFields[1]
+      ? resolveFieldValue(headerFields[1], data)
+      : undefined;
+
     const genericObject: Record<string, unknown> = {
       id:      objectId,
       classId: classId,
       state:   'ACTIVE',
       cardTitle:  { defaultValue: { language: 'en', value: input.themeConfig.card_title ?? 'Student ID' } },
-      header:     { defaultValue: { language: 'en', value: input.student.school_name } },
-      subheader:  { defaultValue: { language: 'en', value: `${input.student.first_name} ${input.student.last_name}` } },
+      header:     { defaultValue: { language: 'en', value: headerValue } },
+      ...(subheaderValue !== undefined ? { subheader: { defaultValue: { language: 'en', value: subheaderValue } } } : {}),
       textModulesData: textModulesData.length > 0 ? textModulesData : undefined,
       barcode: {
         type:  'QR_CODE',
