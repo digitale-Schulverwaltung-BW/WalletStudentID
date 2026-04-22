@@ -290,14 +290,15 @@ export async function createGooglePass(input: GoogleSignerInput): Promise<Google
       const built = buildGooglePositionsModules(data, gp);
       textModulesData = built.textModulesData;
       rowIds          = built.rowIds.length > 0 ? built.rowIds : undefined;
-      headerValue    = gp.header    ? resolveFieldValue(gp.header,    data) : input.student.school_name;
-      subheaderValue = gp.subheader ? resolveFieldValue(gp.subheader, data) : undefined;
+      // Fall back to school_name if the configured field resolves to empty
+      headerValue    = (gp.header    ? resolveFieldValue(gp.header,    data) : '') || input.student.school_name;
+      subheaderValue = (gp.subheader ? resolveFieldValue(gp.subheader, data) : '') || undefined;
     } else {
       // Fallback: derive from shared positions
       textModulesData = buildTextModules(data, input.themeConfig);
       const headerFields = input.themeConfig.positions.header ?? [];
-      headerValue    = headerFields[0] ? resolveFieldValue(headerFields[0], data) : input.student.school_name;
-      subheaderValue = headerFields[1] ? resolveFieldValue(headerFields[1], data) : undefined;
+      headerValue    = (headerFields[0] ? resolveFieldValue(headerFields[0], data) : '') || input.student.school_name;
+      subheaderValue = (headerFields[1] ? resolveFieldValue(headerFields[1], data) : '') || undefined;
     }
 
     // Append barcode_label module when barcode_alt_text is configured
