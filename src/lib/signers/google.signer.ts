@@ -128,9 +128,13 @@ function buildGooglePositionsModules(
   return { textModulesData, rowIds };
 }
 
-/** Returns a Google Wallet fieldSelector pointing to a textModulesData entry by id. */
+/**
+ * Returns a TemplateItem pointing to a textModulesData entry by id.
+ * cardRowTemplateInfos items (oneItem/twoItems/threeItems) expect TemplateItem shape
+ * which wraps the FieldSelector under firstValue.
+ */
 function fieldRef(id: string): Record<string, unknown> {
-  return { fieldSelector: { fields: [{ fieldPath: `object.textModulesData['${id}']` }] } };
+  return { firstValue: { fields: [{ fieldPath: `object.textModulesData['${id}']` }] } };
 }
 
 /**
@@ -157,12 +161,12 @@ function buildClassTemplateInfo(
     info.cardTemplateOverride = {
       cardRowTemplateInfos: rowIds.map((row) => {
         if (row.length === 1) {
-          return { oneItem:    { item:                                  fieldRef(row[0]) } };
+          return { oneItem:    { item:                                                          fieldRef(row[0]) } };
         }
         if (row.length === 2) {
-          return { twoItems:   { firstItem: fieldRef(row[0]), secondItem: fieldRef(row[1]) } };
+          return { twoItems:   { startItem: fieldRef(row[0]), endItem:   fieldRef(row[1]) } };
         }
-        return   { threeItems: { firstItem: fieldRef(row[0]), secondItem: fieldRef(row[1]), thirdItem: fieldRef(row[2]) } };
+        return   { threeItems: { startItem: fieldRef(row[0]), middleItem: fieldRef(row[1]), endItem: fieldRef(row[2]) } };
       }),
     };
   }
