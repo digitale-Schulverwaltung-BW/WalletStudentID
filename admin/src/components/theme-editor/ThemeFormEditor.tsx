@@ -32,12 +32,13 @@ export interface ThemeFormEditorHandle {
 interface ThemeFormEditorProps {
   config: ThemeConfig;
   onConfigChange: (c: ThemeConfig) => void;
+  onLayoutTabChange?: (tab: 'apple' | 'google') => void;
 }
 
 type LayoutTab = 'apple' | 'google';
 
 export const ThemeFormEditor = forwardRef<ThemeFormEditorHandle, ThemeFormEditorProps>(
-  function ThemeFormEditor({ config, onConfigChange }, ref) {
+  function ThemeFormEditor({ config, onConfigChange, onLayoutTabChange }, ref) {
     const { control, getValues, reset, setValue } = useForm<FormValues>({
       defaultValues: {
         header: [],
@@ -287,10 +288,10 @@ export const ThemeFormEditor = forwardRef<ThemeFormEditorHandle, ThemeFormEditor
       <div className="space-y-6">
         {/* Platform sub-tabs */}
         <div className="flex gap-1 p-1 bg-muted rounded-lg w-fit">
-          <button type="button" className={tabClass('apple')} onClick={() => setLayoutTab('apple')}>
+          <button type="button" className={tabClass('apple')} onClick={() => { setLayoutTab('apple'); onLayoutTabChange?.('apple'); }}>
             Apple Wallet
           </button>
-          <button type="button" className={tabClass('google')} onClick={() => setLayoutTab('google')}>
+          <button type="button" className={tabClass('google')} onClick={() => { setLayoutTab('google'); onLayoutTabChange?.('google'); }}>
             Google Wallet
           </button>
         </div>

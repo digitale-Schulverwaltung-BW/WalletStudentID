@@ -30,16 +30,19 @@ function lv(value: string): { defaultValue: { language: string; value: string } 
 /**
  * Produce a Google Wallet GenericObject preview structure from a ThemeConfig.
  *
- * Canonical position mapping:
- *   positions.header[0]  → .header (LocalizedString)
- *   positions.primary[0] → .subheader (LocalizedString)
- *   positions.secondary  → textModulesData (in order, first)
- *   positions.auxiliary  → textModulesData (in order, after secondary)
- *   positions.back       → textModulesData (in order, after auxiliary)
+ * When config.google_positions is present it is used exclusively:
+ *   google_positions.header    → .header
+ *   google_positions.subheader → .subheader
+ *   google_positions.rows      → .rows (card-face rows, rendered on card)
+ *   google_positions.details   → textModulesData (shown in Details section)
+ *
+ * Fallback (google_positions absent) uses positions:
+ *   positions.header[0]  → .header
+ *   positions.header[1]  → .subheader
+ *   positions.secondary/auxiliary/back → textModulesData
  *
  * cardTitle defaults to "Student ID" but can be overridden via theme config.card_title.
  * hexBackgroundColor is passed as hex directly (no conversion required by Google).
- * textModulesData is built in explicit canonical order to guarantee consistent rendering.
  * google_overrides are shallow-merged onto the result object at the end.
  * Optional studentData overrides placeholder values for individual fields.
  */
@@ -53,36 +56,52 @@ export function renderGooglePreview(
   data.valid_from_short = formatDateMmYyyy(data.valid_from);
   data.valid_until_short = formatDateMmYyyy(data.valid_until);
 
-  // Build textModulesData in explicit canonical order: secondary → auxiliary → back
-  // IMPORTANT: Do NOT use Object.entries(config.positions) — key order is not guaranteed.
+  let header: ReturnType<typeof lv> | undefined;
+  let subheader: ReturnType<typeof lv> | undefined;
+  let rows: GooglePassPreview['rows'];
   const textModules: NonNullable<GooglePassPreview['textModulesData']> = [];
 
-  // secondary → textModulesData[0..n]
-  (config.positions.secondary ?? []).forEach((f, i) => {
-    textModules.push({
-      id:     resolveFieldKey(f, i),
-      header: resolveFieldLabel(f),
-      body:   resolveFieldValue(f, data),
-    });
-  });
+  if (config.google_positions) {
+    const gp = config.google_positions;
 
-  // auxiliary → textModulesData (after secondary)
-  (config.positions.auxiliary ?? []).forEach((f, i) => {
-    textModules.push({
-      id:     resolveFieldKey(f, i),
-      header: resolveFieldLabel(f),
-      body:   resolveFieldValue(f, data),
-    });
-  });
+    header    = gp.header    ? lv(resolveFieldValue(gp.header, data))    : undefined;
+    subheader = gp.subheader ? lv(resolveFieldValue(gp.subheader, data)) : undefined;
 
-  // back → additional textModulesData
-  (config.positions.back ?? []).forEach((f, i) => {
-    textModules.push({
-      id:     `back_${resolveFieldKey(f, i)}`,
-      header: resolveFieldLabel(f),
-      body:   resolveFieldValue(f, data),
+    if (gp.rows && gp.rows.length > 0) {
+      rows = gp.rows.map((row) =>
+        row.map((f) => ({ header: resolveFieldLabel(f), body: resolveFieldValue(f, data) })),
+      );
+    }
+
+    (gp.details ?? []).forEach((f, i) => {
+      textModules.push({
+        id:     `gw_d_${i}`,
+        header: resolveFieldLabel(f),
+        body:   resolveFieldValue(f, data),
+      });
     });
-  });
+  } else {
+    // Fallback: derive from positions (backward-compatible)
+    header    = config.positions.header?.[0]
+      ? lv(resolveFieldValue(config.positions.header[0], data))
+      : undefined;
+    subheader = config.positions.header?.[1]
+      ? lv(resolveFieldValue(config.positions.header[1], data))
+      : undefined;
+
+    // secondary → textModulesData[0..n]
+    (config.positions.secondary ?? []).forEach((f, i) => {
+      textModules.push({ id: resolveFieldKey(f, i), header: resolveFieldLabel(f), body: resolveFieldValue(f, data) });
+    });
+    // auxiliary → textModulesData (after secondary)
+    (config.positions.auxiliary ?? []).forEach((f, i) => {
+      textModules.push({ id: resolveFieldKey(f, i), header: resolveFieldLabel(f), body: resolveFieldValue(f, data) });
+    });
+    // back → additional textModulesData
+    (config.positions.back ?? []).forEach((f, i) => {
+      textModules.push({ id: `back_${resolveFieldKey(f, i)}`, header: resolveFieldLabel(f), body: resolveFieldValue(f, data) });
+    });
+  }
 
   // Build logo from images.icon (Google: logo shown in upper left)
   const logo = config.images?.icon
@@ -98,13 +117,10 @@ export function renderGooglePreview(
     id:       '{{ISSUER_ID}}.{{TENANT_ID}}_00000000',
     classId:  '{{ISSUER_ID}}.{{TENANT_ID}}.{{THEME_ID}}',
     state:    'ACTIVE',
-    cardTitle: lv(config.card_title ?? 'Student ID'),
-    header: config.positions.header?.[0]
-      ? lv(resolveFieldValue(config.positions.header[0], data))
-      : undefined,
-    subheader: config.positions.primary?.[0]
-      ? lv(resolveFieldValue(config.positions.primary[0], data))
-      : undefined,
+    cardTitle:  lv(config.card_title ?? 'Student ID'),
+    header,
+    subheader,
+    ...(rows ? { rows } : {}),
     textModulesData: textModules.length > 0 ? textModules : undefined,
     barcode:         { type: 'QR_CODE', value: 'https://example.edu/verify/{{SERIAL}}' },
     ...(config.barcode_alt_text ? { barcodeAltText: interpolateTemplate(config.barcode_alt_text, data) } : {}),

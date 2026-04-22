@@ -98,6 +98,7 @@ function ThemeEditorPage() {
     return null;
   });
   const [activeTab, setActiveTab] = useState<'form' | 'json'>('form');
+  const [previewPlatform, setPreviewPlatform] = useState<'apple' | 'google'>('apple');
   const [formTabJsonError, setFormTabJsonError] = useState(false);
   // JSON editor seed — key forces a remount with fresh content on each Form→JSON switch
   const [jsonEditorSeed, setJsonEditorSeed] = useState<{ key: number; value: string }>(
@@ -312,6 +313,7 @@ function ThemeEditorPage() {
                   ref={formEditorRef}
                   config={lastValidConfig}
                   onConfigChange={handleFormConfigChange}
+                  onLayoutTabChange={setPreviewPlatform}
                 />
               )}
             </TabsContent>
@@ -348,7 +350,11 @@ function ThemeEditorPage() {
             </div>
           )}
           {lastValidConfig ? (
-            <PassPreviewWidget config={lastValidConfig} />
+            <PassPreviewWidget
+              config={lastValidConfig}
+              platform={previewPlatform}
+              onPlatformChange={setPreviewPlatform}
+            />
           ) : (
             <div className="text-sm text-muted-foreground">
               {hasJsonError ? 'Preview unavailable \u2014 fix JSON errors' : 'Type valid JSON to see preview'}
