@@ -54,9 +54,15 @@ export function PositionSection({
       {combinedSlots.map((entry) => (
         <div
           key={entry.originalIndex}
-          className="text-sm text-muted-foreground italic px-3 py-1.5 rounded-lg border border-border/60 bg-muted/50"
+          className="flex items-center gap-2 text-sm px-3 py-1.5 rounded-lg border border-border/60 bg-muted/50"
         >
-          Combined field — edit via JSON tab: {Array.isArray(entry.slot.fields) ? entry.slot.fields.join(', ') : String(entry.slot.fields)}
+          {entry.slot.label && (
+            <span className="font-medium shrink-0">{entry.slot.label}</span>
+          )}
+          <span className="text-muted-foreground">
+            {entry.slot.fields.join(' + ')}
+          </span>
+          <span className="ml-auto text-xs text-muted-foreground/60 italic shrink-0">combined — edit in JSON</span>
         </div>
       ))}
 

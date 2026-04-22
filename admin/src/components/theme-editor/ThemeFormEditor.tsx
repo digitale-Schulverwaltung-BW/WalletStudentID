@@ -58,13 +58,9 @@ export const ThemeFormEditor = forwardRef<ThemeFormEditorHandle, ThemeFormEditor
       },
     });
 
-    const [combinedSlots, setCombinedSlots] = useState<CombinedSlots>({
-      header: [],
-      primary: [],
-      secondary: [],
-      auxiliary: [],
-      back: [],
-    });
+    const [combinedSlots, setCombinedSlots] = useState<CombinedSlots>(
+      () => themeConfigToForm(config).combinedSlots,
+    );
 
     // Active layout sub-tab
     const [layoutTab, setLayoutTab] = useState<LayoutTab>('apple');

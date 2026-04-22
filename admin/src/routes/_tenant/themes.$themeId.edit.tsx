@@ -168,10 +168,14 @@ function ThemeEditorPage() {
       setFormTabJsonError(false);
     }
     if (tab === 'form' && activeTab === 'json') {
-      // JSON → Form: parse current editor text, reset form
+      // JSON → Form: parse current editor text, sync preview + reset form
       const text = editorViewRef.current?.state.doc.toString() ?? '{}';
       try {
         const config = JSON.parse(text) as ThemeConfig;
+        // Sync lastValidConfig synchronously so ThemeFormEditor mounts with the
+        // correct config even if the 300ms debounce hasn't fired yet, or if the
+        // form component was unmounted while the JSON tab was active.
+        setLastValidConfig(config);
         formEditorRef.current?.resetFromConfig(config);
         setFormTabJsonError(false);
       } catch {
