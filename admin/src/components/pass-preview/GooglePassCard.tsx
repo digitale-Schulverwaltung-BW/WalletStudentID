@@ -36,28 +36,19 @@ export function GooglePassCard({ preview, images }: GooglePassCardProps) {
             <p className="text-xs font-semibold truncate" style={{ color: textColor }}>
               {cardTitle.defaultValue.value}
             </p>
-            {header && (
-              <p className="text-sm font-bold truncate" style={{ color: textColor }}>
-                {header.defaultValue.value}
-              </p>
-            )}
+            {/* Google Wallet renders subheader above header (small context above large name) */}
             {subheader && (
               <p className="text-xs truncate" style={{ color: subtleColor }}>
                 {subheader.defaultValue.value}
               </p>
             )}
+            {header && (
+              <p className="text-sm font-bold truncate" style={{ color: textColor }}>
+                {header.defaultValue.value}
+              </p>
+            )}
           </div>
         </div>
-
-        {/* Hero image band (~104px) */}
-        {typeof images?.hero === 'string' && (
-          <ImageSlot
-            url={images.hero}
-            label="Hero Image"
-            className="w-full h-[104px] object-cover"
-            placeholderColor={textColor}
-          />
-        )}
 
         {/* Card-face rows (google_positions.rows) */}
         {rows && rows.length > 0 && (
@@ -97,6 +88,16 @@ export function GooglePassCard({ preview, images }: GooglePassCardProps) {
             </p>
           )}
         </div>
+
+        {/* Hero image band — Google Wallet renders this below the barcode zone */}
+        {typeof images?.hero === 'string' && (
+          <ImageSlot
+            url={images.hero}
+            label="Hero Image"
+            className="w-full h-[104px] object-cover"
+            placeholderColor={textColor}
+          />
+        )}
       </div>
 
       {/* ── Details panel (white, below the card) ───────────────────── */}
