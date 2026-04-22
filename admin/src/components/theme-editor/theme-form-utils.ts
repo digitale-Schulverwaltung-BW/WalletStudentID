@@ -19,11 +19,20 @@ import { APPLE_LIMITS_BY_STYLE, APPLE_SEC_AUX_COMBINED } from '../../lib/preview
 /** Sentinel value used in the field dropdown to indicate a static text slot. */
 export const STATIC_TEXT_SENTINEL = '__text__' as const;
 
-/** A single editable slot in the form — maps to a single-field or static-text CanonicalField. */
+/**
+ * Sentinel value used to represent a combined-field CanonicalField ({ fields: [...] })
+ * in SlotValue. These slots are read-only in the form UI — they can only be created or
+ * edited via the JSON tab. Preserved exactly through form round-trips.
+ */
+export const COMBINED_FIELD_SENTINEL = '__combined__' as const;
+
+/** A single editable slot in the form — maps to a single-field, static-text, or combined CanonicalField. */
 export interface SlotValue {
-  field: StudentFieldName | typeof STATIC_TEXT_SENTINEL;
+  field: StudentFieldName | typeof STATIC_TEXT_SENTINEL | typeof COMBINED_FIELD_SENTINEL;
   label: string;
-  text?: string;  // Only used when field === '__text__'
+  text?: string;       // Only used when field === '__text__'
+  fields?: StudentFieldName[];  // Only used when field === '__combined__'
+  separator?: string;  // Only used when field === '__combined__'
 }
 
 /**
@@ -324,6 +333,14 @@ export function formToThemeConfig(
  * Used to serialize Google form state back to ThemeConfig.
  */
 export function slotToCanonical(slot: SlotValue): CanonicalField {
+  if (slot.field === COMBINED_FIELD_SENTINEL) {
+    // Preserve combined fields exactly — round-trip lossless
+    return {
+      fields: slot.fields ?? [],
+      ...(slot.separator ? { separator: slot.separator } : {}),
+      ...(slot.label ? { label: slot.label } : {}),
+    } as CanonicalField;
+  }
   if (slot.field === STATIC_TEXT_SENTINEL) {
     return slot.label
       ? { text: slot.text ?? '', label: slot.label }
@@ -336,13 +353,16 @@ export function slotToCanonical(slot: SlotValue): CanonicalField {
 
 /**
  * Convert a CanonicalField to a SlotValue for the Google form.
- * Combined fields (fields[]) are not editable — returns a sentinel slot so
- * the caller can render them as read-only (same as Apple combinedSlots pattern).
+ * Combined fields (fields[]) use COMBINED_FIELD_SENTINEL and are shown read-only.
  */
 export function canonicalToSlot(f: CanonicalField): SlotValue {
   if (isCombinedField(f)) {
-    // Not editable in the single-slot form UI — represent as static text showing field names
-    return { field: STATIC_TEXT_SENTINEL, label: f.label ?? '', text: f.fields.join(', ') };
+    return {
+      field: COMBINED_FIELD_SENTINEL,
+      label: f.label ?? '',
+      fields: f.fields,
+      ...(f.separator ? { separator: f.separator } : {}),
+    };
   }
   if (isStaticTextField(f)) {
     return { field: STATIC_TEXT_SENTINEL, label: f.label ?? '', text: f.text };

@@ -3,6 +3,7 @@ import { Input } from '@/components/ui/input';
 import {
   STUDENT_FIELD_OPTIONS,
   STATIC_TEXT_SENTINEL,
+  COMBINED_FIELD_SENTINEL,
   DEFAULT_SLOT,
   type SlotValue,
 } from './theme-form-utils';
@@ -20,6 +21,19 @@ interface SlotRowProps {
 
 function SlotRow({ slot, onChange, onRemove }: SlotRowProps) {
   const isText = slot.field === STATIC_TEXT_SENTINEL;
+
+  // Combined fields are read-only — show inline badge, no editing
+  if (slot.field === COMBINED_FIELD_SENTINEL) {
+    return (
+      <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg border border-border/60 bg-muted/50 text-sm">
+        {slot.label && <span className="font-medium shrink-0">{slot.label}</span>}
+        <span className="text-muted-foreground">{(slot.fields ?? []).join(' + ')}</span>
+        <span className="ml-auto text-xs text-muted-foreground/60 italic shrink-0">combined — edit in JSON</span>
+        <Button variant="ghost" size="sm" type="button" onClick={onRemove}>✕</Button>
+      </div>
+    );
+  }
+
   return (
     <div className="flex items-center gap-2">
       <select
