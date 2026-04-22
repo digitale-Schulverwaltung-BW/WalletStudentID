@@ -15,7 +15,7 @@ import { AppError, NotFoundError } from '../lib/errors.js';
 import type { Database } from '../plugins/database.js';
 import { apnsService } from './apns.service.js';
 import type { ThemeConfig, StudentFieldName } from '../lib/renderers/types.js';
-import { resolveFieldKey, resolveFieldLabel, resolveFieldValue } from '../lib/renderers/types.js';
+import { resolveFieldKey, resolveFieldLabel, resolveFieldValue, interpolateTemplate } from '../lib/renderers/types.js';
 import { JWT } from 'google-auth-library';
 import { formatDateMmYyyy, formatDateDdMmYyyy } from '../lib/date-utils.js';
 import { loadWwdrPem } from '../lib/wwdr.js';
@@ -512,14 +512,13 @@ function buildTextModulesForPatch(
   student: CreatePassInput['student'],
   themeConfig: ThemeConfig,
 ): Array<{ id: string; header: string; body: string }> {
-  const modules: Array<{ id: string; header: string; body: string }> = [];
   const data: Record<StudentFieldName, string> = {
     first_name:        student.first_name,
     last_name:         student.last_name,
     student_shortcode: student.student_shortcode,
     short_id:          student.short_id,
     birthdate:         student.birthdate,
-    birthdate_de:   formatDateDdMmYyyy(student.birthdate),
+    birthdate_de:      formatDateDdMmYyyy(student.birthdate),
     valid_from:        student.valid_from,
     valid_until:       student.valid_until,
     valid_from_short:  formatDateMmYyyy(student.valid_from),
@@ -528,15 +527,35 @@ function buildTextModulesForPatch(
     school_url:        student.school_url,
   };
 
-  for (const f of themeConfig.positions.secondary ?? []) {
-    modules.push({ id: resolveFieldKey(f), header: resolveFieldLabel(f), body: resolveFieldValue(f, data) });
+  const modules: Array<{ id: string; header: string; body: string }> = [];
+  const gp = themeConfig.google_positions;
+
+  if (gp) {
+    // google_positions path — IDs must match those set at class creation (gw_r{row}_{col} / gw_d_{idx})
+    (gp.rows ?? []).forEach((row, r) => {
+      row.forEach((f, c) => {
+        modules.push({ id: `gw_r${r}_${c}`, header: resolveFieldLabel(f), body: resolveFieldValue(f, data) });
+      });
+    });
+    (gp.details ?? []).forEach((f, i) => {
+      modules.push({ id: `gw_d_${i}`, header: resolveFieldLabel(f), body: resolveFieldValue(f, data) });
+    });
+  } else {
+    for (const f of themeConfig.positions.secondary ?? []) {
+      modules.push({ id: resolveFieldKey(f), header: resolveFieldLabel(f), body: resolveFieldValue(f, data) });
+    }
+    for (const f of themeConfig.positions.auxiliary ?? []) {
+      modules.push({ id: resolveFieldKey(f), header: resolveFieldLabel(f), body: resolveFieldValue(f, data) });
+    }
+    for (const f of themeConfig.positions.back ?? []) {
+      modules.push({ id: `back_${resolveFieldKey(f)}`, header: resolveFieldLabel(f), body: resolveFieldValue(f, data) });
+    }
   }
-  for (const f of themeConfig.positions.auxiliary ?? []) {
-    modules.push({ id: resolveFieldKey(f), header: resolveFieldLabel(f), body: resolveFieldValue(f, data) });
+
+  if (themeConfig.barcode_alt_text) {
+    modules.push({ id: 'barcode_label', header: '', body: interpolateTemplate(themeConfig.barcode_alt_text, data) });
   }
-  for (const f of themeConfig.positions.back ?? []) {
-    modules.push({ id: `back_${resolveFieldKey(f)}`, header: resolveFieldLabel(f), body: resolveFieldValue(f, data) });
-  }
+
   return modules;
 }
 
