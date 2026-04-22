@@ -107,11 +107,11 @@ export interface ThemeConfig {
    *   secondary/auxiliary/back → .textModulesData[] (in canonical order)
    */
   positions: {
-    header?:    CanonicalField[];  // Apple: style-dependent; Google: maps to .header property
-    primary?:   CanonicalField[];  // Apple: max 1; Google: maps to .subheader property
-    secondary?: CanonicalField[];  // Apple: style-dependent; Google: textModulesData[0..n]
-    auxiliary?: CanonicalField[];  // Apple: style-dependent; Google: textModulesData[n..]
-    back?:      CanonicalField[];  // Apple: unlimited; Google: additional textModulesData
+    header?:    CanonicalField[];  // Apple: style-dependent; Google fallback: .header/.subheader
+    primary?:   CanonicalField[];  // Apple: max 1; Google: unused
+    secondary?: CanonicalField[];  // Apple: style-dependent; Google fallback: textModulesData
+    auxiliary?: CanonicalField[];  // Apple: style-dependent; Google fallback: textModulesData
+    back?:      CanonicalField[];  // Apple: unlimited; Google fallback: textModulesData
   };
 
   /**
@@ -173,8 +173,18 @@ export interface ThemeConfig {
    */
   barcode_alt_text?: string;
 
+  /** Google-specific layout. When present, used exclusively by Google signer/renderer. */
+  google_positions?: GooglePositions;
+
   apple_overrides?:  Record<string, unknown>;
   google_overrides?: Record<string, unknown>;
+}
+
+export interface GooglePositions {
+  header?:    CanonicalField;
+  subheader?: CanonicalField;
+  rows?:      CanonicalField[][];  // max 3 rows × 1–3 fields each
+  details?:   CanonicalField[];
 }
 
 // ---------------------------------------------------------------------------
@@ -274,14 +284,17 @@ export interface GooglePassPreview {
 
   /** From theme card_title; defaults to "Student ID" when absent */
   cardTitle:  LocalizedString;
-  /** Maps to positions.header[0] */
+  /** Maps to positions.header[0] or google_positions.header */
   header?:    LocalizedString;
-  /** Maps to positions.primary[0] */
+  /** Maps to positions.header[1] or google_positions.subheader */
   subheader?: LocalizedString;
 
+  /** Card-face rows from google_positions.rows (each inner array is one row, 1–3 fields). */
+  rows?: Array<Array<{ header: string; body: string }>>;
+
   /**
-   * Built in explicit canonical order: secondary → auxiliary → back.
-   * Undefined (omitted) when no fields are mapped to these positions.
+   * Details-section fields. Fallback path: secondary/auxiliary/back order.
+   * google_positions path: details[] only.
    */
   textModulesData?: Array<{
     id:     string;

@@ -1,4 +1,4 @@
-import type { ThemeConfig, GooglePassPreview, StudentFieldName } from './types.js';
+import type { ThemeConfig, GooglePassPreview, GooglePositions, StudentFieldName } from './types.js';
 import { resolveFieldKey, resolveFieldLabel, resolveFieldValue } from './types.js';
 
 // ---------------------------------------------------------------------------
@@ -26,55 +26,96 @@ function lv(value: string): { defaultValue: { language: string; value: string } 
 }
 
 // ---------------------------------------------------------------------------
+// google_positions path
+// ---------------------------------------------------------------------------
+
+function buildFromGooglePositions(gp: GooglePositions): {
+  header?:         ReturnType<typeof lv>;
+  subheader?:      ReturnType<typeof lv>;
+  rows?:           GooglePassPreview['rows'];
+  textModulesData: NonNullable<GooglePassPreview['textModulesData']>;
+} {
+  const textModules: NonNullable<GooglePassPreview['textModulesData']> = [];
+  const rows: GooglePassPreview['rows'] = [];
+
+  // Card-face rows → textModulesData entries with gw_r{r}_{c} IDs + rows preview array
+  (gp.rows ?? []).forEach((row, r) => {
+    const previewRow: Array<{ header: string; body: string }> = [];
+    row.forEach((f, c) => {
+      const id = `gw_r${r}_${c}`;
+      const header = resolveFieldLabel(f);
+      const body   = resolveFieldValue(f, PLACEHOLDER);
+      textModules.push({ id, header, body });
+      previewRow.push({ header, body });
+    });
+    rows.push(previewRow);
+  });
+
+  // Details → textModulesData with gw_d_{i} IDs
+  (gp.details ?? []).forEach((f, i) => {
+    textModules.push({
+      id:     `gw_d_${i}`,
+      header: resolveFieldLabel(f),
+      body:   resolveFieldValue(f, PLACEHOLDER),
+    });
+  });
+
+  return {
+    header:    gp.header    ? lv(resolveFieldValue(gp.header,    PLACEHOLDER)) : undefined,
+    subheader: gp.subheader ? lv(resolveFieldValue(gp.subheader, PLACEHOLDER)) : undefined,
+    rows:      rows.length > 0 ? rows : undefined,
+    textModulesData: textModules,
+  };
+}
+
+// ---------------------------------------------------------------------------
 // Renderer
 // ---------------------------------------------------------------------------
 
 /**
  * Produce a Google Wallet GenericObject preview structure from a ThemeConfig.
  *
- * Canonical position mapping:
- *   positions.header[0]  → .header (LocalizedString)
- *   positions.primary[0] → .subheader (LocalizedString)
- *   positions.secondary  → textModulesData (in order, first)
- *   positions.auxiliary  → textModulesData (in order, after secondary)
- *   positions.back       → textModulesData (in order, after auxiliary)
+ * When google_positions is present:
+ *   google_positions.header    → .header
+ *   google_positions.subheader → .subheader
+ *   google_positions.rows      → preview.rows (card-face rows) + textModulesData gw_r* entries
+ *   google_positions.details   → textModulesData gw_d_* entries (details section)
  *
- * cardTitle defaults to "Student ID" but can be overridden via theme config.card_title.
- * hexBackgroundColor is passed as hex directly (no conversion required by Google).
- * textModulesData is built in explicit canonical order to guarantee consistent rendering.
- * google_overrides are shallow-merged onto the result object at the end.
+ * Fallback (google_positions absent):
+ *   positions.header[0] → .header, positions.header[1] → .subheader
+ *   positions.secondary/auxiliary/back → textModulesData
  */
 export function renderGooglePreview(config: ThemeConfig): GooglePassPreview {
-  // Build textModulesData in explicit canonical order: secondary → auxiliary → back
-  // IMPORTANT: Do NOT use Object.entries(config.positions) — key order is not guaranteed.
-  const textModules: NonNullable<GooglePassPreview['textModulesData']> = [];
+  let headerVal:    ReturnType<typeof lv> | undefined;
+  let subheaderVal: ReturnType<typeof lv> | undefined;
+  let rows:         GooglePassPreview['rows'];
+  let textModules:  NonNullable<GooglePassPreview['textModulesData']> = [];
 
-  // secondary → textModulesData[0..n]
-  (config.positions.secondary ?? []).forEach((f, i) => {
-    textModules.push({
-      id:     resolveFieldKey(f, i),
-      header: resolveFieldLabel(f),
-      body:   resolveFieldValue(f, PLACEHOLDER),
-    });
-  });
+  if (config.google_positions) {
+    const built = buildFromGooglePositions(config.google_positions);
+    headerVal    = built.header;
+    subheaderVal = built.subheader;
+    rows         = built.rows;
+    textModules  = built.textModulesData;
+  } else {
+    // Fallback: derive from shared positions
+    headerVal    = config.positions.header?.[0]
+      ? lv(resolveFieldValue(config.positions.header[0], PLACEHOLDER))
+      : undefined;
+    subheaderVal = config.positions.header?.[1]
+      ? lv(resolveFieldValue(config.positions.header[1], PLACEHOLDER))
+      : undefined;
 
-  // auxiliary → textModulesData (after secondary)
-  (config.positions.auxiliary ?? []).forEach((f, i) => {
-    textModules.push({
-      id:     resolveFieldKey(f, i),
-      header: resolveFieldLabel(f),
-      body:   resolveFieldValue(f, PLACEHOLDER),
+    (config.positions.secondary ?? []).forEach((f, i) => {
+      textModules.push({ id: resolveFieldKey(f, i), header: resolveFieldLabel(f), body: resolveFieldValue(f, PLACEHOLDER) });
     });
-  });
-
-  // back → additional textModulesData
-  (config.positions.back ?? []).forEach((f, i) => {
-    textModules.push({
-      id:     `back_${resolveFieldKey(f, i)}`,
-      header: resolveFieldLabel(f),
-      body:   resolveFieldValue(f, PLACEHOLDER),
+    (config.positions.auxiliary ?? []).forEach((f, i) => {
+      textModules.push({ id: resolveFieldKey(f, i), header: resolveFieldLabel(f), body: resolveFieldValue(f, PLACEHOLDER) });
     });
-  });
+    (config.positions.back ?? []).forEach((f, i) => {
+      textModules.push({ id: `back_${resolveFieldKey(f, i)}`, header: resolveFieldLabel(f), body: resolveFieldValue(f, PLACEHOLDER) });
+    });
+  }
 
   // Build logo from images.icon (Google: logo shown in upper left)
   const logo = config.images?.icon
@@ -91,22 +132,17 @@ export function renderGooglePreview(config: ThemeConfig): GooglePassPreview {
     classId:  '{{ISSUER_ID}}.{{TENANT_ID}}.{{THEME_ID}}',
     state:    'ACTIVE',
     cardTitle: lv(config.card_title ?? 'Student ID'),
-    header: config.positions.header?.[0]
-      ? lv(resolveFieldValue(config.positions.header[0], PLACEHOLDER))
-      : undefined,
-    subheader: config.positions.header?.[1]
-      ? lv(resolveFieldValue(config.positions.header[1], PLACEHOLDER))
-      : undefined,
+    header:    headerVal,
+    subheader: subheaderVal,
+    ...(rows ? { rows } : {}),
     textModulesData: textModules.length > 0 ? textModules : undefined,
     barcode:         { type: 'QR_CODE', value: 'https://example.edu/verify/{{SERIAL}}' },
-    hexBackgroundColor: config.colors.background,  // hex passed directly; no conversion for Google
+    hexBackgroundColor: config.colors.background,
   };
 
-  // Attach image fields only when present (avoid undefined keys in output)
   if (logo)      result.logo      = logo;
   if (heroImage) result.heroImage = heroImage;
 
-  // Shallow-merge google_overrides onto result at the end
   if (config.google_overrides) {
     Object.assign(result, config.google_overrides);
   }

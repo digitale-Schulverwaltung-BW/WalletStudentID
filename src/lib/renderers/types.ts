@@ -119,16 +119,18 @@ export interface ThemeConfig {
    *   generic:   header 1, primary 1, secondary 2, auxiliary 2, sec+aux ≤ 4
    *   storeCard: header 3, primary 1, secondary 4, auxiliary 4
    *
-   * Google Wallet GenericObject mapping:
+   * Google Wallet GenericObject mapping (when google_positions absent — fallback):
    *   header[0] → .header (LocalizedString), header[1] → .subheader (LocalizedString),
-   *   secondary/auxiliary/back → .textModulesData[] (in canonical order)
+   *   secondary/auxiliary/back → .textModulesData[] (details section)
+   *
+   * When google_positions is present, positions is Apple-only.
    */
   positions: {
-    header?:    CanonicalField[];  // Apple: style-dependent; Google: maps to .header property
-    primary?:   CanonicalField[];  // Apple: max 1; Google: maps to .subheader property
-    secondary?: CanonicalField[];  // Apple: style-dependent; Google: textModulesData[0..n]
-    auxiliary?: CanonicalField[];  // Apple: style-dependent; Google: textModulesData[n..]
-    back?:      CanonicalField[];  // Apple: unlimited; Google: additional textModulesData
+    header?:    CanonicalField[];  // Apple: style-dependent; Google fallback: maps to .header/.subheader
+    primary?:   CanonicalField[];  // Apple: max 1; Google: unused
+    secondary?: CanonicalField[];  // Apple: style-dependent; Google fallback: textModulesData
+    auxiliary?: CanonicalField[];  // Apple: style-dependent; Google fallback: textModulesData
+    back?:      CanonicalField[];  // Apple: unlimited; Google fallback: textModulesData
   };
 
   /**
@@ -193,8 +195,32 @@ export interface ThemeConfig {
    */
   barcode_alt_text?: string;
 
+  /**
+   * Google Wallet layout — when present, used exclusively by the Google signer/renderer.
+   * When absent, the Google signer falls back to deriving layout from positions (see above).
+   *
+   * Mapping:
+   *   header    → GenericObject.header (large card-face text)
+   *   subheader → GenericObject.subheader (small label above header)
+   *   rows      → classTemplateInfo.cardTemplateOverride.cardRowTemplateInfos (card-face rows)
+   *               max 3 rows × 1–3 fields each; IDs: gw_r{row}_{col}
+   *   details   → textModulesData (shown in Details section only); IDs: gw_d_{idx}
+   */
+  google_positions?: GooglePositions;
+
   apple_overrides?:  Record<string, unknown>;
   google_overrides?: Record<string, unknown>;
+}
+
+// ---------------------------------------------------------------------------
+// Google positions — explicit Google Wallet layout (separate from Apple positions)
+// ---------------------------------------------------------------------------
+
+export interface GooglePositions {
+  header?:    CanonicalField;     // → GenericObject.header
+  subheader?: CanonicalField;     // → GenericObject.subheader
+  rows?:      CanonicalField[][]; // max 3 rows × 1–3 fields → cardRowTemplateInfos
+  details?:   CanonicalField[];   // unlimited → textModulesData (details section only)
 }
 
 // ---------------------------------------------------------------------------
@@ -297,8 +323,15 @@ export interface GooglePassPreview {
   subheader?: LocalizedString;
 
   /**
-   * Built in explicit canonical order: secondary → auxiliary → back.
-   * Undefined (omitted) when no fields are mapped to these positions.
+   * Card-face rows from google_positions.rows. Present only when google_positions is configured.
+   * Each inner array is one row (1–3 fields shown side-by-side on the card face).
+   */
+  rows?: Array<Array<{ header: string; body: string }>>;
+
+  /**
+   * Built in explicit canonical order: secondary → auxiliary → back (fallback path),
+   * or details fields (google_positions path).
+   * Undefined (omitted) when no fields are mapped.
    */
   textModulesData?: Array<{
     id:     string;

@@ -95,6 +95,20 @@ const configSchema = {
       },
       required: ['field'],
     },
+    google_positions: {
+      type: 'object',
+      additionalProperties: false,
+      properties: {
+        header:    canonicalFieldSchema,
+        subheader: canonicalFieldSchema,
+        rows: {
+          type: 'array',
+          maxItems: 3,
+          items: { type: 'array', minItems: 1, maxItems: 3, items: canonicalFieldSchema },
+        },
+        details: { type: 'array', items: canonicalFieldSchema },
+      },
+    },
     apple_overrides:  { type: 'object' },
     google_overrides: { type: 'object' },
   },

@@ -87,6 +87,27 @@ export function validateThemeConstraints(config: ThemeConfig): void {
     }
   }
 
+  // Validate google_positions row/field counts
+  const gRows = config.google_positions?.rows;
+  if (gRows) {
+    if (gRows.length > 3) {
+      errors.push({
+        field: 'google_positions.rows',
+        code: 'GOOGLE_ROW_LIMIT_EXCEEDED',
+        message: `Google Wallet allows max 3 card-face rows, got ${gRows.length}`,
+      });
+    }
+    gRows.forEach((row, r) => {
+      if (row.length < 1 || row.length > 3) {
+        errors.push({
+          field: `google_positions.rows[${r}]`,
+          code: 'GOOGLE_ROW_FIELD_LIMIT',
+          message: `Google Wallet row ${r} must have 1–3 fields, got ${row.length}`,
+        });
+      }
+    });
+  }
+
   if (errors.length > 0) {
     throw new ValidationError(
       'THEME_CONSTRAINT_VIOLATION',

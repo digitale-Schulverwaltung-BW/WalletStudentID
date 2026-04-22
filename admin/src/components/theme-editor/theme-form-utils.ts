@@ -9,7 +9,7 @@
  * their original indices when serializing back to ThemeConfig.
  */
 
-import type { CanonicalField, StudentFieldName, ThemeConfig, ApplePassStyle } from '../../lib/preview/types';
+import type { CanonicalField, StudentFieldName, ThemeConfig, ApplePassStyle, GooglePositions } from '../../lib/preview/types';
 import { APPLE_LIMITS_BY_STYLE, APPLE_SEC_AUX_COMBINED } from '../../lib/preview/types';
 
 // ---------------------------------------------------------------------------
@@ -312,5 +312,81 @@ export function formToThemeConfig(
     positions,
     colors,
     ...(images !== undefined ? { images } : {}),
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Google positions helpers
+// ---------------------------------------------------------------------------
+
+/**
+ * Convert a single SlotValue to a CanonicalField.
+ * Used to serialize Google form state back to ThemeConfig.
+ */
+export function slotToCanonical(slot: SlotValue): CanonicalField {
+  if (slot.field === STATIC_TEXT_SENTINEL) {
+    return slot.label
+      ? { text: slot.text ?? '', label: slot.label }
+      : { text: slot.text ?? '' };
+  }
+  return slot.label
+    ? { field: slot.field as StudentFieldName, label: slot.label }
+    : { field: slot.field as StudentFieldName };
+}
+
+/**
+ * Convert a CanonicalField to a SlotValue for the Google form.
+ * Combined fields (fields[]) are not editable — returns a sentinel slot so
+ * the caller can render them as read-only (same as Apple combinedSlots pattern).
+ */
+export function canonicalToSlot(f: CanonicalField): SlotValue {
+  if (isCombinedField(f)) {
+    // Not editable in the single-slot form UI — represent as static text showing field names
+    return { field: STATIC_TEXT_SENTINEL, label: f.label ?? '', text: f.fields.join(', ') };
+  }
+  if (isStaticTextField(f)) {
+    return { field: STATIC_TEXT_SENTINEL, label: f.label ?? '', text: f.text };
+  }
+  return { field: f.field!, label: f.label ?? '' };
+}
+
+/**
+ * Convert a ThemeConfig's google_positions into the Google form state shape.
+ * Returns null for slots not configured in the theme.
+ */
+export function googlePositionsToForm(gp: GooglePositions | undefined): {
+  gHeader:    SlotValue | null;
+  gSubheader: SlotValue | null;
+  gRows:      SlotValue[][];
+  gDetails:   SlotValue[];
+} {
+  if (!gp) {
+    return { gHeader: null, gSubheader: null, gRows: [], gDetails: [] };
+  }
+  return {
+    gHeader:    gp.header    ? canonicalToSlot(gp.header)    : null,
+    gSubheader: gp.subheader ? canonicalToSlot(gp.subheader) : null,
+    gRows:      (gp.rows    ?? []).map(row  => row.map(canonicalToSlot)),
+    gDetails:   (gp.details ?? []).map(f    => canonicalToSlot(f)),
+  };
+}
+
+/**
+ * Build google_positions from Google form state.
+ * Returns undefined when nothing is configured (preserves absence from ThemeConfig).
+ */
+export function googleFormToPositions(
+  gHeader:    SlotValue | null,
+  gSubheader: SlotValue | null,
+  gRows:      SlotValue[][],
+  gDetails:   SlotValue[],
+): GooglePositions | undefined {
+  const hasAny = gHeader || gSubheader || gRows.length > 0 || gDetails.length > 0;
+  if (!hasAny) return undefined;
+  return {
+    ...(gHeader    ? { header:    slotToCanonical(gHeader)    } : {}),
+    ...(gSubheader ? { subheader: slotToCanonical(gSubheader) } : {}),
+    ...(gRows.length    > 0 ? { rows:    gRows.map(r => r.map(slotToCanonical))  } : {}),
+    ...(gDetails.length > 0 ? { details: gDetails.map(slotToCanonical)           } : {}),
   };
 }
