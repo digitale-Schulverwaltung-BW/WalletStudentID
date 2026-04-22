@@ -328,7 +328,17 @@ export async function generateApplePkpass(input: AppleSignerInput): Promise<Buff
     }
     applyFields(positions.secondary, pass.secondaryFields);
     applyFields(positions.auxiliary, pass.auxiliaryFields);
-    applyFields(positions.back,      pass.backFields);
+    // Back fields get a "back_" prefix to avoid sharedKeysPool conflicts with front fields
+    // (passkit-generator silently drops any field whose key already appears in another array)
+    if (positions.back?.length) {
+      positions.back.forEach((f, i) => {
+        pass.backFields.push({
+          key:   `back_${resolveFieldKey(f, i)}`,
+          label: resolveFieldLabel(f),
+          value: resolveFieldValue(f, studentData),
+        });
+      });
+    }
 
     // ------------------------------------------------------------------
     // Step 4b: Clean up pass internals before export
