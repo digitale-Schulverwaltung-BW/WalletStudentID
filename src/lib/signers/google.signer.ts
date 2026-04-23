@@ -298,7 +298,9 @@ export async function createGooglePass(input: GoogleSignerInput): Promise<Google
       textModulesData = buildTextModules(data, input.themeConfig);
       const headerFields = input.themeConfig.positions.header ?? [];
       headerValue    = (headerFields[0] ? resolveFieldValue(headerFields[0], data) : '') || input.student.school_name;
-      subheaderValue = (headerFields[1] ? resolveFieldValue(headerFields[1], data) : '') || undefined;
+      subheaderValue = input.themeConfig.positions.primary?.[0]
+        ? resolveFieldValue(input.themeConfig.positions.primary[0], data) || undefined
+        : undefined;
     }
 
     // Append barcode_label module when barcode_alt_text is configured

@@ -509,24 +509,9 @@ type LoadedGoogleCredentials = {
 // ---------------------------------------------------------------------------
 
 function buildTextModulesForPatch(
-  student: CreatePassInput['student'],
+  data: Record<StudentFieldName, string>,
   themeConfig: ThemeConfig,
 ): Array<{ id: string; header: string; body: string }> {
-  const data: Record<StudentFieldName, string> = {
-    first_name:        student.first_name,
-    last_name:         student.last_name,
-    student_shortcode: student.student_shortcode,
-    short_id:          student.short_id,
-    birthdate:         student.birthdate,
-    birthdate_de:      formatDateDdMmYyyy(student.birthdate),
-    valid_from:        student.valid_from,
-    valid_until:       student.valid_until,
-    valid_from_short:  formatDateMmYyyy(student.valid_from),
-    valid_until_short: formatDateMmYyyy(student.valid_until),
-    school_name:       student.school_name,
-    school_url:        student.school_url,
-  };
-
   const modules: Array<{ id: string; header: string; body: string }> = [];
   const gp = themeConfig.google_positions;
 
@@ -582,7 +567,7 @@ export async function pushPassToDevices(
   const studentData = pass.studentData as StudentData;
   let pushed = false;
 
-  // Google walletPatch with rebuilt textModulesData
+  // Google walletPatch with full object fields
   if (pass.googleStatus === 'success' && pass.googleObjectId) {
     const googleCreds = await loadGoogleCredentials(db as Database, tenantId);
     if (googleCreds) {
@@ -593,19 +578,57 @@ export async function pushPassToDevices(
       });
       await jwtClient.authorize();
       const accessToken = jwtClient.credentials.access_token!;
-      const textModulesData = buildTextModulesForPatch(studentData as CreatePassInput['student'], themeConfig);
+
+      // Build student data record for field resolution
+      const sd = studentData as CreatePassInput['student'];
+      const data: Record<StudentFieldName, string> = {
+        first_name:        sd.first_name,
+        last_name:         sd.last_name,
+        student_shortcode: sd.student_shortcode,
+        short_id:          sd.short_id,
+        birthdate:         sd.birthdate,
+        birthdate_de:      formatDateDdMmYyyy(sd.birthdate),
+        valid_from:        sd.valid_from,
+        valid_until:       sd.valid_until,
+        valid_from_short:  formatDateMmYyyy(sd.valid_from),
+        valid_until_short: formatDateMmYyyy(sd.valid_until),
+        school_name:       sd.school_name,
+        school_url:        sd.school_url,
+      };
+
+      // Resolve header/subheader (mirrors createGooglePass logic)
+      const gp = themeConfig.google_positions;
+      let headerValue: string;
+      let subheaderValue: string | undefined;
+      if (gp) {
+        headerValue    = (gp.header    ? resolveFieldValue(gp.header,    data) : '') || sd.school_name;
+        subheaderValue = (gp.subheader ? resolveFieldValue(gp.subheader, data) : '') || undefined;
+      } else {
+        const headerFields = themeConfig.positions.header ?? [];
+        headerValue    = (headerFields[0] ? resolveFieldValue(headerFields[0], data) : '') || sd.school_name;
+        subheaderValue = themeConfig.positions.primary?.[0]
+          ? resolveFieldValue(themeConfig.positions.primary[0], data) || undefined
+          : undefined;
+      }
+
+      const lv = (v: string) => ({ defaultValue: { language: 'en', value: v } });
+      const textModulesData = buildTextModulesForPatch(data, themeConfig);
       const verificationId = config.VERIFICATION_ID_FIELD === 'student_shortcode'
-        ? studentData.student_shortcode
+        ? sd.student_shortcode
         : (pass as unknown as { externalId: string }).externalId;
+
       await walletPatch(
         `/genericObject/${encodeURIComponent(pass.googleObjectId)}`,
         accessToken,
         {
+          ...(headerValue    ? { header:    lv(headerValue)    } : {}),
+          ...(subheaderValue ? { subheader: lv(subheaderValue) } : {}),
           textModulesData: textModulesData.length > 0 ? textModulesData : undefined,
           barcode: {
-            type: 'QR_CODE',
-            value: `${studentData.verification_url}/${verificationId}`,
+            type:  'QR_CODE',
+            value: `${sd.verification_url}/${verificationId}`,
           },
+          validTimeInterval: { end: { date: sd.valid_until } },
         },
       );
       pushed = true;
