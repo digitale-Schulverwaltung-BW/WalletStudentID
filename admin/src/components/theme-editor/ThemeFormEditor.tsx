@@ -480,10 +480,11 @@ export const ThemeFormEditor = forwardRef<ThemeFormEditorHandle, ThemeFormEditor
               />
             </section>
 
-            {/* Background color (shared) */}
+            {/* Colors (shared) */}
             <section className="space-y-3">
               <h2 className="text-base font-semibold">Colors</h2>
               <ColorRow label="Background" value={bgColor} onChange={handleBgColorChange} />
+              <ColorRow label="Foreground" value={fgColor} onChange={handleFgColorChange} />
             </section>
 
             {/* Barcode (shared) */}
