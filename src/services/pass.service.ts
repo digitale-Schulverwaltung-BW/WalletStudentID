@@ -731,12 +731,23 @@ export async function updatePass(
     throw new AppError('PASS_VOIDED', 'Pass is voided and cannot be updated', 409);
   }
 
-  // 3. Update studentData + updatedAt in DB
-  const updatedStudentData = {
+  // 3. Load theme to refresh image URLs — theme images are authoritative over stored snapshot
+  const theme = await getTheme(db, tenantId, pass.themeId);
+  const themeImages = theme.config.images ?? {};
+  const updatedStudentData: Record<string, unknown> = {
     ...(pass.studentData as StudentData),
     ...student,
   };
+  // Overwrite image URL keys with current theme values; remove keys absent from theme
+  for (const [urlKey, imgKey] of [
+    ['logo_url', 'logo'], ['thumbnail_url', 'thumbnail'], ['strip_url', 'strip'],
+    ['icon_url', 'icon'], ['hero_url', 'hero'],
+  ] as const) {
+    const val = themeImages[imgKey];
+    if (val) updatedStudentData[urlKey] = val; else delete updatedStudentData[urlKey];
+  }
 
+  // 4. Update studentData + updatedAt in DB
   await withTenant(db, tenantId, async (tx) => {
     return (tx as { update: (t: unknown) => { set: (v: unknown) => { where: (c: unknown) => Promise<unknown> } } })
       .update(passes)
@@ -744,11 +755,10 @@ export async function updatePass(
       .where(eq(passes.id, passId));
   });
 
-  // 4. Fire-and-forget: push to Apple/Google devices
+  // 5. Fire-and-forget: push to Apple/Google devices
   const passCopy = { ...pass, studentData: updatedStudentData };
   void (async () => {
     try {
-      const theme = await getTheme(db, tenantId, pass.themeId);
       await pushPassToDevices(db, passCopy, tenantId, config, theme.config);
     } catch (err) {
       console.error('[pass.service] updatePass push failed:', err);
