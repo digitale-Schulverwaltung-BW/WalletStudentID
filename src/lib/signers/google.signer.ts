@@ -226,12 +226,14 @@ async function ensureGoogleClass(
   token: string,
   callbackUrl: string,
   classTemplateInfo: Record<string, unknown> | undefined,
+  hexFontColor?: string,
 ): Promise<void> {
   const status = await walletGet(`/genericClass/${encodeURIComponent(classId)}`, token);
   if (status === 200) {
     const patchBody: Record<string, unknown> = {};
     if (callbackUrl) patchBody.callbackOptions = { url: callbackUrl };
     if (classTemplateInfo) patchBody.classTemplateInfo = classTemplateInfo;
+    if (hexFontColor) patchBody.hexFontColor = hexFontColor;
     if (Object.keys(patchBody).length > 0) {
       await walletPatch(`/genericClass/${encodeURIComponent(classId)}`, token, patchBody);
     }
@@ -242,6 +244,7 @@ async function ensureGoogleClass(
     id: classId,
     callbackOptions: { url: callbackUrl },
     ...(classTemplateInfo ? { classTemplateInfo } : {}),
+    ...(hexFontColor ? { hexFontColor } : {}),
   });
 }
 
@@ -310,9 +313,9 @@ export async function createGooglePass(input: GoogleSignerInput): Promise<Google
       textModulesData.push({ id: 'barcode_label', header: '', body: resolvedText });
     }
 
-    // Ensure GenericClass exists with up-to-date classTemplateInfo
+    // Ensure GenericClass exists with up-to-date classTemplateInfo and font color
     const classTemplateInfo = buildClassTemplateInfo(hasBarcodeAltText, rowIds);
-    await ensureGoogleClass(classId, accessToken, input.callbackUrl ?? '', classTemplateInfo);
+    await ensureGoogleClass(classId, accessToken, input.callbackUrl ?? '', classTemplateInfo, input.themeConfig.colors.foreground || undefined);
 
     // Build GenericObject
     const genericObject: Record<string, unknown> = {

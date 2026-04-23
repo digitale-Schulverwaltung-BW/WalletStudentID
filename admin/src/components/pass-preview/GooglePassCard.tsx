@@ -9,13 +9,14 @@ interface GooglePassCardProps {
 }
 
 export function GooglePassCard({ preview, images }: GooglePassCardProps) {
-  const { cardTitle, header, subheader, rows, textModulesData, hexBackgroundColor, barcodeAltText } = preview;
+  const { cardTitle, header, subheader, rows, textModulesData, hexBackgroundColor, hexFontColor, barcodeAltText } = preview;
 
   const dark = shouldUseDarkText(hexBackgroundColor);
-  const textColor   = dark ? '#1f1f1f' : '#ffffff';
-  const mutedColor  = dark ? 'rgba(31,31,31,0.6)' : 'rgba(255,255,255,0.6)';
-  const subtleColor = dark ? 'rgba(31,31,31,0.8)' : 'rgba(255,255,255,0.8)';
-  const borderColor = dark ? 'rgba(31,31,31,0.1)' : 'rgba(255,255,255,0.1)';
+  // hexFontColor (from theme foreground) takes priority over auto-contrast
+  const textColor   = hexFontColor ?? (dark ? '#1f1f1f' : '#ffffff');
+  const mutedColor  = hexFontColor ? hexFontColor + '99' : (dark ? 'rgba(31,31,31,0.6)' : 'rgba(255,255,255,0.6)');
+  const subtleColor = hexFontColor ? hexFontColor + 'cc' : (dark ? 'rgba(31,31,31,0.8)' : 'rgba(255,255,255,0.8)');
+  const borderColor = hexFontColor ? hexFontColor + '1a' : (dark ? 'rgba(31,31,31,0.1)' : 'rgba(255,255,255,0.1)');
 
   return (
     <div className="w-[320px] space-y-0">

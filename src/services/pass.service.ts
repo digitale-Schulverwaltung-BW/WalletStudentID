@@ -650,6 +650,7 @@ export async function pushPassToDevices(
       const classPatchBody: Record<string, unknown> = {};
       if (callbackUrl) classPatchBody.callbackOptions = { url: callbackUrl };
       if (classTemplateInfo) classPatchBody.classTemplateInfo = classTemplateInfo;
+      if (themeConfig.colors.foreground) classPatchBody.hexFontColor = themeConfig.colors.foreground;
       if (Object.keys(classPatchBody).length > 0) {
         await walletPatch(`/genericClass/${encodeURIComponent(classId)}`, accessToken, classPatchBody);
       }
