@@ -85,8 +85,8 @@ export function renderGooglePreview(
     header    = config.positions.header?.[0]
       ? lv(resolveFieldValue(config.positions.header[0], data))
       : undefined;
-    subheader = config.positions.header?.[1]
-      ? lv(resolveFieldValue(config.positions.header[1], data))
+    subheader = config.positions.primary?.[0]
+      ? lv(resolveFieldValue(config.positions.primary[0], data))
       : undefined;
 
     // secondary → textModulesData[0..n]

@@ -781,11 +781,15 @@ export async function voidPass(
     return;
   }
 
-  // 3. Set status=voided + voidedAt in DB
+  // 3. Set status=voided + voidedAt + updatedAt in DB, backdate valid_until so
+  //    Apple Wallet shows an expired date and re-fetches after APNs push
+  const now = new Date();
+  const voidedValidUntil = new Date(now.getTime() - 3600_000).toISOString();
+  const voidedStudentData = { ...(pass.studentData as Record<string, unknown>), valid_until: voidedValidUntil };
   await withTenant(db, tenantId, async (tx) => {
     return (tx as { update: (t: unknown) => { set: (v: unknown) => { where: (c: unknown) => Promise<unknown> } } })
       .update(passes)
-      .set({ status: 'voided', voidedAt: new Date() })
+      .set({ status: 'voided', voidedAt: now, updatedAt: now, studentData: voidedStudentData })
       .where(eq(passes.id, passId));
   });
 

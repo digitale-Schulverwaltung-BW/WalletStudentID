@@ -74,18 +74,18 @@ function hexToRgb(hex: string): string {
  * Build a pre-processed student data record for field resolution.
  * valid_from and valid_until are formatted as MM/YYYY for Apple pass display.
  */
-function buildStudentData(student: AppleSignerInput['student']): Record<StudentFieldName, string> {
+function buildStudentData(student: AppleSignerInput['student'], voided?: boolean): Record<StudentFieldName, string> {
   return {
     first_name:        student.first_name,
     last_name:         student.last_name,
     student_shortcode: student.student_shortcode,
     short_id:          student.short_id,
     birthdate:         student.birthdate,
-    birthdate_de:   formatDateDdMmYyyy(student.birthdate),
+    birthdate_de:      formatDateDdMmYyyy(student.birthdate),
     valid_from:        student.valid_from,
     valid_until:       student.valid_until,
     valid_from_short:  formatDateMmYyyy(student.valid_from),
-    valid_until_short: formatDateMmYyyy(student.valid_until),
+    valid_until_short: voided ? 'void' : formatDateMmYyyy(student.valid_until),
     school_name:       student.school_name,
     school_url:        student.school_url,
   };
@@ -275,7 +275,7 @@ export async function generateApplePkpass(input: AppleSignerInput): Promise<Buff
         backgroundColor:     hexToRgb(colors.background),
         foregroundColor:     hexToRgb(colors.foreground),
         labelColor:          hexToRgb(colors.label),
-        ...(input.themeConfig.apple_logo_text ? { logoText: buildStudentData(input.student)[input.themeConfig.apple_logo_text.field] } : {}),
+        ...(input.themeConfig.apple_logo_text ? { logoText: buildStudentData(input.student, input.voided)[input.themeConfig.apple_logo_text.field] } : {}),
         ...(appleStyle === 'storeCard' ? { suppressStripShine: false } : {}),
         ...safeOverrides,
         ...(input.voided ? { voided: true } : {}),
@@ -287,7 +287,7 @@ export async function generateApplePkpass(input: AppleSignerInput): Promise<Buff
     // Barcode — use object form when altText is configured, plain string otherwise
     const barcodeMessage = `${input.student.verification_url}/${input.verificationId}`;
     if (input.themeConfig.barcode_alt_text) {
-      const studentData = buildStudentData(input.student);
+      const studentData = buildStudentData(input.student, input.voided);
       const altText = interpolateTemplate(input.themeConfig.barcode_alt_text, studentData);
       pass.setBarcodes({
         message: barcodeMessage,
@@ -304,7 +304,7 @@ export async function generateApplePkpass(input: AppleSignerInput): Promise<Buff
     // Step 4: Map student fields to Apple field arrays from themeConfig
     // ------------------------------------------------------------------
     const positions = input.themeConfig.positions;
-    const studentData = buildStudentData(input.student);
+    const studentData = buildStudentData(input.student, input.voided);
 
     /** Push canonical fields to an Apple field array */
     function applyFields(
