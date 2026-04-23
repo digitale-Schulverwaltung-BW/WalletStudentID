@@ -44,7 +44,7 @@ export function ApplePassCard({ preview, images, onFlipToBack, hasBackFields }: 
           </div>
         )}
         {/* Header fields — generic: max 1, storeCard: up to 3 */}
-        {fields.headerFields?.map((field) => (
+        {[...(fields.headerFields ?? [])].reverse().map((field) => (
           <div key={field.key} className="text-right flex-shrink-0">
             <p className="text-[10px] uppercase tracking-wide" style={{ color: labelColor }}>
               {field.label}
