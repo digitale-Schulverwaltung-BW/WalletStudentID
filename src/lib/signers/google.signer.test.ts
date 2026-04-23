@@ -165,16 +165,29 @@ describe('createGooglePass', () => {
     expect(classPostCall).toBeDefined();
   });
 
-  it('handles 409 conflict on object insert (already exists)', async () => {
-    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+  it('patches existing object on 409 conflict', async () => {
     mockFetch
       .mockResolvedValueOnce({ ok: true, status: 200, text: vi.fn().mockResolvedValue('') })  // GET class → 200
-      .mockResolvedValueOnce({ ok: false, status: 409, text: vi.fn().mockResolvedValue('') }); // POST object → 409
+      .mockResolvedValueOnce({ ok: true, status: 200, text: vi.fn().mockResolvedValue('') })  // PATCH class callback
+      .mockResolvedValueOnce({ ok: false, status: 409, text: vi.fn().mockResolvedValue('') }) // POST object → 409
+      .mockResolvedValueOnce({ ok: true, status: 200, text: vi.fn().mockResolvedValue('') }); // PATCH object → 200
 
-    const result = await createGooglePass(SIGNER_INPUT);
+    // callbackUrl ensures ensureGoogleClass PATCHes the class so all 4 mocks are consumed
+    const result = await createGooglePass({ ...SIGNER_INPUT, callbackUrl: 'https://example.com/callback' });
     expect(result.objectId).toBeDefined();
-    expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining('already exists (409)'));
-    warnSpy.mockRestore();
+
+    const patchCall = mockFetch.mock.calls.find(
+      (args: unknown[]) => {
+        const url = args[0] as string;
+        const opts = args[1] as Record<string, unknown>;
+        return url?.includes('/genericObject/') && opts?.method === 'PATCH';
+      },
+    );
+    expect(patchCall).toBeDefined();
+    const patchBody = JSON.parse((patchCall![1] as Record<string, unknown>).body as string) as Record<string, unknown>;
+    expect(patchBody.id).toBeUndefined();
+    expect(patchBody.classId).toBeUndefined();
+    expect(patchBody.state).toBe('ACTIVE');
   });
 
   it('includes logo when images.icon is set', async () => {

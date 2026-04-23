@@ -344,13 +344,15 @@ export async function createGooglePass(input: GoogleSignerInput): Promise<Google
       };
     }
 
-    // Insert GenericObject (409 = already exists, safe to continue)
+    // Insert GenericObject (409 = already exists → patch with current data)
     const insertStatus = await walletPost('/genericObject', accessToken, genericObject);
     if (insertStatus !== 200 && insertStatus !== 409) {
       throw new Error(`GenericObject insert failed with status ${insertStatus}`);
     }
     if (insertStatus === 409) {
-      console.warn(`[google.signer] GenericObject ${objectId} already exists (409) — skipping insert`);
+      // Object already exists — patch it so re-issues always reflect latest theme/student data
+      const { id: _id, classId: _classId, ...patchBody } = genericObject;
+      await walletPatch(`/genericObject/${encodeURIComponent(objectId)}`, accessToken, patchBody);
     }
 
     // Generate RS256 JWT save link — reference object by ID only (keeps JWT < 1800 chars)
