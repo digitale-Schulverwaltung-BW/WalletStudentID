@@ -7,7 +7,7 @@ import { withTenant } from '../plugins/database.js';
 import { decryptFromDb } from '../lib/encryption.js';
 import { getTheme } from './theme.service.js';
 import { generateApplePkpass } from '../lib/signers/apple.signer.js';
-import { createGooglePass, walletPatch } from '../lib/signers/google.signer.js';
+import { createGooglePass, walletPatch, buildClassTemplateInfo } from '../lib/signers/google.signer.js';
 import type { GoogleSignerOutput } from '../lib/signers/google.signer.js';
 import { buildAppleDownloadUrl, LINK_TTL_SECONDS } from '../lib/link-tokens.js';
 import { appleWebServiceURL, googleCallbackURL } from '../config.js';
@@ -631,6 +631,21 @@ export async function pushPassToDevices(
           validTimeInterval: { end: { date: sd.valid_until } },
         },
       );
+
+      // Also patch the GenericClass to keep classTemplateInfo in sync with the current theme
+      const classId = `${config.GOOGLE_WALLET_ISSUER_ID}.${tenantId}.${pass.themeId}`;
+      const rowIds = themeConfig.google_positions?.rows
+        ? themeConfig.google_positions.rows.map((row, r) => row.map((_f, c) => `gw_r${r}_${c}`))
+        : undefined;
+      const classTemplateInfo = buildClassTemplateInfo(!!themeConfig.barcode_alt_text, rowIds);
+      const callbackUrl = googleCallbackURL(config);
+      const classPatchBody: Record<string, unknown> = {};
+      if (callbackUrl) classPatchBody.callbackOptions = { url: callbackUrl };
+      if (classTemplateInfo) classPatchBody.classTemplateInfo = classTemplateInfo;
+      if (Object.keys(classPatchBody).length > 0) {
+        await walletPatch(`/genericClass/${encodeURIComponent(classId)}`, accessToken, classPatchBody);
+      }
+
       pushed = true;
     }
   }

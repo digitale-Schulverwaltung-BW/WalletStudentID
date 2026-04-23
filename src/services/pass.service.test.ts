@@ -7,6 +7,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 vi.mock('../lib/signers/google.signer.js', () => ({
   walletPatch: vi.fn().mockResolvedValue(200),
   createGooglePass: vi.fn().mockResolvedValue({ objectId: 'google-obj-id', saveUrl: 'https://pay.google.com/save/fake' }),
+  buildClassTemplateInfo: vi.fn().mockReturnValue(undefined),
 }));
 
 vi.mock('../lib/signers/apple.signer.js', () => ({

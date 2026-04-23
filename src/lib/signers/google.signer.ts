@@ -143,7 +143,7 @@ function fieldRef(id: string): Record<string, unknown> {
  *  - cardTemplateOverride.cardRowTemplateInfos → card-face rows (when rowIds provided)
  * Returns undefined when nothing to configure.
  */
-function buildClassTemplateInfo(
+export function buildClassTemplateInfo(
   hasBarcodeAltText: boolean,
   rowIds?: string[][],
 ): Record<string, unknown> | undefined {
