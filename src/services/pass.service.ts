@@ -631,6 +631,12 @@ export async function pushPassToDevices(
           validTimeInterval: { end: { date: sd.valid_until } },
           hexBackgroundColor: themeConfig.colors.background,
           ...(themeConfig.colors.foreground ? { hexFontColor: themeConfig.colors.foreground } : {}),
+          logo: themeConfig.images?.icon
+            ? { sourceUri: { uri: themeConfig.images.icon }, contentDescription: lv('Logo') }
+            : null,
+          heroImage: themeConfig.images?.hero
+            ? { sourceUri: { uri: themeConfig.images.hero }, contentDescription: lv('Card Image') }
+            : null,
         },
       );
 
