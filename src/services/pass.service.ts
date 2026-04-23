@@ -621,14 +621,16 @@ export async function pushPassToDevices(
         `/genericObject/${encodeURIComponent(pass.googleObjectId)}`,
         accessToken,
         {
-          ...(headerValue    ? { header:    lv(headerValue)    } : {}),
-          ...(subheaderValue ? { subheader: lv(subheaderValue) } : {}),
+          header:    headerValue    ? lv(headerValue)    : null,
+          subheader: subheaderValue ? lv(subheaderValue) : null,
           textModulesData: textModulesData.length > 0 ? textModulesData : undefined,
           barcode: {
             type:  'QR_CODE',
             value: `${sd.verification_url}/${verificationId}`,
           },
           validTimeInterval: { end: { date: sd.valid_until } },
+          hexBackgroundColor: themeConfig.colors.background,
+          ...(themeConfig.colors.foreground ? { hexFontColor: themeConfig.colors.foreground } : {}),
         },
       );
 

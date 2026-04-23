@@ -331,6 +331,7 @@ export async function createGooglePass(input: GoogleSignerInput): Promise<Google
         end: { date: input.student.valid_until },
       },
       hexBackgroundColor: input.themeConfig.colors.background,
+      ...(input.themeConfig.colors.foreground ? { hexFontColor: input.themeConfig.colors.foreground } : {}),
     };
 
     if (input.themeConfig.images?.icon) {
@@ -352,8 +353,10 @@ export async function createGooglePass(input: GoogleSignerInput): Promise<Google
       throw new Error(`GenericObject insert failed with status ${insertStatus}`);
     }
     if (insertStatus === 409) {
-      // Object already exists — patch it so re-issues always reflect latest theme/student data
+      // Object already exists — patch it so re-issues always reflect latest theme/student data.
+      // Explicitly null absent optional fields so Google clears stale values (JSON Merge Patch).
       const { id: _id, classId: _classId, ...patchBody } = genericObject;
+      if (!('subheader' in patchBody)) patchBody.subheader = null;
       await walletPatch(`/genericObject/${encodeURIComponent(objectId)}`, accessToken, patchBody);
     }
 

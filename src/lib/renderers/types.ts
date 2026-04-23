@@ -140,7 +140,7 @@ export interface ThemeConfig {
    */
   colors: {
     background: string;  // hex e.g. "#1a237e"
-    foreground: string;  // hex — body text color (Apple: foregroundColor; Google: N/A — text color is auto-determined by platform)
+    foreground: string;  // hex — body text color (Apple: foregroundColor; Google: hexFontColor)
     label: string;       // hex — label text color (Apple: labelColor; Google: N/A, ignored)
   };
 

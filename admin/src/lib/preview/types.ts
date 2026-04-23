@@ -312,6 +312,8 @@ export interface GooglePassPreview {
 
   /** Hex color directly from theme config.colors.background — no conversion */
   hexBackgroundColor: string;
+  /** Hex text color from theme config.colors.foreground — no conversion */
+  hexFontColor?: string;
 
   /** Maps from images.icon */
   logo?: WalletImage;

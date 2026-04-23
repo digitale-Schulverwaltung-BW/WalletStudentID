@@ -124,7 +124,8 @@ export function renderGooglePreview(
     textModulesData: textModules.length > 0 ? textModules : undefined,
     barcode:         { type: 'QR_CODE', value: 'https://example.edu/verify/{{SERIAL}}' },
     ...(config.barcode_alt_text ? { barcodeAltText: interpolateTemplate(config.barcode_alt_text, data) } : {}),
-    hexBackgroundColor: config.colors.background,  // hex passed directly; no conversion for Google
+    hexBackgroundColor: config.colors.background,
+    ...(config.colors.foreground ? { hexFontColor: config.colors.foreground } : {}),
   };
 
   // Attach image fields only when present (avoid undefined keys in output)
