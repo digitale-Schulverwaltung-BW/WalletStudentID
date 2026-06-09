@@ -107,13 +107,13 @@ export function renderGooglePreview(config: ThemeConfig): GooglePassPreview {
       : undefined;
 
     (config.positions.secondary ?? []).forEach((f, i) => {
-      textModules.push({ id: resolveFieldKey(f, i), header: resolveFieldLabel(f), body: resolveFieldValue(f, PLACEHOLDER) });
+      textModules.push({ id: resolveFieldKey(f, i, 'secondary'), header: resolveFieldLabel(f), body: resolveFieldValue(f, PLACEHOLDER) });
     });
     (config.positions.auxiliary ?? []).forEach((f, i) => {
-      textModules.push({ id: resolveFieldKey(f, i), header: resolveFieldLabel(f), body: resolveFieldValue(f, PLACEHOLDER) });
+      textModules.push({ id: resolveFieldKey(f, i, 'auxiliary'), header: resolveFieldLabel(f), body: resolveFieldValue(f, PLACEHOLDER) });
     });
     (config.positions.back ?? []).forEach((f, i) => {
-      textModules.push({ id: `back_${resolveFieldKey(f, i)}`, header: resolveFieldLabel(f), body: resolveFieldValue(f, PLACEHOLDER) });
+      textModules.push({ id: `back_${resolveFieldKey(f, i, 'back')}`, header: resolveFieldLabel(f), body: resolveFieldValue(f, PLACEHOLDER) });
     });
   }
 

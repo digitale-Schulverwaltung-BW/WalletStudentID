@@ -526,15 +526,15 @@ function buildTextModulesForPatch(
       modules.push({ id: `gw_d_${i}`, header: resolveFieldLabel(f), body: resolveFieldValue(f, data) });
     });
   } else {
-    for (const f of themeConfig.positions.secondary ?? []) {
-      modules.push({ id: resolveFieldKey(f), header: resolveFieldLabel(f), body: resolveFieldValue(f, data) });
-    }
-    for (const f of themeConfig.positions.auxiliary ?? []) {
-      modules.push({ id: resolveFieldKey(f), header: resolveFieldLabel(f), body: resolveFieldValue(f, data) });
-    }
-    for (const f of themeConfig.positions.back ?? []) {
-      modules.push({ id: `back_${resolveFieldKey(f)}`, header: resolveFieldLabel(f), body: resolveFieldValue(f, data) });
-    }
+    (themeConfig.positions.secondary ?? []).forEach((f, i) => {
+      modules.push({ id: resolveFieldKey(f, i, 'secondary'), header: resolveFieldLabel(f), body: resolveFieldValue(f, data) });
+    });
+    (themeConfig.positions.auxiliary ?? []).forEach((f, i) => {
+      modules.push({ id: resolveFieldKey(f, i, 'auxiliary'), header: resolveFieldLabel(f), body: resolveFieldValue(f, data) });
+    });
+    (themeConfig.positions.back ?? []).forEach((f, i) => {
+      modules.push({ id: `back_${resolveFieldKey(f, i, 'back')}`, header: resolveFieldLabel(f), body: resolveFieldValue(f, data) });
+    });
   }
 
   if (themeConfig.barcode_alt_text) {

@@ -435,7 +435,7 @@
           <div class="card-icon">📬</div>
           <div class="card-title">QR-Code aus dem Schulverwaltungsprogramm</div>
           <div class="card-body">
-            Der QR-Code enthält nur eine <strong>anonyme ID</strong> (UUID) — keinen Namen,
+            Der QR-Code enthält nur eine <strong>pseudonyme ID</strong> (UUID) — keinen Namen,
             kein Geburtsdatum, keine Klasse. Der QR-Code wird per Serienbrief
             oder automatisiertem Export erzeugt.
           </div>
@@ -452,9 +452,11 @@
           <div class="card-icon">🔐</div>
           <div class="card-title">Kryptografisch signiert</div>
           <div class="card-body">
-            Der Ausweis wird mit dem <strong>Zertifikat der Schule</strong> unterschrieben.
-            Apple und Google prüfen diese Unterschrift — gefälschte Ausweise
-            werden abgelehnt.
+            Der Ausweis trägt die digitale Unterschrift der Schule. Nur wer das
+            <strong>offizielle Zertifikat</strong> besitzt, kann einen gültigen Ausweis ausstellen —
+            Apple Wallet prüft diese Unterschrift beim Hinzufügen. Ob jemand noch aktiv
+            eingeschrieben ist, prüft separat die Verifizierungsfunktion des Portals
+            (→ Folie&nbsp;3).
           </div>
         </div>
       </div>

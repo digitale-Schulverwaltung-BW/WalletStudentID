@@ -310,30 +310,31 @@ export async function generateApplePkpass(input: AppleSignerInput): Promise<Buff
     function applyFields(
       fields: CanonicalField[] | undefined,
       target: { push: (field: { key: string; label: string; value: string }) => void },
+      section: string,
     ): void {
       if (!fields || fields.length === 0) return;
       fields.forEach((f, i) => {
         target.push({
-          key:   resolveFieldKey(f, i),
+          key:   resolveFieldKey(f, i, section),
           label: resolveFieldLabel(f),
           value: resolveFieldValue(f, studentData),
         });
       });
     }
 
-    applyFields(positions.header,    pass.headerFields);
+    applyFields(positions.header,    pass.headerFields,    'header');
     // storeCard has no primary section — strip image occupies that area
     if (appleStyle !== 'storeCard') {
-      applyFields(positions.primary,   pass.primaryFields);
+      applyFields(positions.primary,   pass.primaryFields,   'primary');
     }
-    applyFields(positions.secondary, pass.secondaryFields);
-    applyFields(positions.auxiliary, pass.auxiliaryFields);
+    applyFields(positions.secondary, pass.secondaryFields, 'secondary');
+    applyFields(positions.auxiliary, pass.auxiliaryFields, 'auxiliary');
     // Back fields get a "back_" prefix to avoid sharedKeysPool conflicts with front fields
     // (passkit-generator silently drops any field whose key already appears in another array)
     if (positions.back?.length) {
       positions.back.forEach((f, i) => {
         pass.backFields.push({
-          key:   `back_${resolveFieldKey(f, i)}`,
+          key:   `back_${resolveFieldKey(f, i, 'back')}`,
           label: resolveFieldLabel(f),
           value: resolveFieldValue(f, studentData),
         });

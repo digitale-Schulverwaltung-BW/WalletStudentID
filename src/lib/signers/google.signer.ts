@@ -84,13 +84,13 @@ function buildTextModules(
   const modules: Array<{ id: string; header: string; body: string }> = [];
 
   (themeConfig.positions.secondary ?? []).forEach((f, i) => {
-    modules.push({ id: resolveFieldKey(f, i), header: resolveFieldLabel(f), body: resolveFieldValue(f, data) });
+    modules.push({ id: resolveFieldKey(f, i, 'secondary'), header: resolveFieldLabel(f), body: resolveFieldValue(f, data) });
   });
   (themeConfig.positions.auxiliary ?? []).forEach((f, i) => {
-    modules.push({ id: resolveFieldKey(f, i), header: resolveFieldLabel(f), body: resolveFieldValue(f, data) });
+    modules.push({ id: resolveFieldKey(f, i, 'auxiliary'), header: resolveFieldLabel(f), body: resolveFieldValue(f, data) });
   });
   (themeConfig.positions.back ?? []).forEach((f, i) => {
-    modules.push({ id: `back_${resolveFieldKey(f, i)}`, header: resolveFieldLabel(f), body: resolveFieldValue(f, data) });
+    modules.push({ id: `back_${resolveFieldKey(f, i, 'back')}`, header: resolveFieldLabel(f), body: resolveFieldValue(f, data) });
   });
 
   return modules;

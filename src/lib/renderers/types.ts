@@ -55,8 +55,8 @@ function humanizeFieldName(field: StudentFieldName): string {
 }
 
 /** Returns the stable key/id for a pass field slot (used as Apple key and Google id). */
-export function resolveFieldKey(f: CanonicalField, index = 0): string {
-  if ('text' in f && f.text !== undefined) return `static_${index}`;
+export function resolveFieldKey(f: CanonicalField, index = 0, section?: string): string {
+  if ('text' in f && f.text !== undefined) return section ? `${section}_static_${index}` : `static_${index}`;
   if (f.fields) return f.fields.join('_');
   if (typeof f.field !== 'string') {
     throw new TypeError(

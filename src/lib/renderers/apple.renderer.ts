@@ -48,10 +48,10 @@ export function renderApplePreview(config: ThemeConfig): ApplePassPreview {
   const style: ApplePassStyle = config.apple_pass_style ?? 'generic';
 
   /** Map a canonical field list to Apple field objects, omitting undefined arrays */
-  function toFields(fields: CanonicalField[] | undefined): ApplePassField[] | undefined {
+  function toFields(fields: CanonicalField[] | undefined, section: string): ApplePassField[] | undefined {
     if (!fields || fields.length === 0) return undefined;
     return fields.map((f, i) => ({
-      key:   resolveFieldKey(f, i),
+      key:   resolveFieldKey(f, i, section),
       label: resolveFieldLabel(f),
       value: resolveFieldValue(f, PLACEHOLDER),
     }));
@@ -59,11 +59,11 @@ export function renderApplePreview(config: ThemeConfig): ApplePassPreview {
 
   // Build field arrays — only include keys that have values (no undefined keys)
   const fieldArrays: AppleFieldArrays = {};
-  const headerFields    = toFields(config.positions.header);
-  const primaryFields   = toFields(config.positions.primary);
-  const secondaryFields = toFields(config.positions.secondary);
-  const auxiliaryFields = toFields(config.positions.auxiliary);
-  const backFields      = toFields(config.positions.back);
+  const headerFields    = toFields(config.positions.header,    'header');
+  const primaryFields   = toFields(config.positions.primary,   'primary');
+  const secondaryFields = toFields(config.positions.secondary, 'secondary');
+  const auxiliaryFields = toFields(config.positions.auxiliary, 'auxiliary');
+  const backFields      = toFields(config.positions.back,      'back');
 
   if (headerFields)    fieldArrays.headerFields    = headerFields;
   if (primaryFields)   fieldArrays.primaryFields   = primaryFields;
