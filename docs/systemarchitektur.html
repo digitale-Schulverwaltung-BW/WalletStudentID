@@ -1,0 +1,871 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Digitaler Schülerausweis — Systemübersicht</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,600;1,300&family=Mulish:wght@300;400;600;700&display=swap" rel="stylesheet">
+  <style>
+    /* ── LIGHT (default) ── */
+    :root {
+      --bg: #F4F2ED;
+      --surface: rgba(0,0,0,0.034);
+      --surface-strong: rgba(0,0,0,0.055);
+      --border: rgba(0,0,0,0.08);
+      --gold: #8C6610;
+      --gold-light: #A07818;
+      --gold-pill-bg: rgba(140,102,16,0.1);
+      --gold-pill-text: #7A5A0E;
+      --blue: #1A4FBA;
+      --blue-light: #1A4FBA;
+      --blue-pill-bg: rgba(26,79,186,0.1);
+      --blue-pill-text: #1A4FBA;
+      --green: #0A6845;
+      --green-pill-bg: rgba(10,104,69,0.1);
+      --green-pill-text: #0A6845;
+      --green-sec: #0A6845;
+      --red-col: #A31919;
+      --red-pill-bg: rgba(163,25,25,0.08);
+      --red-dot: #B91C1C;
+      --text: #18283A;
+      --muted: #6A7585;
+      --num-color: #8C6610;
+      --label-color: #8C9AAA;
+      --cont-label: rgba(0,0,0,0.28);
+      --zone-tag-bg: #F4F2ED;
+    }
+    /* ── DARK ── */
+    body.dark {
+      --bg: #0D1B2A;
+      --surface: rgba(255,255,255,0.04);
+      --surface-strong: rgba(255,255,255,0.065);
+      --border: rgba(255,255,255,0.08);
+      --gold: #C9993A;
+      --gold-light: #E8BC6A;
+      --gold-pill-bg: rgba(201,153,58,0.15);
+      --gold-pill-text: #E8BC6A;
+      --blue: #4E8FE8;
+      --blue-light: #7AB4F8;
+      --blue-pill-bg: rgba(78,143,232,0.15);
+      --blue-pill-text: #7AB4F8;
+      --green: #34D399;
+      --green-pill-bg: rgba(52,211,153,0.15);
+      --green-pill-text: #34D399;
+      --green-sec: #34D399;
+      --red-col: #FCA5A5;
+      --red-pill-bg: rgba(248,113,113,0.12);
+      --red-dot: #FCA5A5;
+      --text: #EAE6E0;
+      --muted: #6B7F9A;
+      --num-color: #C9993A;
+      --label-color: #4A5A6A;
+      --cont-label: rgba(255,255,255,0.25);
+      --zone-tag-bg: #0D1B2A;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100vw; height: 100vh;
+      background: var(--bg); color: var(--text);
+      font-family: 'Mulish', system-ui, sans-serif;
+      overflow: hidden; user-select: none;
+      transition: background 0.35s, color 0.35s;
+    }
+
+    /* === DECK & SLIDES === */
+    .deck { width: 100%; height: 100%; position: relative; }
+    .slide {
+      position: absolute; inset: 0;
+      padding: 48px 72px 72px;
+      display: flex; flex-direction: column;
+      opacity: 0; pointer-events: none;
+      transition: opacity 0.5s ease;
+    }
+    .slide.active { opacity: 1; pointer-events: all; }
+    .slide::before {
+      content: ''; position: absolute; inset: 0; pointer-events: none;
+      transition: background 0.35s;
+    }
+    .slide-1::before  { background: radial-gradient(ellipse 55% 55% at 78% 22%, rgba(26,79,186,0.06), transparent); }
+    .slide-2::before  { background: radial-gradient(ellipse 50% 50% at 75% 75%, rgba(10,104,69,0.06), transparent); }
+    .slide-3::before  { background: radial-gradient(ellipse 50% 50% at 20% 70%, rgba(10,104,69,0.06), transparent); }
+    .slide-4::before  { background: radial-gradient(ellipse 55% 55% at 80% 20%, rgba(140,102,16,0.07), transparent); }
+    .slide-5::before  { background: radial-gradient(ellipse 55% 55% at 75% 72%, rgba(140,102,16,0.07), transparent); }
+    .slide-6::before  { background: radial-gradient(ellipse 55% 55% at 28% 28%, rgba(163,25,25,0.05), transparent); }
+    body.dark .slide-1::before { background: radial-gradient(ellipse 55% 55% at 78% 22%, rgba(78,143,232,0.08), transparent); }
+    body.dark .slide-2::before { background: radial-gradient(ellipse 50% 50% at 75% 75%, rgba(52,211,153,0.07), transparent); }
+    body.dark .slide-3::before { background: radial-gradient(ellipse 50% 50% at 20% 70%, rgba(52,211,153,0.07), transparent); }
+    body.dark .slide-4::before { background: radial-gradient(ellipse 55% 55% at 80% 20%, rgba(201,153,58,0.08), transparent); }
+    body.dark .slide-5::before { background: radial-gradient(ellipse 55% 55% at 75% 72%, rgba(201,153,58,0.08), transparent); }
+    body.dark .slide-6::before { background: radial-gradient(ellipse 55% 55% at 28% 28%, rgba(248,113,113,0.07), transparent); }
+
+    /* === HEADER === */
+    .slide-header {
+      display: flex; justify-content: space-between; align-items: baseline;
+      margin-bottom: 30px; position: relative; z-index: 1;
+    }
+    .slide-num {
+      font-family: 'Cormorant Garamond', Georgia, serif;
+      font-size: 13px; font-weight: 300; letter-spacing: 0.22em;
+      text-transform: uppercase; color: var(--num-color); opacity: 0.9;
+    }
+    .project-label {
+      font-size: 11px; font-weight: 600; letter-spacing: 0.22em;
+      text-transform: uppercase; color: var(--label-color);
+    }
+
+    /* === HEADINGS === */
+    .slide-title {
+      font-family: 'Cormorant Garamond', Georgia, serif;
+      font-size: clamp(34px, 4.4vw, 54px);
+      font-weight: 600; line-height: 1.08; margin-bottom: 4px;
+      position: relative; z-index: 1;
+    }
+    .slide-subtitle {
+      font-size: 13.5px; font-weight: 300; color: var(--muted);
+      margin-bottom: 26px; letter-spacing: 0.015em;
+      position: relative; z-index: 1;
+    }
+
+    /* === CONTENT === */
+    .content {
+      flex: 1; position: relative; z-index: 1;
+      display: flex; gap: 18px; align-items: stretch; min-height: 0;
+    }
+
+    /* === CARDS === */
+    .card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 12px; padding: 18px 22px;
+      display: flex; flex-direction: column; gap: 9px;
+      transition: background 0.35s, border-color 0.35s;
+    }
+    .card-icon { font-size: 24px; line-height: 1; }
+    .card-title { font-family: 'Cormorant Garamond', serif; font-size: 18px; font-weight: 600; }
+    .card-body { font-size: 13px; font-weight: 300; color: var(--muted); line-height: 1.7; }
+    .card-body strong { color: var(--text); font-weight: 600; }
+
+    /* === PILLS === */
+    .pill {
+      display: inline-block; padding: 3px 11px; border-radius: 20px;
+      font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase;
+    }
+    .pill-blue  { background: var(--blue-pill-bg);  color: var(--blue-pill-text); }
+    .pill-green { background: var(--green-pill-bg); color: var(--green-pill-text); }
+    .pill-gold  { background: var(--gold-pill-bg);  color: var(--gold-pill-text); }
+    .pill-red   { background: var(--red-pill-bg);   color: var(--red-col); }
+
+    /* === SHARED HELPERS === */
+    .feature-list { display: flex; flex-direction: column; gap: 9px; }
+    .feature-line { display: flex; align-items: center; gap: 10px; font-size: 13px; font-weight: 300; color: var(--text); }
+    .feat-dot { width: 5px; height: 5px; border-radius: 50%; background: var(--gold); flex-shrink: 0; }
+    .hero-lead { font-size: 15px; font-weight: 300; color: var(--text); line-height: 1.8; }
+    .hero-lead strong { color: var(--gold); font-weight: 600; }
+    .hero-lead + .hero-lead { margin-top: 12px; }
+
+    /* === FLOW (slides 2 & 3) === */
+    .flow-col { display: flex; flex-direction: column; gap: 0; justify-content: center; }
+    .flow-box {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 10px;
+      padding: 12px 16px; text-align: center;
+      transition: background 0.35s, border-color 0.35s;
+    }
+    .flow-box-label { font-family: 'Cormorant Garamond', serif; font-size: 15px; font-weight: 600; margin-bottom: 2px; }
+    .flow-box-sub { font-size: 11.5px; color: var(--muted); font-weight: 300; }
+    .flow-arrow { text-align: center; font-size: 16px; color: var(--gold); opacity: 0.55; padding: 4px 0; }
+    .flow-split { display: flex; gap: 8px; }
+    .flow-split .flow-box { flex: 1; }
+
+    /* === ARCHITECTURE DIAGRAM (slide 4) === */
+    .arch { display: flex; flex-direction: column; gap: 0; width: 100%; }
+    .arch-zone {
+      border: 1px solid var(--border); border-radius: 10px;
+      padding: 20px 16px 16px; position: relative;
+      transition: border-color 0.35s, background 0.35s;
+    }
+    .arch-zone + .arch-zone { margin-top: 10px; }
+    .zone-tag {
+      position: absolute; top: -9px; left: 12px;
+      font-size: 10px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase;
+      background: var(--bg); padding: 0 6px; color: var(--muted);
+      transition: background 0.35s, color 0.35s;
+    }
+    .zone-internet { border-color: rgba(26,79,186,0.18); }
+    .zone-dmz      { border-color: rgba(140,102,16,0.2); }
+    .zone-internal { border-color: rgba(163,25,25,0.18); }
+    body.dark .zone-internet { border-color: rgba(78,143,232,0.22); }
+    body.dark .zone-dmz      { border-color: rgba(201,153,58,0.22); }
+    body.dark .zone-internal { border-color: rgba(248,113,113,0.18); }
+
+    .arch-actor { font-size: 13px; font-weight: 300; color: var(--muted); padding: 4px 2px; }
+    .arch-conn {
+      font-size: 12px; font-weight: 300; color: var(--muted);
+      padding: 8px 0; text-align: center; letter-spacing: 0.03em;
+    }
+    .arch-row { display: flex; align-items: center; gap: 8px; }
+    .arch-box {
+      border: 1px solid var(--border); border-radius: 8px;
+      padding: 9px 13px; background: var(--surface);
+      transition: background 0.35s, border-color 0.35s;
+    }
+    .arch-box-name { font-family: 'Cormorant Garamond', serif; font-size: 14px; font-weight: 600; }
+    .arch-box-sub  { font-size: 11px; color: var(--muted); margin-top: 2px; }
+    .arch-badge {
+      font-size: 9px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase;
+      padding: 1px 5px; border-radius: 3px; background: var(--surface-strong);
+      color: var(--muted); margin-left: 4px; vertical-align: middle;
+    }
+    .arch-conn-h { color: var(--muted); font-size: 14px; flex-shrink: 0; opacity: 0.7; }
+    .arch-stack  { display: flex; flex-direction: column; gap: 5px; }
+    .arch-box-sm { font-size: 11.5px; font-weight: 300; padding: 7px 10px; }
+
+    /* === DEPLOY === */
+    .deploy-left  { flex: 1.4; display: flex; flex-direction: column; gap: 12px; }
+    .deploy-right { flex: 1;   display: flex; flex-direction: column; gap: 12px; }
+    .container-viz {
+      margin-top: 12px; background: var(--surface-strong);
+      border: 1px solid var(--border); border-radius: 8px; padding: 12px;
+      transition: background 0.35s, border-color 0.35s;
+    }
+    .container-label {
+      font-size: 10px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase;
+      color: var(--cont-label); margin-bottom: 9px;
+    }
+    .container-inner { display: flex; gap: 9px; }
+    .container-box {
+      flex: 1; border-radius: 6px; padding: 9px; text-align: center;
+      font-size: 10px; color: var(--muted); font-weight: 300;
+      transition: background 0.35s, border-color 0.35s;
+    }
+    .container-box .box-icon { font-size: 18px; margin-bottom: 4px; }
+    .container-box .box-name { font-size: 11px; font-weight: 600; margin-bottom: 2px; }
+
+    /* === SECURITY === */
+    .security-split { display: flex; gap: 14px; flex: 1; min-height: 0; }
+    .security-col {
+      flex: 1; background: var(--surface); border: 1px solid var(--border);
+      border-radius: 12px; padding: 18px 20px; display: flex; flex-direction: column;
+      overflow-y: auto; transition: background 0.35s, border-color 0.35s;
+    }
+    .security-col-header { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+    .security-col-title  { font-family: 'Cormorant Garamond', serif; font-size: 17px; font-weight: 600; }
+    .security-col-note   { font-size: 11px; color: var(--muted); margin-top: 1px; }
+    .sec-item {
+      display: flex; align-items: flex-start; gap: 9px;
+      font-size: 12.5px; font-weight: 300; color: var(--muted); line-height: 1.55;
+      padding: 8px 0; border-bottom: 1px solid var(--border);
+    }
+    .sec-item:last-child { border-bottom: none; }
+    .sec-dot { width: 5px; height: 5px; border-radius: 50%; flex-shrink: 0; margin-top: 5px; }
+    .sec-item strong { color: var(--text); font-weight: 600; display: block; margin-bottom: 1px; }
+    .bottom-cards { display: flex; gap: 12px; margin-top: 12px; }
+    .bottom-card {
+      flex: 1; background: var(--surface); border: 1px solid var(--border);
+      border-radius: 10px; padding: 12px 16px; display: flex; align-items: center; gap: 12px;
+      transition: background 0.35s, border-color 0.35s;
+    }
+    .bottom-card-icon  { font-size: 22px; flex-shrink: 0; }
+    .bottom-card-title { font-family: 'Cormorant Garamond', serif; font-size: 15px; font-weight: 600; margin-bottom: 2px; }
+    .bottom-card-body  { font-size: 12px; color: var(--muted); font-weight: 300; line-height: 1.5; }
+
+    /* === RULE === */
+    .slide-rule {
+      position: absolute; bottom: 56px; left: 72px; right: 72px;
+      height: 1px; background: var(--border);
+    }
+
+    /* === NAV DOTS === */
+    .nav-dots {
+      position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
+      display: flex; gap: 9px; z-index: 100;
+    }
+    .nav-dot {
+      width: 6px; height: 6px; border-radius: 50%; background: var(--muted);
+      opacity: 0.35; cursor: pointer; transition: all 0.3s ease; border: none; padding: 0;
+    }
+    .nav-dot.active { opacity: 1; background: var(--gold); transform: scale(1.45); }
+
+    /* === THEME TOGGLE === */
+    .theme-toggle {
+      position: fixed; top: 20px; right: 24px; z-index: 200;
+      width: 34px; height: 34px; border-radius: 50%;
+      background: var(--surface); border: 1px solid var(--border);
+      cursor: pointer; font-size: 16px;
+      display: flex; align-items: center; justify-content: center;
+      transition: background 0.35s, border-color 0.35s, transform 0.2s;
+    }
+    .theme-toggle:hover { transform: scale(1.12); }
+
+    /* === CLICK ZONES === */
+    .click-prev, .click-next {
+      position: fixed; top: 0; bottom: 0; width: 38%; z-index: 50; cursor: pointer;
+    }
+    .click-prev { left: 0; } .click-next { right: 0; }
+
+    /* === ENTRANCE ANIMATION === */
+    .slide.active .slide-header  { animation: fadeUp 0.4s 0.05s both ease; }
+    .slide.active .slide-title   { animation: fadeUp 0.4s 0.10s both ease; }
+    .slide.active .slide-subtitle{ animation: fadeUp 0.4s 0.14s both ease; }
+    .slide.active .content       { animation: fadeUp 0.4s 0.18s both ease; }
+
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(12px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+  </style>
+</head>
+<body>
+
+<button class="theme-toggle" id="themeBtn" onclick="toggleTheme()" title="Hell/Dunkel">☀️</button>
+
+<div class="deck">
+
+  <!-- ══════════════════════════════════════════
+       SLIDE 1 — Überblick
+  ══════════════════════════════════════════ -->
+  <div class="slide slide-1 active">
+    <div class="slide-header">
+      <span class="slide-num">01 / 06</span>
+      <span class="project-label">Digitaler Schülerausweis · Systemübersicht</span>
+    </div>
+    <div class="slide-title">Was ist das System?</div>
+    <div class="slide-subtitle">Zwei Komponenten — ein digitaler Ausweis ohne eigene App</div>
+    <div class="content">
+
+      <!-- Left: text -->
+      <div style="flex: 1.2; display: flex; flex-direction: column; justify-content: center;">
+        <div style="display: flex; gap: 9px; margin-bottom: 24px; flex-wrap: wrap;">
+          <span class="pill pill-blue">Apple Wallet</span>
+          <span class="pill pill-green">Google Wallet</span>
+          <span class="pill pill-gold">Berufliche Schulen BW</span>
+        </div>
+        <p class="hero-lead">
+          Schülerinnen und Schüler erhalten ihren Ausweis direkt aufs Smartphone —
+          <strong>ohne eigene App</strong>, direkt in Apple Wallet oder Google Wallet,
+          so wie eine Bordkarte automatisch nach dem Buchen erscheint.
+        </p>
+        <p class="hero-lead" style="margin-top: 12px;">
+          Das System besteht aus <strong>zwei Komponenten</strong>, die zusammenarbeiten:
+        </p>
+        <div style="margin-top: 20px; display: flex; flex-direction: column; gap: 10px;">
+          <div class="card" style="flex-direction: row; align-items: center; gap: 14px; padding: 14px 18px;">
+            <span style="font-size: 22px; flex-shrink: 0;">🏫</span>
+            <div>
+              <div style="font-family: 'Cormorant Garamond', serif; font-size: 16px; font-weight: 600;">Student-ID-portal</div>
+              <div style="font-size: 12px; color: var(--muted); font-weight: 300; margin-top: 1px;">Schul-seitiges Webportal für Registrierung und Ausweisprüfung</div>
+            </div>
+          </div>
+          <div class="card" style="flex-direction: row; align-items: center; gap: 14px; padding: 14px 18px;">
+            <span style="font-size: 22px; flex-shrink: 0;">⚙️</span>
+            <div>
+              <div style="font-family: 'Cormorant Garamond', serif; font-size: 16px; font-weight: 600;">WalletStudentID</div>
+              <div style="font-size: 12px; color: var(--muted); font-weight: 300; margin-top: 1px;">Zentraler Pass-Server — erzeugt und verwaltet die signierten Ausweise</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right: key benefits -->
+      <div style="flex: 1; display: flex; flex-direction: column; gap: 11px; justify-content: center;">
+        <div class="card">
+          <div class="card-icon">✋</div>
+          <div class="card-title">Nur wer will, bekommt einen Ausweis</div>
+          <div class="card-body">Kein Massenimport aller Schülerdaten. Nur Schüler/-innen, die den digitalen Ausweis aktiv beantragen, werden erfasst.</div>
+        </div>
+        <div class="card">
+          <div class="card-icon">🔄</div>
+          <div class="card-title">Immer aktuell — automatisch</div>
+          <div class="card-body">Ändert sich ein Datensatz, wird der Ausweis auf dem Smartphone <strong>still aktualisiert</strong> — ohne Zutun der Schüler/-innen.</div>
+        </div>
+        <div class="card">
+          <div class="card-icon">🏫</div>
+          <div class="card-title">Mehrere Schulen, ein Dienst</div>
+          <div class="card-body">Beliebig viele berufliche Schulen können denselben Dienst nutzen — vollständig voneinander getrennt.</div>
+        </div>
+      </div>
+    </div>
+    <div class="slide-rule"></div>
+  </div>
+
+
+  <!-- ══════════════════════════════════════════
+       SLIDE 2 — Registrierung
+  ══════════════════════════════════════════ -->
+  <div class="slide slide-2">
+    <div class="slide-header">
+      <span class="slide-num">02 / 06</span>
+      <span class="project-label">Digitaler Schülerausweis · Systemübersicht</span>
+    </div>
+    <div class="slide-title">Registrierung</div>
+    <div class="slide-subtitle">Wie kommt der Ausweis aufs Smartphone?</div>
+    <div class="content">
+
+      <!-- Left: flow -->
+      <div class="flow-col" style="flex: 1.3;">
+        <div class="flow-box" style="border-color: var(--blue-pill-bg);">
+          <div class="flow-box-label" style="color: var(--blue-light);">① Schule druckt personalisierten QR-Code</div>
+          <div class="flow-box-sub">z.B. auf Brief, Schülerausweis-Antrag oder per E-Mail — enthält die Schüler-ID aus dem Schulverwaltungsprogramm</div>
+        </div>
+        <div class="flow-arrow">↓</div>
+        <div class="flow-box">
+          <div class="flow-box-label">② Schüler/-in scannt QR-Code</div>
+          <div class="flow-box-sub">landet auf der Schulhomepage (Student-ID-portal, öffentlicher Teil)</div>
+        </div>
+        <div class="flow-arrow">↓</div>
+        <div class="flow-box">
+          <div class="flow-box-label">③ Auswahl: Apple oder Google Wallet</div>
+          <div class="flow-box-sub">einmalige Entscheidung — jederzeit wechselbar</div>
+        </div>
+        <div class="flow-arrow">↓</div>
+        <div class="flow-box" style="border-color: var(--gold-pill-bg); background: var(--gold-pill-bg);">
+          <div class="flow-box-label" style="color: var(--gold);">④ Student-ID-portal (intern) → WalletStudentID</div>
+          <div class="flow-box-sub">interner Server ruft Pass-Server auf — Schülerdaten verlassen nie das Schulnetz</div>
+        </div>
+        <div class="flow-arrow">↓</div>
+        <div class="flow-box" style="border-color: var(--green-pill-bg);">
+          <div class="flow-box-label" style="color: var(--green);">⑤ Ausweis erscheint in der Wallet-App</div>
+          <div class="flow-box-sub">direkt auf dem Smartphone — auch offline verfügbar</div>
+        </div>
+      </div>
+
+      <!-- Right: key facts -->
+      <div style="flex: 1; display: flex; flex-direction: column; gap: 11px; justify-content: center;">
+        <div class="card">
+          <div class="card-icon">📬</div>
+          <div class="card-title">QR-Code aus dem Schulverwaltungsprogramm</div>
+          <div class="card-body">
+            Der QR-Code enthält nur eine <strong>anonyme ID</strong> (UUID) — keinen Namen,
+            kein Geburtsdatum, keine Klasse. Der QR-Code wird per Serienbrief
+            oder automatisiertem Export erzeugt.
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-icon">✋</div>
+          <div class="card-title">Opt-in statt Massenimport</div>
+          <div class="card-body">
+            Nur Schüler/-innen, die den QR-Code tatsächlich scannen, bekommen einen
+            digitalen Ausweis. Es müssen <strong>keine Daten vorab importiert</strong> werden.
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-icon">🔐</div>
+          <div class="card-title">Kryptografisch signiert</div>
+          <div class="card-body">
+            Der Ausweis wird mit dem <strong>Zertifikat der Schule</strong> unterschrieben.
+            Apple und Google prüfen diese Unterschrift — gefälschte Ausweise
+            werden abgelehnt.
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="slide-rule"></div>
+  </div>
+
+
+  <!-- ══════════════════════════════════════════
+       SLIDE 3 — Verifizierung
+  ══════════════════════════════════════════ -->
+  <div class="slide slide-3">
+    <div class="slide-header">
+      <span class="slide-num">03 / 06</span>
+      <span class="project-label">Digitaler Schülerausweis · Systemübersicht</span>
+    </div>
+    <div class="slide-title">Verifizierung</div>
+    <div class="slide-subtitle">Wie wird ein Ausweis geprüft — und warum ist das datenschutzfreundlich?</div>
+    <div class="content">
+
+      <!-- Left: flow -->
+      <div class="flow-col" style="flex: 1.3;">
+        <div class="flow-box" style="border-color: var(--blue-pill-bg);">
+          <div class="flow-box-label" style="color: var(--blue-light);">① Prüfperson scannt QR-Code auf dem Ausweis</div>
+          <div class="flow-box-sub">z.B. Lehrperson oder Schulpersonal mit beliebigem QR-Scanner</div>
+        </div>
+        <div class="flow-arrow">↓</div>
+        <div class="flow-box">
+          <div class="flow-box-label">② Browser öffnet Schulhomepage</div>
+          <div class="flow-box-sub">Student-ID-portal (öffentlicher Teil) empfängt die Anfrage</div>
+        </div>
+        <div class="flow-arrow">↓</div>
+        <div class="flow-box" style="border-color: var(--gold-pill-bg); background: var(--gold-pill-bg);">
+          <div class="flow-box-label" style="color: var(--gold);">③ Anfrage an internen Backend-Server</div>
+          <div class="flow-box-sub">„Ist diese ID noch in der aktuellen Schülerliste?"</div>
+        </div>
+        <div class="flow-arrow">↓</div>
+        <div class="flow-split">
+          <div class="flow-box" style="border-color: var(--green-pill-bg);">
+            <div class="flow-box-label" style="font-size: 14px; color: var(--green);">✓ Gültig</div>
+            <div class="flow-box-sub">Schüler/-in ist aktuell eingeschrieben</div>
+          </div>
+          <div class="flow-box" style="border-color: var(--red-pill-bg);">
+            <div class="flow-box-label" style="font-size: 14px; color: var(--red-col);">✗ Ungültig</div>
+            <div class="flow-box-sub">abgemeldet, abgelaufen oder gesperrt</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right: key facts -->
+      <div style="flex: 1; display: flex; flex-direction: column; gap: 11px; justify-content: center;">
+        <div class="card">
+          <div class="card-icon">🛡️</div>
+          <div class="card-title">Keine Schülerdaten über das Internet</div>
+          <div class="card-body">
+            Der interne Server antwortet nur mit <strong>Ja oder Nein</strong> —
+            kein Name, keine Klasse, kein Foto wird übertragen.
+            Die Schülerliste verlässt niemals die interne Zone.
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-icon">📅</div>
+          <div class="card-title">Tagesaktuell</div>
+          <div class="card-body">
+            Die Gültigkeit basiert auf dem letzten <strong>CSV-Export aus dem
+            Schulverwaltungsprogramm</strong>. Schüler/-innen, die sich abmelden,
+            können damit zeitnah gesperrt werden.
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-icon">⚡</div>
+          <div class="card-title">Schnell &amp; robust</div>
+          <div class="card-body">
+            Eine Prüfung dauert <strong>22 Millisekunden</strong>.
+            Massenabfragen auf ungültige IDs werden automatisch gedrosselt
+            (Rate-Limiting).
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="slide-rule"></div>
+  </div>
+
+
+  <!-- ══════════════════════════════════════════
+       SLIDE 4 — Systemarchitektur
+  ══════════════════════════════════════════ -->
+  <div class="slide slide-4">
+    <div class="slide-header">
+      <span class="slide-num">04 / 06</span>
+      <span class="project-label">Digitaler Schülerausweis · Systemübersicht</span>
+    </div>
+    <div class="slide-title">Systemarchitektur</div>
+    <div class="slide-subtitle">Zwei Zonen — klare Trennung zwischen öffentlich und intern</div>
+    <div class="content">
+
+      <!-- Left: architecture diagram -->
+      <div style="flex: 1.5; display: flex; flex-direction: column; justify-content: center;">
+        <div class="arch">
+
+          <!-- Zone: Internet -->
+          <div class="arch-zone zone-internet">
+            <span class="zone-tag">Internet</span>
+            <div class="arch-actor">👩‍🎓 Schüler/-in scannt QR-Code &nbsp;·&nbsp; 👩‍🏫 Lehrperson prüft Ausweis</div>
+          </div>
+
+          <div class="arch-conn">↓ &nbsp; HTTPS</div>
+
+          <!-- Zone: DMZ -->
+          <div class="arch-zone zone-dmz">
+            <span class="zone-tag">DMZ / Schul-Webserver &nbsp;(öffentlich erreichbar)</span>
+            <div class="arch-row" style="margin-top: 8px;">
+              <div class="arch-box" style="flex: 1; border-color: var(--gold-pill-bg);">
+                <div class="arch-box-name">Student-ID-portal <span class="arch-badge">extern</span></div>
+                <div class="arch-box-sub">Registrierung &nbsp;·&nbsp; Verifizierung &nbsp;·&nbsp; QR-Code-Empfang</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="arch-conn">↓ &nbsp; interne Verbindung (nicht öffentlich)</div>
+
+          <!-- Zone: Internal -->
+          <div class="arch-zone zone-internal">
+            <span class="zone-tag">Interne Zone &nbsp;—&nbsp; kein direkter Internet-Zugriff</span>
+            <div class="arch-row" style="margin-top: 4px; align-items: stretch;">
+              <div class="arch-box" style="flex: 1.2; border-color: var(--red-pill-bg);">
+                <div class="arch-box-name">Student-ID-portal <span class="arch-badge">intern</span></div>
+                <div class="arch-box-sub">Schülerlisten (CSV/SQLite) · Pass-Anfragen verarbeiten</div>
+              </div>
+              <div class="arch-conn-h" style="padding: 0 4px; align-self: center;">→</div>
+              <div class="arch-box" style="flex: 1; border-color: var(--gold-pill-bg);">
+                <div class="arch-box-name">WalletStudentID</div>
+                <div class="arch-box-sub">Pass-Server · Datenbank · Admin-UI</div>
+              </div>
+              <div class="arch-conn-h" style="padding: 0 4px; align-self: center;">→</div>
+              <div class="arch-stack">
+                <div class="arch-box arch-box-sm" style="border-color: var(--blue-pill-bg);">
+                  <span style="color: var(--blue-light);">🍎 Apple Wallet</span>
+                </div>
+                <div class="arch-box arch-box-sm" style="border-color: var(--green-pill-bg);">
+                  <span style="color: var(--green-sec);">🤖 Google Wallet</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right: key architectural decisions -->
+      <div style="flex: 1; display: flex; flex-direction: column; gap: 11px; justify-content: center;">
+        <div class="card">
+          <div class="card-icon">🏗️</div>
+          <div class="card-title">Zwei-Zonen-Prinzip</div>
+          <div class="card-body">
+            Der öffentliche Webserver steht in der DMZ.
+            Schülerdaten und Zugang zu WalletStudentID bleiben
+            <strong>ausschließlich in der internen Zone</strong> — physisch oder per Firewall getrennt.
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-icon">📦</div>
+          <div class="card-title">Zwei Software-Pakete</div>
+          <div class="card-body">
+            <strong>Student-ID-portal</strong>: PHP-Webanwendung (Fat-Free Framework oder WordPress-Plugin), je eine Instanz extern und intern.<br>
+            <strong>WalletStudentID</strong>: Node.js-Server mit Datenbank, Docker-Container, läuft intern.
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-icon">🔌</div>
+          <div class="card-title">Schnittstelle zum Schulverwaltungsprogramm</div>
+          <div class="card-body">
+            Der interne Server liest eine <strong>CSV-Exportdatei</strong> aus dem Schulverwaltungsprogramm (z.B. Untis, ASV). Kein Live-Zugriff — Export reicht aus.
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="slide-rule"></div>
+  </div>
+
+
+  <!-- ══════════════════════════════════════════
+       SLIDE 5 — Betrieb & Deployment
+  ══════════════════════════════════════════ -->
+  <div class="slide slide-5">
+    <div class="slide-header">
+      <span class="slide-num">05 / 06</span>
+      <span class="project-label">Digitaler Schülerausweis · Systemübersicht</span>
+    </div>
+    <div class="slide-title">Wie wird es betrieben?</div>
+    <div class="slide-subtitle">Infrastruktur, Deployment und tägliche Automatisierung</div>
+    <div class="content">
+
+      <div class="deploy-left">
+        <!-- WalletStudentID -->
+        <div class="card" style="flex: 1.2; border-color: var(--gold-pill-bg);">
+          <div style="display: flex; align-items: center; gap: 12px;">
+            <span style="font-size: 24px;">📦</span>
+            <div>
+              <div class="card-title">WalletStudentID — alles in einem Paket</div>
+              <div style="font-size: 11px; color: var(--muted); margin-top: 1px;">Docker Compose · läuft im internen Netz</div>
+            </div>
+          </div>
+          <div class="card-body">
+            Ein einziger Befehl startet Server und Datenbank. Updates werden ohne Datenverlust eingespielt. Die Admin-Oberfläche läuft im selben Container.
+          </div>
+          <div class="container-viz">
+            <div class="container-label">Inhalt des Pakets</div>
+            <div class="container-inner">
+              <div class="container-box" style="background: var(--blue-pill-bg); border: 1px solid var(--blue-pill-bg);">
+                <div class="box-icon">🖥️</div>
+                <div class="box-name" style="color: var(--blue-light);">App + Admin</div>
+                <div>API, Pass-Erzeugung</div>
+              </div>
+              <div class="container-box" style="background: var(--gold-pill-bg); border: 1px solid var(--gold-pill-bg);">
+                <div class="box-icon">🗄️</div>
+                <div class="box-name" style="color: var(--gold);">Datenbank</div>
+                <div>Ausweise &amp; Einstellungen</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Student-ID-portal -->
+        <div class="card">
+          <div style="display: flex; align-items: center; gap: 12px;">
+            <span style="font-size: 24px;">🌐</span>
+            <div>
+              <div class="card-title">Student-ID-portal — zwei PHP-Instanzen</div>
+              <div style="font-size: 11px; color: var(--muted); margin-top: 1px;">Fat-Free Framework oder WordPress-Plugin</div>
+            </div>
+          </div>
+          <div class="card-body">
+            <strong>Extern</strong> auf dem Schulwebserver (Apache, PHP 8.1+) · <strong>Intern</strong> auf einem eigenen Server im Schulnetz. Die CSV-Schülerliste wird in der internen Instanz hinterlegt.
+          </div>
+        </div>
+      </div>
+
+      <div class="deploy-right">
+        <div class="card" style="flex: 1.1;">
+          <div class="card-icon">🎨</div>
+          <div class="card-title">Admin-Oberfläche</div>
+          <div class="card-body" style="margin-bottom: 9px;">Kein Programmieren nötig.</div>
+          <div class="feature-list">
+            <div class="feature-line" style="font-size: 12.5px;"><div class="feat-dot"></div>Ausweis-Vorlagen gestalten (Farben, Logo, Felder)</div>
+            <div class="feature-line" style="font-size: 12.5px;"><div class="feat-dot"></div>Ausweise suchen, sperren oder widerrufen</div>
+            <div class="feature-line" style="font-size: 12.5px;"><div class="feat-dot"></div>Jahreswechsel: neue Gültigkeitsdauer für alle</div>
+            <div class="feature-line" style="font-size: 12.5px;"><div class="feat-dot"></div>Massenimporte starten und überwachen</div>
+            <div class="feature-line" style="font-size: 12.5px;"><div class="feat-dot"></div>Schulen und API-Schlüssel verwalten</div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-icon">⏰</div>
+          <div class="card-title">Automatische Hintergrundaufgaben</div>
+          <div class="card-body">
+            Täglich <strong>selbstständig</strong>: Ausweise bei Ablauf sperren ·
+            alte Daten nach 90 Tagen löschen · Zertifikate überwachen und
+            per E-Mail warnen.
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="slide-rule"></div>
+  </div>
+
+
+  <!-- ══════════════════════════════════════════
+       SLIDE 6 — Sicherheit & Datenschutz
+  ══════════════════════════════════════════ -->
+  <div class="slide slide-6">
+    <div class="slide-header">
+      <span class="slide-num">06 / 06</span>
+      <span class="project-label">Digitaler Schülerausweis · Systemübersicht</span>
+    </div>
+    <div class="slide-title">Sicherheit &amp; Datenschutz</div>
+    <div class="slide-subtitle">Was ist öffentlich erreichbar — und welche Daten werden wo gespeichert</div>
+    <div class="content" style="flex-direction: column; gap: 12px;">
+
+      <div class="security-split">
+        <div class="security-col" style="border-color: var(--green-pill-bg);">
+          <div class="security-col-header">
+            <span style="font-size: 22px;">🌍</span>
+            <div>
+              <div class="security-col-title" style="color: var(--green-sec);">Öffentlich erreichbar</div>
+              <div class="security-col-note">Muss aus dem Internet zugänglich sein</div>
+            </div>
+          </div>
+          <div class="sec-item">
+            <div class="sec-dot" style="background: var(--green-sec);"></div>
+            <div><strong>Registrierungsseite</strong>Schüler/-innen scannen QR-Code und wählen Wallet-Typ</div>
+          </div>
+          <div class="sec-item">
+            <div class="sec-dot" style="background: var(--green-sec);"></div>
+            <div><strong>Verifizierungsseite</strong>Nur Ja/Nein — keine Schülerdaten übertragen</div>
+          </div>
+          <div class="sec-item">
+            <div class="sec-dot" style="background: var(--green-sec);"></div>
+            <div><strong>Apple &amp; Google Wallet Callbacks</strong>Apple/Google melden Geräte an und fragen nach Ausweis-Updates</div>
+          </div>
+          <div class="sec-item">
+            <div class="sec-dot" style="background: var(--green-sec);"></div>
+            <div><strong>Pass-Download-Link</strong>Direkter Download der .pkpass-Datei per Link</div>
+          </div>
+        </div>
+
+        <div class="security-col" style="border-color: var(--red-pill-bg);">
+          <div class="security-col-header">
+            <span style="font-size: 22px;">🔒</span>
+            <div>
+              <div class="security-col-title" style="color: var(--red-col);">Nur intern / nicht öffentlich</div>
+              <div class="security-col-note">Nur im Schulnetz / VPN erreichbar</div>
+            </div>
+          </div>
+          <div class="sec-item">
+            <div class="sec-dot" style="background: var(--red-dot);"></div>
+            <div><strong>Schülerlisten (CSV/SQLite)</strong>Verbleiben ausschließlich auf dem internen Server</div>
+          </div>
+          <div class="sec-item">
+            <div class="sec-dot" style="background: var(--red-dot);"></div>
+            <div><strong>WalletStudentID — Admin &amp; API</strong>Verwaltung von Ausweisen, Vorlagen, Schlüsseln</div>
+          </div>
+          <div class="sec-item">
+            <div class="sec-dot" style="background: var(--red-dot);"></div>
+            <div><strong>Student-ID-portal — interner Teil</strong>Pass-Anfragen, Schülerlistenabgleich, QR-Verwaltung</div>
+          </div>
+          <div class="sec-item">
+            <div class="sec-dot" style="background: var(--red-dot);"></div>
+            <div><strong>Admin-Panel (Jahreswechsel)</strong>Neue Gültigkeit für alle Ausweise setzen</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="bottom-cards">
+        <div class="bottom-card">
+          <div class="bottom-card-icon">✋</div>
+          <div>
+            <div class="bottom-card-title">Datensparsamkeit</div>
+            <div class="bottom-card-body">Nur Schüler/-innen, die aktiv zustimmen, werden erfasst. Kein Massenimport in Cloud-Dienste.</div>
+          </div>
+        </div>
+        <div class="bottom-card">
+          <div class="bottom-card-icon">🔑</div>
+          <div>
+            <div class="bottom-card-title">API-Schlüssel</div>
+            <div class="bottom-card-body">Alle Schnittstellen sind durch API-Schlüssel geschützt. Zertifikate werden automatisch überwacht.</div>
+          </div>
+        </div>
+        <div class="bottom-card">
+          <div class="bottom-card-icon">🗑️</div>
+          <div>
+            <div class="bottom-card-title">Automatische Löschung</div>
+            <div class="bottom-card-body">Abgelaufene und widerrufene Ausweise werden nach 90 Tagen automatisch gelöscht.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="slide-rule"></div>
+  </div>
+
+</div>
+
+<!-- Nav dots (6) -->
+<div class="nav-dots">
+  <button class="nav-dot active" data-index="0" title="Überblick"></button>
+  <button class="nav-dot" data-index="1" title="Registrierung"></button>
+  <button class="nav-dot" data-index="2" title="Verifizierung"></button>
+  <button class="nav-dot" data-index="3" title="Architektur"></button>
+  <button class="nav-dot" data-index="4" title="Betrieb"></button>
+  <button class="nav-dot" data-index="5" title="Sicherheit"></button>
+</div>
+
+<div class="click-prev" onclick="navigate(-1)"></div>
+<div class="click-next" onclick="navigate(1)"></div>
+
+<script>
+  let current = 0;
+  const slides = document.querySelectorAll('.slide');
+  const dots   = document.querySelectorAll('.nav-dot');
+  const btn    = document.getElementById('themeBtn');
+
+  function goTo(n) {
+    slides[current].classList.remove('active');
+    dots[current].classList.remove('active');
+    current = ((n % slides.length) + slides.length) % slides.length;
+    slides[current].classList.add('active');
+    dots[current].classList.add('active');
+  }
+  function navigate(dir) { goTo(current + dir); }
+
+  dots.forEach(dot =>
+    dot.addEventListener('click', e => { e.stopPropagation(); goTo(+dot.dataset.index); })
+  );
+  document.addEventListener('keydown', e => {
+    if (e.key === 'ArrowRight' || e.key === 'ArrowDown' || e.key === ' ') navigate(1);
+    if (e.key === 'ArrowLeft'  || e.key === 'ArrowUp')                     navigate(-1);
+  });
+  let touchX = 0;
+  document.addEventListener('touchstart', e => { touchX = e.touches[0].clientX; });
+  document.addEventListener('touchend',   e => {
+    const dx = e.changedTouches[0].clientX - touchX;
+    if (Math.abs(dx) > 40) navigate(dx < 0 ? 1 : -1);
+  });
+
+  function toggleTheme() {
+    const dark = document.body.classList.toggle('dark');
+    btn.textContent = dark ? '🌙' : '☀️';
+    localStorage.setItem('theme', dark ? 'dark' : 'light');
+  }
+  if (localStorage.getItem('theme') === 'dark') {
+    document.body.classList.add('dark');
+    btn.textContent = '🌙';
+  }
+</script>
+</body>
+</html>
