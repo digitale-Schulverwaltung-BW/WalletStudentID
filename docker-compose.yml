@@ -1,6 +1,7 @@
 services:
   postgres:
     image: postgres:17-alpine
+    restart: unless-stopped  # Auto-start after reboot
     environment:
       POSTGRES_USER: user
       POSTGRES_PASSWORD: password
@@ -17,6 +18,7 @@ services:
 
   app:
     build: .
+    restart: unless-stopped  # Auto-start after reboot
     ports:
       - "3000:3000"
     env_file:
